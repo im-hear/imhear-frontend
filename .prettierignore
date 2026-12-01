@@ -1,0 +1,7 @@
+node_modules
+dist
+coverage
+package-lock.json
+AGENTS.md
+.github/ISSUE_TEMPLATE/
+.github/pull_request_template.md
