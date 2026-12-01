@@ -1,13 +1,50 @@
 # imhear-frontend
 
-ImHear의 Vue 3 · TypeScript · Vite 저장소입니다. 담당 범위는 A의 금융 대시보드·차트, B의 모의투자·알림·STT/TTS·접근성 UI입니다.
+Vue 3·TypeScript·Vite·Tailwind CSS 기반 초기 개발 환경입니다. 시작 화면과 도구 설정만 포함합니다.
+시세·차트·음성·모드 선택·API 연결은 후속 이슈에서 구현합니다.
 
-## 계약과 검증
+## 준비와 실행
 
-금융·모의주문 REST와 SSE는 Spring Boot를 통해 사용한다. 표시와 낭독에는 종목, 단위, 기준 시각을 포함한다.
+Node.js 26.13.1 LTS와 npm 11을 사용합니다. `.node-version`과 `.nvmrc`에 버전을 기록했습니다.
+기존 fnm을 사용하는 경우 `fnm install 26.13.1` 후 `fnm use 26.13.1`로 선택할 수 있습니다.
 
-인수 검증 기준은 시세 스냅샷과 SSE 재연결, 키보드만으로 주문 조건 확인 및 승인, 화면 낭독과 TTS 중복 여부입니다.
+```powershell
+npm ci
+npm run dev
+```
 
-현재 폴더에는 협업 설정이 들어 있습니다. 서비스 코드와 테스트 하네스가 추가되면 이 위치에 설치, 실행, 검사 명령을 기록합니다. 네 저장소를 함께 여는 경우 상위 작업공간의 `docs/architecture/README.md`와 `docs/team-workflow.md`에서 공용 설계와 PR 흐름을 확인할 수 있습니다.
+http://127.0.0.1:5173 에 접속합니다. 백엔드와 외부 계정 없이 실행됩니다.
+`.env.example`은 템플릿이며, Vite의 `VITE_*` 변수는 브라우저에 공개되므로 비밀값을 넣지 않습니다.
 
-[에이전트 개발 지침](AGENTS.md)
+## 검사와 빌드
+
+```powershell
+npm run lint
+npm run format:check
+npm test
+npm run build
+npm run preview
+```
+
+`build`에는 타입 검사가 포함됩니다. `npm run typecheck`로 별도 실행할 수 있습니다.
+Vitest는 외부 서비스 없이 루트 컴포넌트가 마운트되는지 검사합니다.
+서식 수정은 `npm run format`을 사용합니다.
+
+## Docker
+
+```powershell
+docker compose up --build -d
+docker compose down
+```
+
+Docker Desktop이 필요합니다. 포트 5173에서 정적 빌드 결과를 확인합니다.
+CI는 설치·ESLint·서식·기동 검사·타입 검사·빌드·이미지 빌드를 수행합니다. 배포는 구성하지 않습니다.
+
+## 협업
+
+[개발 지침](AGENTS.md)을 따릅니다. 초기 설정은 [#1](https://github.com/im-hear/imhear-frontend/issues/1)에서 관리합니다.
+
+## 초기 설정 검증 기록
+
+2026-12-01 로컬 검증: ESLint, Prettier, Vitest 1개, 타입 검사, Vite 빌드, npm 취약점 0건, Docker 이미지 빌드와 HTTP 200 통과.
+GitHub Actions는 설정만 추가했으며 원격 실행 결과는 아직 없습니다.
