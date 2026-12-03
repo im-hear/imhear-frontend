@@ -46,6 +46,7 @@ CI는 설치·ESLint·서식·기동 검사·타입 검사·빌드·이미지 �
 - [공통 개발 규칙](docs/engineering/team-rules.md)
 - [저장소별 개발 기준](docs/engineering/development.md)
 - [Codex·팀 코드 리뷰](docs/engineering/code-review.md)
+- [보안 검토 정책](SECURITY.md)
 
 [개발 지침](AGENTS.md)을 따릅니다. 초기 설정은 [#1](https://github.com/im-hear/imhear-frontend/issues/1)에서 관리합니다.
 
