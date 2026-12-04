@@ -1,7 +1,9 @@
 # imhear-frontend
 
-Vue 3·TypeScript·Vite·Tailwind CSS 기반 초기 개발 환경입니다. 시작 화면과 도구 설정만 포함합니다.
-시세·차트·음성·모드 선택·API 연결은 후속 이슈에서 구현합니다.
+Vue 3·TypeScript·Vite·Tailwind CSS 기반 모바일 금융 UI입니다.
+Figma의 랜딩·보기 설정·홈·검색·관심·종목 상세·주문 확인·자산·뉴스·알림·에이전트 화면을 구현합니다.
+현재는 **예시 데이터 미리보기**이며 실제 로그인·KIS·AI·주문·체결 서버는 연결되지 않았습니다.
+[디자인 기준](DESIGN.md)과 [구현 계획/검증 범위](docs/superpowers/plans/2026-12-04-mobile-ui.md)를 참고하세요.
 
 ## 준비와 실행
 
@@ -27,8 +29,37 @@ npm run preview
 ```
 
 `build`에는 타입 검사가 포함됩니다. `npm run typecheck`로 별도 실행할 수 있습니다.
-Vitest는 외부 서비스 없이 루트 컴포넌트가 마운트되는지 검사합니다.
+Vitest는 설정 복구·모드 독립성·금액 정밀도·수량 검증·시세 상태별 낭독·도구 중지를 검사합니다.
 서식 수정은 `npm run format`을 사용합니다.
+
+```powershell
+# Windows에서는 설치된 Microsoft Edge를 격리 프로필로 사용합니다.
+npm run test:e2e
+# Linux/CI에서는 Chromium이 필요합니다.
+npx playwright install --with-deps chromium
+```
+
+Playwright는 별도 개발 서버를 띄우며 모바일 탐색·모달·확대·세 테마 axe 검사를 수행합니다.
+자동 검사와 데스크톱 에뮬레이션은 실제 iOS VoiceOver/Android TalkBack 검증을 대체하지 않습니다.
+
+## 화면과 연결 범위
+
+- `/` 시작, `/setup` 초기 보기 설정, `/home` 홈.
+- `/search`, `/watchlist`, `/stocks/005930`, `/assets`, `/orders`, `/order/005930?side=buy`.
+- `/news`, `/notifications`, `/settings`, `/login`, `/signup`, `/recover`, `/agent`.
+- `/agent?voice=1`은 중앙 마이크 모달로 진입합니다. 음성 인식은 사용자 시작·브라우저 지원·권한이 필요하며 직접 입력 대안을 제공합니다.
+- 종목 상세의 `?state=loading|stale|error|unavailable`은 미리보기 상태 검수용입니다. 시각은 고정된 예시 기준이며 현재 시각으로 위장하지 않습니다.
+- 1일 차트는 합성 OHLCV입니다. 1주·3개월은 연결 준비 상태이며 없는 이력을 생성하지 않습니다.
+- 관심 목록과 보기 설정만 로컬에 보존합니다. 인증 정보·채팅·음성 원문은 저장하지 않습니다.
+- 모의주문은 초안/확인까지만 제공합니다. 서버 승인 전 체결 완료나 잔고 변경은 표시하지 않습니다.
+- 에이전트는 예시 도구 흐름이며 실제 LLM/도구 호출이 아닙니다. 중지·연결 실패·주문 승인 필요 상태를 표시합니다.
+
+`src/domain`의 타입/예시 자료와 `src/composables`의 상태·음성 제어를 화면과 분리했습니다.
+후속 서버 연동은 Spring API의 인증·시세 상태·원천 asOf·초안/멱등성 계약 확정 후 adapter를 연결해야 합니다.
+브라우저에서 KIS·거래 DB·비밀 키를 직접 사용하지 않습니다.
+
+Pretendard Variable과 라이선스는 `public/assets/fonts`, 독자 생성 3D 자산과 프롬프트는
+`public/assets/illustrations`와 [자산 제작 기록](docs/design/3d-assets.md)에 있습니다.
 
 ## Docker
 
@@ -38,7 +69,9 @@ docker compose down
 ```
 
 Docker Desktop이 필요합니다. 포트 5173에서 정적 빌드 결과를 확인합니다.
-CI는 설치·ESLint·서식·기동 검사·타입 검사·빌드·이미지 빌드를 수행합니다. 배포는 구성하지 않습니다.
+Nginx는 SPA 경로 새로고침을 지원하며 없는 정적 파일과 `/api/`는 404를 반환합니다.
+CI는 설치·ESLint·서식·단위 테스트·타입 검사·빌드·Playwright/axe·이미지 빌드를 수행하도록 구성합니다.
+이미지 빌드 중 `nginx -t`로 설정을 검사합니다. 배포는 구성하지 않습니다.
 
 ## 협업
 
