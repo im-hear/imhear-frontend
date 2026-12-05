@@ -7,6 +7,10 @@ export type Preferences = {
   speech: boolean
   sound: boolean
   tripleTap: boolean
+  screenReader: boolean
+  assistedNavigation: boolean
+  autoHelp: boolean
+  focusSpeech: boolean
 }
 const key = 'imhear.preferences.v1'
 const defaults: Preferences = {
@@ -16,6 +20,10 @@ const defaults: Preferences = {
   speech: false,
   sound: true,
   tripleTap: true,
+  screenReader: false,
+  assistedNavigation: false,
+  autoHelp: true,
+  focusSpeech: true,
 }
 
 export function readPreferences(
@@ -40,6 +48,15 @@ export function readPreferences(
       speech: typeof data.speech === 'boolean' ? data.speech : false,
       sound: typeof data.sound === 'boolean' ? data.sound : true,
       tripleTap: typeof data.tripleTap === 'boolean' ? data.tripleTap : true,
+      screenReader:
+        typeof data.screenReader === 'boolean' ? data.screenReader : false,
+      assistedNavigation:
+        typeof data.assistedNavigation === 'boolean'
+          ? data.assistedNavigation
+          : false,
+      autoHelp: typeof data.autoHelp === 'boolean' ? data.autoHelp : true,
+      focusSpeech:
+        typeof data.focusSpeech === 'boolean' ? data.focusSpeech : true,
     }
   } catch {
     return { ...defaults }

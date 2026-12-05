@@ -1,13 +1,54 @@
 <script setup lang="ts">
 import { useRoute } from 'vue-router'
+import { computed } from 'vue'
 import ModeSwitch from '../components/ModeSwitch.vue'
 import AppIcon from '../components/AppIcon.vue'
+import AudioStopButton from '../components/AudioStopButton.vue'
 import { preferences, updatePreferences } from '../composables/preferences'
 import { stopAudio } from '../composables/audio'
+import { showToast } from '../composables/toast'
 const route = useRoute()
+const fontSteps = [
+  { value: 1, label: '기본', percent: '100' },
+  { value: 1.125, label: '조금 크게', percent: '112.5' },
+  { value: 1.25, label: '크게', percent: '125' },
+  { value: 1.5, label: '더 크게', percent: '150' },
+  { value: 2, label: '아주 크게', percent: '200' },
+] as const
+const fontIndex = computed(() =>
+  Math.max(
+    0,
+    fontSteps.findIndex((step) => step.value === preferences.fontScale),
+  ),
+)
+const fontStep = computed(() => fontSteps[fontIndex.value]!)
+function changeFontScale(event: Event) {
+  const step = fontSteps[Number((event.target as HTMLInputElement).value)]
+  if (step) updatePreferences({ fontScale: step.value })
+}
 function toggleAudioSetting(key: 'speech' | 'sound') {
   updatePreferences({ [key]: !preferences[key] })
   stopAudio()
+  const label = key === 'speech' ? '페이지 음성 안내' : '차트 효과음'
+  showToast(`${label}를 ${preferences[key] ? '켰어요' : '껐어요'}.`, {
+    title: '소리 설정',
+    icon: 'Volume2',
+  })
+}
+function changeTheme(theme: (typeof themes)[number]) {
+  if (preferences.theme === theme.value) return
+  updatePreferences({ theme: theme.value })
+  showToast(`${theme.label} 화면으로 변경했어요.`, {
+    title: '보기 설정',
+    icon: 'Settings',
+  })
+}
+function toggleVoiceShortcut() {
+  updatePreferences({ tripleTap: !preferences.tripleTap })
+  showToast(
+    `세 번 터치 음성 호출을 ${preferences.tripleTap ? '켰어요' : '껐어요'}.`,
+    { title: '음성 호출', icon: 'Settings' },
+  )
 }
 const themes = [
   { value: 'default', label: '기본', note: '밝고 차분하게' },
@@ -34,23 +75,42 @@ const themes = [
     </section>
     <section class="panel">
       <h2>글자 크기</h2>
-      <label class="form-field"
-        ><span>화면 글자 크기</span
-        ><select
-          :value="preferences.fontScale"
+      <div class="font-scale-control">
+        <label for="font-scale" class="font-scale-label"
+          ><span>화면 글자 크기</span
+          ><output
+            for="font-scale"
+            class="font-scale-current"
+            aria-hidden="true"
+            >{{ fontStep.percent }}%</output
+          ></label
+        >
+        <input
+          id="font-scale"
+          class="font-scale-slider"
+          type="range"
+          min="0"
+          max="4"
+          step="1"
+          :value="fontIndex"
+          :aria-valuetext="`${fontStep.label}, ${fontStep.percent}퍼센트`"
+          aria-describedby="font-scale-help"
+          :style="{ '--range-fill': `${fontIndex * 25}%` }"
+          @input="changeFontScale"
           @change="
-            updatePreferences({
-              fontScale: Number(($event.target as HTMLSelectElement).value),
+            showToast(`글자 크기를 ${fontStep.percent}%로 변경했어요.`, {
+              title: '보기 설정',
+              icon: 'Settings',
             })
           "
-        >
-          <option :value="1">기본 · 100%</option>
-          <option :value="1.125">조금 크게 · 112.5%</option>
-          <option :value="1.25">크게 · 125%</option>
-          <option :value="1.5">더 크게 · 150%</option>
-          <option :value="2">아주 크게 · 200%</option>
-        </select></label
-      >
+        />
+        <div class="font-scale-limits" aria-hidden="true">
+          <span>기본 100%</span><span>아주 크게 200%</span>
+        </div>
+        <p id="font-scale-help" class="fine-print">
+          가로 바를 움직이거나 방향키로 5단계를 조절해요.
+        </p>
+      </div>
       <div class="type-preview">
         <span>지금 보고 있는 가격</span><strong class="numeric">72,300원</strong
         ><span class="price-up">상승 +1.26%</span>
@@ -63,9 +123,12 @@ const themes = [
           v-for="theme in themes"
           :key="theme.value"
           :aria-pressed="preferences.theme === theme.value"
-          @click="updatePreferences({ theme: theme.value })"
+          @click="changeTheme(theme)"
         >
-          <span class="theme-preview" :class="`theme-preview--${theme.value}`"
+          <span
+            class="theme-preview"
+            aria-hidden="true"
+            :class="`theme-preview--${theme.value}`"
             >가</span
           ><span
             ><strong>{{ theme.label }}</strong
@@ -113,9 +176,7 @@ const themes = [
           <span />
         </button>
       </div>
-      <button class="button button-secondary full-width" @click="stopAudio">
-        <AppIcon name="Square" :size="18" />재생 중인 소리 모두 중지
-      </button>
+      <AudioStopButton class="full-width" label="재생 중인 소리 모두 중지" />
     </section>
     <section class="panel">
       <h2>음성 호출</h2>
@@ -134,7 +195,7 @@ const themes = [
           :aria-checked="preferences.tripleTap"
           aria-labelledby="triple-tap-label"
           aria-describedby="triple-tap-help"
-          @click="updatePreferences({ tripleTap: !preferences.tripleTap })"
+          @click="toggleVoiceShortcut"
         >
           <span />
         </button>

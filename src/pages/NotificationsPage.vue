@@ -2,11 +2,23 @@
 import { ref } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
 import ThreeDIcon from '../components/ThreeDIcon.vue'
+import { showToast } from '../composables/toast'
 const tab = ref('알림 내역')
 const priceAlerts = ref(true)
 const tradeAlerts = ref(true)
 const target = ref('')
 const status = ref('')
+function checkTarget() {
+  if (!/^\d+$/.test(target.value) || BigInt(target.value) <= 0n) {
+    status.value = '목표 가격을 양의 정수로 입력해주세요.'
+    return
+  }
+  status.value = ''
+  showToast('설정 내용을 확인했어요. 서버 미연결로 저장하지 않았어요.', {
+    title: '알림 설정',
+    icon: 'Bell',
+  })
+}
 </script>
 <template>
   <div class="page page-enter">
@@ -75,14 +87,7 @@ const status = ref('')
       <section class="panel">
         <h2>목표 가격 알림</h2>
         <p class="muted">삼성전자 · 005930</p>
-        <form
-          @submit.prevent="
-            status =
-              /^\d+$/.test(target) && BigInt(target) > 0n
-                ? '설정 내용을 확인했어요. 서버 미연결로 저장하지 않았어요.'
-                : '목표 가격을 양의 정수로 입력해주세요.'
-          "
-        >
+        <form @submit.prevent="checkTarget">
           <label class="form-field"
             ><span>목표 가격 (원)</span
             ><input

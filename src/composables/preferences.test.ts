@@ -23,6 +23,10 @@ describe('persistent viewing preferences', () => {
       speech: false,
       sound: true,
       tripleTap: true,
+      screenReader: false,
+      assistedNavigation: false,
+      autoHelp: true,
+      focusSpeech: true,
     })
   })
   it('does not trust unknown enum values or coerce strings into booleans', () => {
@@ -48,5 +52,37 @@ describe('persistent viewing preferences', () => {
     expect(value.tripleTap).toBe(false)
     expect(value.speech).toBe(true)
     expect(value.sound).toBe(false)
+  })
+  it('keeps screen reader, assisted navigation and automatic help as independent choices', () => {
+    const value = readPreferences({
+      getItem: () =>
+        JSON.stringify({
+          screenReader: true,
+          assistedNavigation: true,
+          autoHelp: false,
+          speech: false,
+        }),
+    })
+    expect(value.screenReader).toBe(true)
+    expect(value.assistedNavigation).toBe(true)
+    expect(value.autoHelp).toBe(false)
+    expect(value.speech).toBe(false)
+    const invalid = readPreferences({
+      getItem: () =>
+        JSON.stringify({
+          screenReader: 'true',
+          assistedNavigation: 1,
+          autoHelp: 'false',
+        }),
+    })
+    expect(invalid.screenReader).toBe(false)
+    expect(invalid.assistedNavigation).toBe(false)
+    expect(invalid.autoHelp).toBe(true)
+    expect(
+      readPreferences({
+        getItem: () =>
+          JSON.stringify({ focusSpeech: false, assistedNavigation: false }),
+      }).focusSpeech,
+    ).toBe(false)
   })
 })
