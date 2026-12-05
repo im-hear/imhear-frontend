@@ -44,13 +44,13 @@ const category = ref('인기 종목')
         </section>
         <RouterLink to="/agent" class="agent-promo"
           ><div>
-            <span class="agent-title">나의 투자 도우미</span
+            <span class="agent-title">나의 투자 에이전트</span
             ><strong>궁금한 종목,<br />편하게 물어보세요</strong
             ><span class="agent-promo-link"
               >대화 시작하기 <AppIcon name="ArrowUpRight" :size="18"
             /></span>
           </div>
-          <ThreeDIcon kind="mic" :size="128"
+          <ThreeDIcon kind="agent" :size="128"
         /></RouterLink>
         <section class="panel" aria-labelledby="recent-title">
           <div class="section-heading">

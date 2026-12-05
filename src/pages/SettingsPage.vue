@@ -123,7 +123,7 @@ const themes = [
         <div>
           <strong id="triple-tap-label">세 번 터치로 음성 호출</strong>
           <p id="triple-tap-help">
-            투자 도우미 화면의 글자나 빈 곳을 빠르게 세 번 터치해요. 화면 읽기
+            투자 에이전트 화면의 글자나 빈 곳을 빠르게 세 번 터치해요. 화면 읽기
             기능을 사용할 때는 음성 대화 버튼으로도 시작할 수 있어요.
           </p>
         </div>
@@ -143,6 +143,9 @@ const themes = [
     <section v-if="route.name !== 'setup'" class="panel">
       <h2>내 계정</h2>
       <p class="muted">현재 미리보기로 이용하고 있어요.</p>
+      <RouterLink class="setting-link" to="/profile"
+        >내 프로필 <AppIcon name="ChevronRight"
+      /></RouterLink>
       <RouterLink class="setting-link" to="/login"
         >로그인·패스키 <AppIcon name="ChevronRight" /></RouterLink
       ><RouterLink class="setting-link" to="/notifications"

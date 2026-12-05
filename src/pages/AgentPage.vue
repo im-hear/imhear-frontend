@@ -80,7 +80,7 @@ onBeforeUnmount(() => {
   >
     <div class="agent-page-header">
       <div>
-        <h1>투자 도우미</h1>
+        <h1>투자 에이전트</h1>
         <span class="section-caption">대화와 도구 실행 · 미리보기</span>
       </div>
       <button
@@ -92,7 +92,7 @@ onBeforeUnmount(() => {
     </div>
     <div class="conversation">
       <div v-if="!messages.length" class="chat-welcome">
-        <ThreeDIcon kind="mic" :size="148" />
+        <ThreeDIcon kind="agent" :size="148" />
         <h2>무엇이 궁금하세요?</h2>
         <p>
           종목 살펴보기부터 모의주문 초안까지.<br />확인한 정보로, 이해하기 쉽게
@@ -198,7 +198,8 @@ onBeforeUnmount(() => {
         </button>
       </p>
       <form @submit.prevent="submit()">
-        <label for="agent-input" class="sr-only">투자 도우미에게 질문하기</label
+        <label for="agent-input" class="sr-only"
+          >투자 에이전트에게 질문하기</label
         ><textarea
           id="agent-input"
           ref="input"

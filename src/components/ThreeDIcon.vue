@@ -1,6 +1,9 @@
 <script setup lang="ts">
 withDefaults(
-  defineProps<{ kind: 'mic' | 'wallet' | 'news' | 'shield'; size?: number }>(),
+  defineProps<{
+    kind: 'mic' | 'wallet' | 'news' | 'shield' | 'agent' | 'profile' | 'bell'
+    size?: number
+  }>(),
   { size: 88 },
 )
 </script>

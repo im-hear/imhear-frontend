@@ -25,7 +25,7 @@ const status = ref('')
       </button>
     </div>
     <section v-if="tab === '알림 내역'" class="panel empty-state">
-      <ThreeDIcon kind="shield" :size="132" />
+      <ThreeDIcon kind="bell" :size="132" />
       <h2>새로운 알림이 없어요</h2>
       <p>
         서버 연결 후 관심·보유 종목의 변화와<br />주문 결과를 확인할 수 있어요.

@@ -59,7 +59,7 @@ test('microphone is centered, closes with Escape and tool cancellation stays sto
 }) => {
   await page.goto('/home')
   await page
-    .getByRole('link', { name: '투자 도우미', exact: true })
+    .getByRole('link', { name: '투자 에이전트', exact: true })
     .last()
     .click()
   const dialog = page.getByRole('dialog')
@@ -70,10 +70,10 @@ test('microphone is centered, closes with Escape and tool cancellation stays sto
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
   await expect(
-    page.getByRole('heading', { name: '투자 도우미', exact: true }),
+    page.getByRole('heading', { name: '투자 에이전트', exact: true }),
   ).toBeFocused()
   await page
-    .getByRole('textbox', { name: '투자 도우미에게 질문하기' })
+    .getByRole('textbox', { name: '투자 에이전트에게 질문하기' })
     .fill('삼성전자 현재가 알려줘')
   await page.getByRole('button', { name: '질문 보내기' }).click()
   await page
@@ -112,7 +112,9 @@ test('loading and missing quote states do not show a made-up current price', asy
 
 test('Korean IME confirmation does not send a question', async ({ page }) => {
   await page.goto('/agent')
-  const input = page.getByRole('textbox', { name: '투자 도우미에게 질문하기' })
+  const input = page.getByRole('textbox', {
+    name: '투자 에이전트에게 질문하기',
+  })
   await input.fill('삼성전자')
   await input.dispatchEvent('keydown', { key: 'Enter', isComposing: true })
   await expect(page.locator('.user-message')).toHaveCount(0)

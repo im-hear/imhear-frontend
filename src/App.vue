@@ -54,7 +54,11 @@ watch(
         >ImHear</RouterLink
       >
       <div class="header-actions">
-        <span class="demo-label">미리보기</span
+        <RouterLink
+          to="/profile"
+          class="icon-button header-profile"
+          aria-label="내 프로필"
+          ><AppIcon name="UserRound" :size="23" /></RouterLink
         ><RouterLink to="/search" class="icon-button" aria-label="종목 검색"
           ><AppIcon name="Search" /></RouterLink
         ><RouterLink to="/notifications" class="icon-button" aria-label="알림"
@@ -69,7 +73,9 @@ watch(
           ><AppIcon :name="item.icon" />{{ item.label }}</RouterLink
         ><RouterLink to="/news"
           ><AppIcon name="Newspaper" />뉴스·공시</RouterLink
-        ><RouterLink to="/agent"><AppIcon name="Mic" />투자 도우미</RouterLink>
+        ><RouterLink to="/agent"
+          ><AppIcon name="Bot" />투자 에이전트</RouterLink
+        >
       </nav>
       <div class="sidebar-bottom">
         <ThreeDIcon kind="shield" :size="76" /><strong
@@ -103,11 +109,11 @@ watch(
       v-if="!route.meta.onboarding && route.name !== 'agent'"
       to="/agent?voice=1"
       class="agent-fab"
-      aria-label="투자 도우미"
-      ><span class="fab-icon"><AppIcon name="AudioLines" :size="24" /></span
-      ><span class="fab-full-label" aria-hidden="true">투자 도우미</span
+      aria-label="투자 에이전트"
+      ><span class="fab-icon"><ThreeDIcon kind="agent" :size="48" /></span
+      ><span class="fab-full-label" aria-hidden="true">투자 에이전트</span
       ><span class="fab-short-label" aria-hidden="true"
-        >도우미</span
+        >에이전트</span
       ></RouterLink
     >
     <nav
@@ -124,7 +130,7 @@ watch(
         v-if="route.name === 'agent'"
         class="agent-nav-current"
         aria-current="page"
-        ><AppIcon name="AudioLines" :size="23" /><span>도우미</span></span
+        ><ThreeDIcon kind="agent" :size="36" /><span>에이전트</span></span
       >
     </nav>
   </div>

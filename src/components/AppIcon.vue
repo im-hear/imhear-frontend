@@ -27,6 +27,8 @@ import {
   AudioLines,
   LoaderCircle,
   ChartNoAxesCombined,
+  UserRound,
+  Bot,
 } from '@lucide/vue'
 const icons = {
   ArrowLeft,
@@ -56,6 +58,8 @@ const icons = {
   AudioLines,
   LoaderCircle,
   ChartNoAxesCombined,
+  UserRound,
+  Bot,
 }
 defineProps<{ name: keyof typeof icons; size?: number }>()
 </script>

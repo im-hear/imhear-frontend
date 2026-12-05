@@ -105,7 +105,7 @@ test.describe('touch voice search', () => {
     await mockRecognition(page)
     await page.goto('/agent')
     const input = page.getByRole('textbox', {
-      name: '투자 도우미에게 질문하기',
+      name: '투자 에이전트에게 질문하기',
     })
     for (let i = 0; i < 3; i++) await input.tap()
     await expect(page.getByRole('dialog')).toHaveCount(0)

@@ -373,7 +373,8 @@ dd,
   align-items: center;
   min-height: 48px;
   gap: 8px;
-  font-size: 1.5rem;
+  /* The wordmark is a logo; page and control text scale independently. */
+  font-size: 24px;
   font-weight: 800;
   letter-spacing: -0.06em;
 }
@@ -391,6 +392,11 @@ dd,
   display: flex;
   align-items: center;
   gap: 8px;
+}
+.header-profile {
+  border-radius: 50%;
+  background: var(--soft);
+  border: 1px solid var(--control-line);
 }
 .desktop-sidebar {
   grid-column: 1;
@@ -572,6 +578,95 @@ dd,
 }
 .three-d--shield {
   background-position: 100% 100%;
+}
+.three-d--agent,
+.three-d--profile,
+.three-d--bell {
+  background-size: contain;
+  background-position: center;
+}
+.three-d--agent {
+  background-image: url('/assets/illustrations/imhear-agent-3d.webp');
+}
+.three-d--profile {
+  background-image: url('/assets/illustrations/imhear-profile-3d.webp');
+}
+.three-d--bell {
+  background-image: url('/assets/illustrations/imhear-bell-3d.webp');
+}
+.profile-identity {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.profile-identity > div,
+.profile-row-copy {
+  min-width: 0;
+}
+.profile-identity h2 {
+  margin-top: 6px;
+  font-size: 1.5rem;
+  line-height: 1.45;
+}
+.profile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+}
+.profile-actions .button {
+  flex: 1 1 140px;
+}
+.profile-links > h2 {
+  font-size: 1.25rem;
+  margin-bottom: 8px;
+}
+.profile-row {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: 14px;
+  min-height: 88px;
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
+}
+.profile-row-icon {
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--soft);
+  border-radius: 14px;
+  color: var(--brand);
+}
+.profile-row-copy strong,
+.profile-row-copy > span {
+  display: block;
+}
+.profile-row-copy > span {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.profile-row > svg {
+  color: var(--muted);
+}
+.profile-links .profile-row:last-child {
+  padding-bottom: 0;
+}
+html[data-theme='dark'] .profile-row-icon {
+  color: var(--down);
+}
+html[data-large-text='true'] .profile-identity {
+  flex-wrap: wrap;
+}
+html[data-large-text='true'] .profile-row {
+  grid-template-columns: minmax(0, 1fr) 20px;
+}
+html[data-large-text='true'] .profile-row-icon {
+  display: none;
 }
 .mode-switch {
   display: flex;
@@ -1897,7 +1992,7 @@ html[data-large-text='true'] .agent-promo .three-d {
     padding: 10px 20px;
   }
   .brand {
-    font-size: 1.5rem;
+    font-size: 24px;
   }
   .header-actions {
     gap: 0;
@@ -2183,7 +2278,7 @@ html[data-large-text='true'] .agent-promo .three-d {
   }
   .brand {
     gap: 6px;
-    font-size: 1.375rem;
+    font-size: 22px;
   }
   .brand-symbol {
     width: 28px;

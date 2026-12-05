@@ -67,6 +67,12 @@ export const routes = [
     meta: { title: '알림' },
   },
   {
+    path: '/profile',
+    name: 'profile',
+    component: () => import('./pages/ProfilePage.vue'),
+    meta: { title: '내 프로필' },
+  },
+  {
     path: '/settings',
     name: 'settings',
     component: () => import('./pages/SettingsPage.vue'),
@@ -100,7 +106,7 @@ export const routes = [
     path: '/agent',
     name: 'agent',
     component: () => import('./pages/AgentPage.vue'),
-    meta: { title: '투자 도우미' },
+    meta: { title: '투자 에이전트' },
   },
   {
     path: '/:pathMatch(.*)*',
