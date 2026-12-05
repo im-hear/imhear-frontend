@@ -29,6 +29,7 @@ import {
   ChartNoAxesCombined,
   UserRound,
   Bot,
+  RefreshCw,
 } from '@lucide/vue'
 const icons = {
   ArrowLeft,
@@ -60,6 +61,7 @@ const icons = {
   ChartNoAxesCombined,
   UserRound,
   Bot,
+  RefreshCw,
 }
 defineProps<{ name: keyof typeof icons; size?: number }>()
 </script>

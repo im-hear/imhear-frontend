@@ -1,48 +1,98 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { findStock, sampleCandles } from '../domain/market'
-import type { QuoteState } from '../domain/market'
+import { useRoute } from 'vue-router'
+import { findStock } from '../domain/market'
 import { formatWon, formatTime } from '../domain/finance'
 import { watched, toggleWatch } from '../composables/watchlist'
 import { speak, stopAudio, stopAudioWithFeedback } from '../composables/audio'
-import { quoteNarration } from '../domain/quote'
+import { useStockMarket } from '../composables/stockMarket'
+import { marketQuoteNarration } from '../domain/quote'
 import AppIcon from '../components/AppIcon.vue'
 import PriceChart from '../components/PriceChart.vue'
+
 const route = useRoute()
-const router = useRouter()
-const stock = computed(() => findStock(String(route.params.symbol)))
-const candles = computed(() => (stock.value ? sampleCandles(stock.value) : []))
-const period = ref('1일')
-function selectPeriod(value: string) {
-  period.value = value
-  stopAudio()
-}
+const symbol = computed(() => String(route.params.symbol))
+const stock = computed(
+  () =>
+    findStock(symbol.value) ?? {
+      symbol: symbol.value,
+      name: `종목 ${symbol.value}`,
+      initial: 'KRX',
+      color: '#14253D',
+      market: 'KRX',
+    },
+)
+const {
+  quote,
+  chart,
+  period,
+  loading,
+  refreshing,
+  error,
+  chartLoading,
+  chartError,
+  refresh,
+} = useStockMarket(symbol)
 const tab = ref('차트')
-const state = computed<QuoteState>(() => {
-  const value = route.query.state
-  return value === 'stale' ||
-    value === 'error' ||
-    value === 'loading' ||
-    value === 'unavailable'
-    ? value
-    : 'sample'
-})
+const candles = computed(
+  () =>
+    chart.value?.bars.map((b) => ({
+      time: b.start,
+      open: Number(b.open),
+      high: Number(b.high),
+      low: Number(b.low),
+      close: Number(b.close),
+      volume: b.volume,
+    })) ?? [],
+)
+const date = computed(() =>
+  quote.value
+    ? new Intl.DateTimeFormat('ko-KR', {
+        timeZone: 'Asia/Seoul',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+      }).format(new Date(quote.value.asOf ?? quote.value.receivedAt))
+    : '',
+)
+const statusLabel = computed(
+  () =>
+    error.value ||
+    (loading.value
+      ? '시세를 확인하고 있어요'
+      : quote.value?.status === 'unverified'
+        ? 'KIS 조회 시세 · 체결 기준 시각 미제공'
+        : quote.value?.status === 'stale'
+          ? '시세 업데이트가 지연되고 있어요'
+          : quote.value?.status === 'future'
+            ? '시세 기준 시각을 확인해주세요'
+            : quote.value?.sample
+              ? '파이프라인 예시 데이터예요'
+              : '최근 수신 시세'),
+)
 function readQuote() {
-  const s = stock.value
-  if (s)
-    speak(quoteNarration(s, state.value), {
-      title: '현재가 읽기',
-      message: `${s.name}의 시세와 기준 시각을 읽고 있어요.`,
-    })
+  const snapshot = quote.value
+  speak(marketQuoteNarration(snapshot, stock.value.name, error.value), {
+    title: '현재가 읽기',
+    message: `${stock.value.name}의 시세와 기준 시각을 읽고 있어요.`,
+  })
+}
+function selectPeriod(value: string) {
+  stopAudio()
+  period.value = value
+}
+function refreshQuote() {
+  stopAudio()
+  void refresh(true)
 }
 </script>
+
 <template>
-  <div v-if="stock" class="page stock-page page-enter">
+  <div v-if="/^\d{6}$/.test(symbol)" class="page stock-page page-enter">
     <RouterLink to="/search" class="back-link"
       ><AppIcon name="ArrowLeft" :size="20" />종목 목록</RouterLink
     >
-    <section class="panel stock-summary">
+    <section class="panel stock-summary" :aria-busy="loading">
       <div class="section-heading">
         <div class="stock-title">
           <span
@@ -54,77 +104,84 @@ function readQuote() {
           <div>
             <h1>{{ stock.name }}</h1>
             <span class="section-caption"
-              >{{ stock.symbol }} · {{ stock.market }}</span
+              >{{ symbol }} · {{ stock.market }}</span
             >
           </div>
         </div>
         <button
           class="icon-button watch-button"
-          :class="{ selected: watched.includes(stock.symbol) }"
-          :aria-label="`${stock.name} 관심 종목 ${watched.includes(stock.symbol) ? '해제' : '추가'}`"
-          :aria-pressed="watched.includes(stock.symbol)"
-          @click="toggleWatch(stock.symbol)"
+          :class="{ selected: watched.includes(symbol) }"
+          :aria-label="`${stock.name} 관심 종목 ${watched.includes(symbol) ? '해제' : '추가'}`"
+          :aria-pressed="watched.includes(symbol)"
+          @click="toggleWatch(symbol)"
         >
           <AppIcon name="Star" />
         </button>
       </div>
-      <div
-        v-if="state === 'loading' || state === 'unavailable'"
-        class="quote-loading"
-        role="status"
-      >
-        {{
-          state === 'loading'
-            ? '시세를 확인하고 있어요…'
-            : '확인할 수 있는 시세가 없어요'
-        }}
-      </div>
-      <template v-else
-        ><p class="stock-price numeric">{{ formatWon(stock.price) }}</p>
-        <p :class="`price-${stock.direction}`" class="stock-change">
-          전일 대비 {{ stock.direction === 'up' ? '상승 +' : '하락 '
-          }}{{ formatWon(stock.change) }} ({{
-            stock.direction === 'up' ? '+' : ''
-          }}{{ stock.changeRate }}%)
-        </p>
+      <template v-if="quote">
+        <p class="stock-price numeric">{{ formatWon(quote.price) }}</p>
         <p class="section-caption">
-          <span class="status-dot" />예시 시세 · 12월 1일
-          {{ formatTime(stock.asOf) }}
-        </p></template
-      >
+          전일 대비 등락 정보는 아직 연결되지 않았어요.
+        </p>
+        <p class="section-caption" data-testid="quote-source-time">
+          {{
+            quote.sample
+              ? '예시 데이터'
+              : quote.source === 'kis-rest-price'
+                ? 'KIS 현재가 조회 · 조회 시각'
+                : 'KIS 수집 시세'
+          }}
+          · {{ date }}
+          {{ formatTime(quote.asOf ?? quote.receivedAt) }}
+        </p>
+      </template>
+      <p v-else class="quote-loading">
+        {{
+          loading ? '시세를 확인하고 있어요…' : '확인할 수 있는 시세가 없어요'
+        }}
+      </p>
       <div class="quote-actions">
         <button class="text-button" @click="readQuote">
-          <AppIcon name="Volume2" :size="19" />현재가 읽기</button
-        ><button class="text-button" @click="stopAudioWithFeedback">
+          <AppIcon name="Volume2" :size="19" />현재가 읽기
+        </button>
+        <button class="text-button" @click="stopAudioWithFeedback">
           소리 중지
+        </button>
+        <button
+          class="text-button"
+          :disabled="refreshing"
+          @click="refreshQuote"
+        >
+          <AppIcon name="RefreshCw" :size="18" />{{
+            refreshing ? '확인 중' : '시세 다시 확인'
+          }}
         </button>
       </div>
     </section>
-    <section v-if="state !== 'sample'" class="status-notice" role="status">
+    <section
+      v-if="error || loading || quote?.status !== 'fresh'"
+      class="status-notice"
+      role="status"
+    >
       <AppIcon name="CircleAlert" />
       <div>
-        <h2>
-          {{
-            state === 'stale'
-              ? '시세 업데이트가 지연되고 있어요'
-              : state === 'loading'
-                ? '시세 확인 중이에요'
-                : state === 'unavailable'
-                  ? '아직 수신한 시세가 없어요'
-                  : '시세를 불러오지 못했어요'
-          }}
-        </h2>
-        <p>
-          {{
-            state === 'unavailable' || state === 'loading'
-              ? '아직 표시할 최신 시세를 확인하지 못했어요.'
-              : '마지막 예시 기준 10:30 KST.'
-          }}
-          최신 시세를 확인하기 전에는 모의주문을 진행할 수 없어요.
+        <h2>{{ statusLabel }}</h2>
+        <p v-if="quote?.sample">
+          검증용으로 재생한 데이터이며 실제 시세가 아니에요.
         </p>
-        <button class="text-button" @click="router.replace({ query: {} })">
-          예시 시세 다시 보기 <AppIcon name="ArrowRight" :size="17" />
-        </button>
+        <p v-else-if="quote?.source === 'kis-rest-price'">
+          실제 KIS 조회 결과예요. 조회 시각은 체결 시각과 다르며, 실시간 시세
+          여부는 확인되지 않았어요.
+        </p>
+        <p v-else-if="quote">
+          마지막 확인 {{ date }}
+          {{ formatTime(quote.asOf ?? quote.receivedAt) }}. 화면의 가격 기준
+          시각을 확인해주세요.
+        </p>
+        <p v-else>
+          아직 표시할 최신 시세를 확인하지 못했어요. 예시 가격으로 대신하지
+          않아요.
+        </p>
       </div>
     </section>
     <section class="panel chart-panel">
@@ -138,8 +195,8 @@ function readQuote() {
           {{ item }}
         </button>
       </div>
-      <template v-if="tab === '차트'"
-        ><div
+      <template v-if="tab === '차트'">
+        <div
           class="filter-tabs period-tabs"
           role="group"
           aria-label="조회 기간"
@@ -153,48 +210,91 @@ function readQuote() {
             {{ item }}
           </button>
         </div>
+        <p v-if="period !== '3개월'" class="section-caption">
+          {{
+            period === '1주'
+              ? '마지막 시세 기준 최근 7일 · 60분 간격'
+              : '마지막 시세 기준 최근 24시간 · 1분 간격'
+          }}. 수집된 구간만 표시하며 완전한 이력은 미확인이에요.
+        </p>
+        <p v-if="chart?.source === 'kis-rest-minute'" class="section-caption">
+          KIS 제공 분봉 · 최근 최대 30개. 현재가와 차트의 기준 시각·거래 구간이
+          다를 수 있어요.
+        </p>
         <PriceChart
-          v-if="
-            period === '1일' && state !== 'loading' && state !== 'unavailable'
-          "
-          :key="stock.symbol"
+          v-if="candles.length && chart && period !== '3개월'"
+          :key="`${symbol}:${period}`"
           :stock="stock"
           :candles="candles"
+          :sample="chart.sample"
+          :interval-minutes="chart.intervalMinutes"
         />
-        <div v-else class="empty-state">
+        <div
+          v-else
+          class="empty-state"
+          :role="chartError ? 'status' : undefined"
+        >
           <AppIcon name="ChartNoAxesCombined" :size="42" />
           <h2>
             {{
-              state === 'loading'
-                ? '차트를 준비하고 있어요'
-                : `${period} 차트는 연결을 준비하고 있어요`
+              period === '3개월'
+                ? '3개월 이력 연결을 준비하고 있어요'
+                : chartLoading || loading
+                  ? '차트를 준비하고 있어요'
+                  : chartError || '해당 기간에 수집된 분봉이 없어요'
             }}
           </h2>
           <p>
-            확인되지 않은 이력으로 경향을 만들지 않아요.<br />1일 예시 차트를
-            먼저 살펴보세요.
+            {{
+              period === '3개월'
+                ? '과거 일봉과 실시간 분봉은 아직 연결되지 않았어요.'
+                : '수집되지 않은 구간을 가상의 봉으로 채우지 않아요.'
+            }}
           </p>
-          <button class="text-button" @click="period = '1일'">
-            1일 차트 보기
+          <button
+            v-if="chartError"
+            class="text-button"
+            :disabled="refreshing"
+            @click="refreshQuote"
+          >
+            차트 다시 확인
           </button>
-        </div></template
-      >
+        </div>
+      </template>
       <dl v-else-if="tab === '종목 정보'" class="detail-list">
         <div>
           <dt>종목 코드</dt>
-          <dd>{{ stock.symbol }}</dd>
-        </div>
-        <div>
-          <dt>시장·업종</dt>
-          <dd>{{ stock.market }}</dd>
+          <dd>{{ symbol }}</dd>
         </div>
         <div>
           <dt>데이터 출처</dt>
-          <dd>ImHear UI 예시</dd>
+          <dd>
+            {{
+              quote
+                ? quote.source === 'kis-rest-price'
+                  ? 'KIS REST 조회 파이프라인'
+                  : 'KIS 체결 수집 파이프라인'
+                : '아직 확인되지 않았어요'
+            }}
+          </dd>
         </div>
         <div>
           <dt>현재 상태</dt>
-          <dd>실시간 API 미연결</dd>
+          <dd>{{ statusLabel }}</dd>
+        </div>
+        <div v-if="quote">
+          <dt>시세 기준 시각</dt>
+          <dd>
+            {{
+              quote.asOf
+                ? `${date} ${formatTime(quote.asOf)}`
+                : '제공되지 않음 · 조회 시각과 구분'
+            }}
+          </dd>
+        </div>
+        <div>
+          <dt>차트 이력</dt>
+          <dd>잠정 집계 · 수집 범위 완전성 미확인</dd>
         </div>
       </dl>
       <div v-else class="empty-state">
@@ -206,31 +306,17 @@ function readQuote() {
     </section>
     <section class="order-entry panel">
       <div>
-        <strong>직접 확인하고 연습해요</strong>
-        <p>예시 시세로 주문 초안까지만 살펴볼 수 있어요.</p>
+        <strong>KIS 모의투자</strong>
+        <p>계좌·주문 연결을 준비하고 있어요. 현재는 시세만 조회할 수 있어요.</p>
       </div>
       <div class="button-row">
-        <RouterLink
-          v-if="state === 'sample'"
-          :to="`/order/${stock.symbol}?side=sell`"
-          class="button button-secondary"
-          >모의 매도</RouterLink
-        ><button v-else class="button button-secondary" disabled>
-          모의 매도</button
-        ><RouterLink
-          v-if="state === 'sample'"
-          :to="`/order/${stock.symbol}?side=buy`"
-          class="button button-primary"
-          >모의 매수</RouterLink
-        ><button v-else class="button button-primary" disabled>
-          시세 확인 필요
-        </button>
+        <button class="button button-secondary" disabled>모의 매도</button
+        ><button class="button button-primary" disabled>모의 매수</button>
       </div>
     </section>
   </div>
   <div v-else class="page empty-state">
-    <h1>종목을 찾을 수 없어요</h1>
-    <p>종목 코드를 확인해주세요.</p>
+    <h1>종목 코드를 확인해주세요</h1>
     <RouterLink to="/search" class="button button-primary"
       >종목 검색</RouterLink
     >

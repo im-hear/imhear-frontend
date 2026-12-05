@@ -1,5 +1,7 @@
 services:
   imhear-frontend:
     build: .
+    environment:
+      BACKEND_UPSTREAM: '${BACKEND_UPSTREAM:-host.docker.internal:8080}'
     ports:
       - '127.0.0.1:5173:80'

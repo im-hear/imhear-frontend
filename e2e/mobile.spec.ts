@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 import AxeBuilder from '@axe-core/playwright'
 
 test('mobile agent stays an icon-only floating action above the four-item footer', async ({
@@ -68,7 +68,10 @@ test('search, chart keyboard controls and order preview never submit a trade', a
   await expect(page.getByRole('slider')).toHaveValue('22')
   await page.getByRole('button', { name: '차트 데이터 표' }).click()
   await expect(page.getByRole('table')).toBeVisible()
-  await page.getByRole('link', { name: '모의 매수', exact: true }).click()
+  await expect(
+    page.getByRole('button', { name: '모의 매수', exact: true }),
+  ).toBeDisabled()
+  await page.goto('/order/005930?side=buy')
   await page.getByRole('textbox', { name: '주문 수량' }).fill('0')
   await page.getByRole('button', { name: '주문 내용 확인' }).click()
   await expect(page.getByRole('alert')).toBeVisible()
@@ -123,7 +126,7 @@ test('delayed prices do not allow an order entry', async ({ page }) => {
     page.getByRole('heading', { name: '시세 업데이트가 지연되고 있어요' }),
   ).toBeVisible()
   await expect(
-    page.getByRole('button', { name: '시세 확인 필요' }),
+    page.getByRole('button', { name: '모의 매수', exact: true }),
   ).toBeDisabled()
   await expect(
     page.getByRole('link', { name: '모의 매수', exact: true }),
@@ -137,7 +140,7 @@ test('loading and missing quote states do not show a made-up current price', asy
     await page.goto(`/stocks/005930?state=${state}`)
     await expect(page.locator('.stock-price')).toHaveCount(0)
     await expect(
-      page.getByRole('button', { name: '시세 확인 필요' }),
+      page.getByRole('button', { name: '모의 매수', exact: true }),
     ).toBeDisabled()
   }
 })
