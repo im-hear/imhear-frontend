@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { splitPageNarration } from '../domain/pageNarration'
+import { showToast } from './toast'
 
 export const audioMessage = ref('')
 export const speechMode = ref<'idle' | 'brief' | 'page'>('idle')
@@ -32,20 +33,37 @@ export function stopAudio() {
   stopRecognition?.()
   audioMessage.value = '음성 재생을 중지했어요.'
 }
-export function speak(text: string) {
-  startSpeech([text], 'brief')
+type SpeechFeedback = { title: string; message: string }
+export function speak(text: string, feedback?: SpeechFeedback) {
+  startSpeech([text], 'brief', feedback)
+}
+export function stopAudioWithFeedback() {
+  stopAudio()
+  showToast('음성 안내와 효과음, 진행 중인 음성 인식을 중지했어요.', {
+    title: '소리 중지',
+    icon: 'Check',
+  })
 }
 export function readPage(blocks: string[]) {
   startSpeech(splitPageNarration(blocks), 'page')
 }
-function startSpeech(chunks: string[], mode: 'brief' | 'page') {
+function startSpeech(
+  chunks: string[],
+  mode: 'brief' | 'page',
+  feedback?: SpeechFeedback,
+) {
+  const trigger =
+    document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null
   stopAudio()
   const report = (message: string) => {
     audioMessage.value = message
     if (mode === 'page') {
       pageReadMessage.value = message
       pageReadEvent.value++
-    }
+    } else if (feedback)
+      showToast(message, { title: feedback.title, icon: 'Volume2', trigger })
   }
   if (
     !window.speechSynthesis ||
@@ -65,7 +83,7 @@ function startSpeech(chunks: string[], mode: 'brief' | 'page') {
   report(
     mode === 'page'
       ? '화면 전체를 읽고 있어요. 다시 누르면 중지해요.'
-      : '읽고 있어요.',
+      : (feedback?.message ?? '읽고 있어요.'),
   )
   function play(index: number) {
     if (current !== sequence) return
@@ -75,7 +93,9 @@ function startSpeech(chunks: string[], mode: 'brief' | 'page') {
       report(
         mode === 'page'
           ? '화면 전체 읽기를 마쳤어요.'
-          : '음성 안내를 마쳤어요.',
+          : feedback
+            ? `${feedback.title} 안내를 마쳤어요.`
+            : '음성 안내를 마쳤어요.',
       )
       return
     }
@@ -118,11 +138,12 @@ export async function playTone(change: number) {
   if (!('AudioContext' in window)) {
     audioMessage.value =
       '효과음이 지원되지 않아요. 선택한 가격을 글로 확인해주세요.'
+    showToast(audioMessage.value, { title: '차트 소리', icon: 'CircleAlert' })
     return
   }
+  const current = sequence
   try {
     context ??= new AudioContext()
-    const current = sequence
     await context.resume()
     if (sequence !== current) return
     const tone = context.createOscillator()
@@ -141,6 +162,8 @@ export async function playTone(change: number) {
       if (oscillator === tone) oscillator = undefined
     }
   } catch {
+    if (current !== sequence) return
     audioMessage.value = '효과음을 시작하지 못했어요. 가격을 글로 확인해주세요.'
+    showToast(audioMessage.value, { title: '차트 소리', icon: 'CircleAlert' })
   }
 }

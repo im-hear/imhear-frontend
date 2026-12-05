@@ -24,18 +24,18 @@ function mount() {
 const toast = () => host.querySelector<HTMLElement>('.page-reader-status')
 
 describe('page read notification', () => {
-  it('hides after two seconds and can show an identical notification again', async () => {
+  it('hides after one second and can show an identical notification again', async () => {
     const state = mount()
     expect(toast()).not.toBeNull()
-    await vi.advanceTimersByTimeAsync(2300)
+    await vi.advanceTimersByTimeAsync(1300)
     expect(toast()).toBeNull()
     state.eventId++
     await nextTick()
     expect(toast()).not.toBeNull()
-    await vi.advanceTimersByTimeAsync(1500)
+    await vi.advanceTimersByTimeAsync(600)
     state.eventId++
     await nextTick()
-    await vi.advanceTimersByTimeAsync(1000)
+    await vi.advanceTimersByTimeAsync(600)
     expect(toast()).not.toBeNull()
   })
   it('pauses dismissal on hover or focus and allows manual dismissal', async () => {

@@ -6,6 +6,7 @@ import AppIcon from '../components/AppIcon.vue'
 import AudioStopButton from '../components/AudioStopButton.vue'
 import { preferences, updatePreferences } from '../composables/preferences'
 import { stopAudio } from '../composables/audio'
+import { showToast } from '../composables/toast'
 const route = useRoute()
 const fontSteps = [
   { value: 1, label: '기본', percent: '100' },
@@ -28,6 +29,26 @@ function changeFontScale(event: Event) {
 function toggleAudioSetting(key: 'speech' | 'sound') {
   updatePreferences({ [key]: !preferences[key] })
   stopAudio()
+  const label = key === 'speech' ? '페이지 음성 안내' : '차트 효과음'
+  showToast(`${label}를 ${preferences[key] ? '켰어요' : '껐어요'}.`, {
+    title: '소리 설정',
+    icon: 'Volume2',
+  })
+}
+function changeTheme(theme: (typeof themes)[number]) {
+  if (preferences.theme === theme.value) return
+  updatePreferences({ theme: theme.value })
+  showToast(`${theme.label} 화면으로 변경했어요.`, {
+    title: '보기 설정',
+    icon: 'Settings',
+  })
+}
+function toggleVoiceShortcut() {
+  updatePreferences({ tripleTap: !preferences.tripleTap })
+  showToast(
+    `세 번 터치 음성 호출을 ${preferences.tripleTap ? '켰어요' : '껐어요'}.`,
+    { title: '음성 호출', icon: 'Settings' },
+  )
 }
 const themes = [
   { value: 'default', label: '기본', note: '밝고 차분하게' },
@@ -76,6 +97,12 @@ const themes = [
           aria-describedby="font-scale-help"
           :style="{ '--range-fill': `${fontIndex * 25}%` }"
           @input="changeFontScale"
+          @change="
+            showToast(`글자 크기를 ${fontStep.percent}%로 변경했어요.`, {
+              title: '보기 설정',
+              icon: 'Settings',
+            })
+          "
         />
         <div class="font-scale-limits" aria-hidden="true">
           <span>기본 100%</span><span>아주 크게 200%</span>
@@ -96,9 +123,12 @@ const themes = [
           v-for="theme in themes"
           :key="theme.value"
           :aria-pressed="preferences.theme === theme.value"
-          @click="updatePreferences({ theme: theme.value })"
+          @click="changeTheme(theme)"
         >
-          <span class="theme-preview" :class="`theme-preview--${theme.value}`"
+          <span
+            class="theme-preview"
+            aria-hidden="true"
+            :class="`theme-preview--${theme.value}`"
             >가</span
           ><span
             ><strong>{{ theme.label }}</strong
@@ -165,7 +195,7 @@ const themes = [
           :aria-checked="preferences.tripleTap"
           aria-labelledby="triple-tap-label"
           aria-describedby="triple-tap-help"
-          @click="updatePreferences({ tripleTap: !preferences.tripleTap })"
+          @click="toggleVoiceShortcut"
         >
           <span />
         </button>

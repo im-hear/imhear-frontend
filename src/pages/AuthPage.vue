@@ -5,6 +5,7 @@ import ThreeDIcon from '../components/ThreeDIcon.vue'
 import AppIcon from '../components/AppIcon.vue'
 import SocialLoginButtons from '../components/SocialLoginButtons.vue'
 import ProfileConsentPreview from '../components/ProfileConsentPreview.vue'
+import InitialCapitalPicker from '../components/InitialCapitalPicker.vue'
 const route = useRoute()
 const socialLoginEnabled = import.meta.env.VITE_SOCIAL_LOGIN_ENABLED === 'true'
 const email = ref('')
@@ -13,6 +14,7 @@ const confirmation = ref('')
 const message = ref('')
 const showPassword = ref(false)
 const submitted = ref(false)
+const initialCapital = ref<number | null>(null)
 const signup = computed(() => route.name === 'signup')
 const recovery = computed(() => route.name === 'recover')
 const title = computed(() =>
@@ -38,7 +40,12 @@ const confirmationError = computed(() =>
 async function submit() {
   submitted.value = true
   message.value = ''
-  if (emailError.value || passwordError.value || confirmationError.value) {
+  if (
+    emailError.value ||
+    passwordError.value ||
+    confirmationError.value ||
+    (signup.value && initialCapital.value === null)
+  ) {
     await nextTick()
     document
       .querySelector<HTMLInputElement>('input[aria-invalid="true"]')
@@ -60,6 +67,7 @@ watch(
     message.value = ''
     submitted.value = false
     showPassword.value = false
+    initialCapital.value = null
   },
 )
 </script>
@@ -80,6 +88,11 @@ watch(
         }}
       </p>
     </div>
+    <InitialCapitalPicker
+      v-if="signup"
+      v-model="initialCapital"
+      :invalid="submitted && initialCapital === null"
+    />
     <template v-if="!recovery">
       <SocialLoginButtons @unavailable="message = $event" />
       <p class="social-login-caption">
@@ -106,7 +119,7 @@ watch(
     >
       <AppIcon name="ShieldCheck" />패스키로 로그인
     </button>
-    <form novalidate @submit.prevent="submit">
+    <form id="auth-form" novalidate @submit.prevent="submit">
       <label class="form-field" for="email"
         ><span>이메일</span
         ><input

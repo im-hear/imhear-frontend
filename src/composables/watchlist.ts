@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { findStock } from '../domain/market'
+import { showToast } from './toast'
 
 function load(): string[] {
   try {
@@ -23,13 +24,24 @@ function load(): string[] {
 }
 export const watched = ref(load())
 export function toggleWatch(symbol: string) {
-  if (!findStock(symbol)) return
+  const stock = findStock(symbol)
+  if (!stock) return
   watched.value = watched.value.includes(symbol)
     ? watched.value.filter((item) => item !== symbol)
     : [...watched.value, symbol]
+  let saved = true
   try {
     localStorage.setItem('imhear.watchlist.v1', JSON.stringify(watched.value))
   } catch {
-    /* In-memory fallback. */
+    saved = false
   }
+  const action = watched.value.includes(symbol)
+    ? '관심 종목에 추가했어요.'
+    : '관심 종목에서 해제했어요.'
+  showToast(
+    saved
+      ? `${stock.name} ${action}`
+      : `${stock.name} ${action} 기기에 저장하지 못해 이번 화면에만 적용돼요.`,
+    { title: '관심 종목', icon: 'Star' },
+  )
 }

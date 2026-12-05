@@ -16,37 +16,28 @@ import AccessibilityHelp from './components/AccessibilityHelp.vue'
 import AudioStopButton from './components/AudioStopButton.vue'
 import PageReaderButton from './components/PageReaderButton.vue'
 import AppToast from './components/AppToast.vue'
+import {
+  toastNotice as toast,
+  toastTrigger,
+  showToast,
+  clearToast,
+} from './composables/toast'
 import { openAccessibilityHelpKey } from './composables/accessibilityHelp'
 import { useAssistedNavigation } from './composables/assistedNavigation'
 const route = useRoute()
 const helpOpen = ref(false)
-const toast = ref({
-  message: '',
-  eventId: 0,
-  title: '화면 읽기',
-  icon: 'Volume2' as 'Volume2' | 'AudioLines',
-})
-let toastTrigger: HTMLElement | null = null
-function notify(
-  message: string,
-  title: string,
-  icon: 'Volume2' | 'AudioLines',
-  trigger: HTMLElement | null,
-) {
-  toastTrigger = trigger
-  toast.value = { message, title, icon, eventId: toast.value.eventId + 1 }
-}
 watch(
   [pageReadMessage, pageReadEvent],
   ([message]) => {
     if (message)
-      notify(
-        message,
-        '화면 읽기',
-        'Volume2',
-        document.querySelector('.page-reader-button'),
-      )
-    else if (toast.value.title === '화면 읽기') toast.value.message = ''
+      showToast(message, {
+        title: '화면 읽기',
+        icon: 'Volume2',
+        trigger: document.querySelector<HTMLButtonElement>(
+          '.page-reader-button',
+        ),
+      })
+    else if (toast.value.title === '화면 읽기') clearToast()
   },
   { flush: 'sync' },
 )
@@ -79,8 +70,8 @@ provide(openAccessibilityHelpKey, openHelp)
 function restoreToastFocus() {
   const target = helpOpen.value
     ? document.querySelector<HTMLElement>('dialog[open] h2')
-    : toastTrigger?.isConnected
-      ? toastTrigger
+    : toastTrigger.value?.isConnected
+      ? toastTrigger.value
       : document.querySelector<HTMLElement>('main h1')
   target?.focus({ preventScroll: true })
 }
@@ -88,15 +79,11 @@ watch(
   () => preferences.mode,
   async (mode) => {
     stopAudio()
-    notify(
+    showToast(
       mode === 'voice'
         ? '음성 모드로 변경했어요. 조작 방법을 안내해드릴게요.'
         : '큰 글씨 모드로 변경했어요.',
-      '이용 모드',
-      'AudioLines',
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null,
+      { title: '이용 모드', icon: 'AudioLines' },
     )
     if (mode === 'voice') {
       await nextTick()
@@ -141,6 +128,7 @@ watch(
   async () => {
     stopAudio()
     pageReadMessage.value = ''
+    if (toast.value.title !== '이용 모드') clearToast()
     document.title = `${String(route.meta.title ?? 'ImHear')} · ImHear`
     await nextTick()
     const heading = document.querySelector<HTMLElement>('main h1')

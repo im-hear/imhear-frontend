@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
+import type { ToastIcon } from '../composables/toast'
 
 const props = withDefaults(
   defineProps<{
     message: string
     eventId: number
     title?: string
-    icon?: 'Volume2' | 'AudioLines'
+    icon?: ToastIcon
   }>(),
   { title: '화면 읽기', icon: 'Volume2' },
 )
@@ -26,7 +27,7 @@ function schedule() {
     timer = setTimeout(() => {
       visible.value = false
       timer = undefined
-    }, 2000)
+    }, 1000)
 }
 function hover(value: boolean) {
   hovered = value

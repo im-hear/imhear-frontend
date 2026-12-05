@@ -51,7 +51,7 @@ export function useAssistedNavigation(
       behavior: 'instant',
     })
   }
-  function focus(event: FocusEvent) {
+  function focus(event: Event) {
     if (!(event.target instanceof HTMLElement)) return
     const node = event.target
     if (!node.matches(spokenTargets)) return
@@ -80,11 +80,16 @@ export function useAssistedNavigation(
       labelled || node.getAttribute('aria-label') || labels || node.innerText
     const state =
       node.getAttribute('aria-valuetext') ||
-      (node.getAttribute('aria-checked') === 'true'
-        ? '켜짐'
-        : node.getAttribute('aria-checked') === 'false'
-          ? '꺼짐'
-          : '')
+      (node instanceof HTMLInputElement &&
+      (node.type === 'radio' || node.type === 'checkbox')
+        ? node.checked
+          ? '선택됨'
+          : '선택 안 됨'
+        : node.getAttribute('aria-checked') === 'true'
+          ? '켜짐'
+          : node.getAttribute('aria-checked') === 'false'
+            ? '꺼짐'
+            : '')
     if (name?.trim())
       announce(
         [name.trim().replace(/\s+/g, ' '), state]
@@ -92,6 +97,13 @@ export function useAssistedNavigation(
           .join(', ')
           .slice(0, 160),
       )
+  }
+  function selectionChange(event: Event) {
+    if (
+      event.target instanceof HTMLInputElement &&
+      (event.target.type === 'radio' || event.target.type === 'checkbox')
+    )
+      focus(event)
   }
   function keydown(event: KeyboardEvent) {
     if (
@@ -157,10 +169,12 @@ export function useAssistedNavigation(
   onMounted(() => {
     document.addEventListener('keydown', keydown)
     document.addEventListener('focusin', focus)
+    document.addEventListener('change', selectionChange)
   })
   onBeforeUnmount(() => {
     document.removeEventListener('keydown', keydown)
     document.removeEventListener('focusin', focus)
+    document.removeEventListener('change', selectionChange)
     cancel()
   })
   return { move, down, motion, up, cancel }

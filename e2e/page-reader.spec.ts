@@ -59,7 +59,7 @@ test('page reading uses a floating toast that disappears without stopping narrat
     'fixed',
   )
   expect((await heading.boundingBox())!.y).toBe(before!.y)
-  await page.clock.fastForward(2400)
+  await page.clock.fastForward(1400)
   await expect(toast).toBeHidden()
   await expect(
     page.getByRole('button', { name: '화면 전체 읽기 중지', exact: true }),
@@ -351,7 +351,7 @@ test('reader toggle, blocked audio and missing speech support all return to an a
   await expect(page.locator('.page-reader-status')).toContainText(
     '지원하지 않아요',
   )
-  await page.clock.fastForward(2400)
+  await page.clock.fastForward(1400)
   await expect(page.locator('.page-reader-status')).toBeHidden()
   await start.click()
   await expect(page.locator('.page-reader-status')).toContainText(
