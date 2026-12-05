@@ -6,6 +6,7 @@ import { speak, stopAudio } from '../composables/audio'
 import AppIcon from '../components/AppIcon.vue'
 import ThreeDIcon from '../components/ThreeDIcon.vue'
 import VoiceDialog from '../components/VoiceDialog.vue'
+import BrandMark from '../components/BrandMark.vue'
 import { createTripleTap } from '../composables/tripleTap'
 import { preferences } from '../composables/preferences'
 const route = useRoute()
@@ -126,9 +127,8 @@ onBeforeUnmount(() => {
         <div class="user-message">{{ message.question }}</div>
         <div class="assistant-message">
           <span class="assistant-label"
-            ><span class="brand-symbol"
-              ><AppIcon name="AudioLines" :size="18" /></span
-            >ImHear <span class="badge">예시</span></span
+            ><BrandMark :size="26" />ImHear
+            <span class="badge">예시</span></span
           >
           <div
             v-for="tool in message.tools"

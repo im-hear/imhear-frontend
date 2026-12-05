@@ -3,6 +3,7 @@ import { nextTick, watch, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
 import AppIcon from './components/AppIcon.vue'
 import ThreeDIcon from './components/ThreeDIcon.vue'
+import BrandMark from './components/BrandMark.vue'
 import { preferences } from './composables/preferences'
 import { speak, stopAudio } from './composables/audio'
 const route = useRoute()
@@ -49,9 +50,7 @@ watch(
   >
     <header class="app-header">
       <RouterLink to="/home" class="brand" aria-label="ImHear 홈"
-        ><span class="brand-symbol"
-          ><AppIcon name="AudioLines" :size="23" /></span
-        >ImHear</RouterLink
+        ><BrandMark />ImHear</RouterLink
       >
       <div class="header-actions">
         <RouterLink

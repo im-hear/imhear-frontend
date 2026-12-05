@@ -378,15 +378,10 @@ dd,
   font-weight: 800;
   letter-spacing: -0.06em;
 }
-.brand-symbol {
-  width: 32px;
-  height: 32px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--brand);
-  color: white;
-  border-radius: 10px;
+.brand-mark {
+  display: block;
+  flex-shrink: 0;
+  object-fit: contain;
 }
 .header-actions {
   display: flex;
@@ -1758,11 +1753,6 @@ th:first-child {
   font-size: 1rem;
   margin-bottom: 20px;
 }
-.assistant-label .brand-symbol {
-  width: 26px;
-  height: 26px;
-  border-radius: 8px;
-}
 .tool-card {
   border: 1px solid var(--control-line);
   border-radius: 12px;
@@ -2280,10 +2270,9 @@ html[data-large-text='true'] .agent-promo .three-d {
     gap: 6px;
     font-size: 22px;
   }
-  .brand-symbol {
+  .brand .brand-mark {
     width: 28px;
     height: 28px;
-    border-radius: 8px;
   }
   .demo-label {
     display: none;
