@@ -3,7 +3,10 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import ThreeDIcon from '../components/ThreeDIcon.vue'
 import AppIcon from '../components/AppIcon.vue'
+import SocialLoginButtons from '../components/SocialLoginButtons.vue'
+import ProfileConsentPreview from '../components/ProfileConsentPreview.vue'
 const route = useRoute()
+const socialLoginEnabled = import.meta.env.VITE_SOCIAL_LOGIN_ENABLED === 'true'
 const email = ref('')
 const password = ref('')
 const confirmation = ref('')
@@ -70,13 +73,29 @@ watch(
       <p>
         {{
           signup
-            ? '이메일로 가입하고, 나에게 맞는 투자를 연습해요.'
+            ? '편한 방법으로 가입하고, 나에게 맞는 투자를 연습해요.'
             : recovery
               ? '가입한 이메일을 입력해주세요.'
               : '편한 방법으로 로그인하고 이어가세요.'
         }}
       </p>
     </div>
+    <template v-if="!recovery">
+      <SocialLoginButtons @unavailable="message = $event" />
+      <p class="social-login-caption">
+        {{
+          socialLoginEnabled
+            ? '카카오·Google로 간편하게 시작할 수 있어요.'
+            : '소셜 로그인 연결 준비 중 · 이메일 화면도 함께 제공해요.'
+        }}
+      </p>
+      <p class="form-divider">
+        또는 이메일로 {{ signup ? '가입하기' : '로그인' }}
+      </p>
+    </template>
+    <p v-if="message" class="status-notice auth-status" role="status">
+      {{ message }}
+    </p>
     <button
       v-if="!signup && !recovery"
       class="button button-secondary full-width"
@@ -87,7 +106,6 @@ watch(
     >
       <AppIcon name="ShieldCheck" />패스키로 로그인
     </button>
-    <p v-if="!signup && !recovery" class="form-divider">또는 이메일로 로그인</p>
     <form novalidate @submit.prevent="submit">
       <label class="form-field" for="email"
         ><span>이메일</span
@@ -165,7 +183,8 @@ watch(
         <p class="fine-print">
           가입 후 이메일 확인과 패스키 등록을 안내할 예정이에요. 현재 화면에서는
           계정을 생성하지 않아요.
-        </p></template
+        </p>
+        <ProfileConsentPreview /> </template
       ><button type="submit" class="button button-primary full-width">
         {{
           signup
@@ -175,7 +194,6 @@ watch(
               : '이메일로 로그인'
         }}
       </button>
-      <p v-if="message" class="status-notice" role="status">{{ message }}</p>
     </form>
     <div class="auth-links">
       <RouterLink v-if="!signup" to="/signup">회원가입</RouterLink
