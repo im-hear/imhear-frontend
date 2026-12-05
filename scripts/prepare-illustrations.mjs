@@ -19,6 +19,7 @@ try {
     'logo-chart-wave',
     'logo-market-bars',
     'logo-wordmark',
+    'logo-compact',
   ]) {
     const source = new URL(
       `../public/assets/illustrations/imhear-${name}-3d.png`,
@@ -36,7 +37,7 @@ try {
         canvas.width = canvas.height = 384
         const context = canvas.getContext('2d')
         if (!context) throw new Error('Canvas 2D is unavailable')
-        if (name === 'logo-wordmark') {
+        if (name === 'logo-wordmark' || name === 'logo-compact') {
           // Remove transparent generation margins; keep the lockup's proportions.
           const source = document.createElement('canvas')
           source.width = image.naturalWidth

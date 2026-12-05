@@ -7,6 +7,7 @@ import BrandMark from './components/BrandMark.vue'
 import { preferences } from './composables/preferences'
 import {
   pageReadMessage,
+  pageReadEvent,
   speechMode,
   speak,
   stopAudio,
@@ -14,10 +15,41 @@ import {
 import AccessibilityHelp from './components/AccessibilityHelp.vue'
 import AudioStopButton from './components/AudioStopButton.vue'
 import PageReaderButton from './components/PageReaderButton.vue'
+import AppToast from './components/AppToast.vue'
 import { openAccessibilityHelpKey } from './composables/accessibilityHelp'
 import { useAssistedNavigation } from './composables/assistedNavigation'
 const route = useRoute()
 const helpOpen = ref(false)
+const toast = ref({
+  message: '',
+  eventId: 0,
+  title: '화면 읽기',
+  icon: 'Volume2' as 'Volume2' | 'AudioLines',
+})
+let toastTrigger: HTMLElement | null = null
+function notify(
+  message: string,
+  title: string,
+  icon: 'Volume2' | 'AudioLines',
+  trigger: HTMLElement | null,
+) {
+  toastTrigger = trigger
+  toast.value = { message, title, icon, eventId: toast.value.eventId + 1 }
+}
+watch(
+  [pageReadMessage, pageReadEvent],
+  ([message]) => {
+    if (message)
+      notify(
+        message,
+        '화면 읽기',
+        'Volume2',
+        document.querySelector('.page-reader-button'),
+      )
+    else if (toast.value.title === '화면 읽기') toast.value.message = ''
+  },
+  { flush: 'sync' },
+)
 let guideShown = false
 const voiceContext = computed(
   () => route.name === 'landing' || preferences.mode === 'voice',
@@ -44,6 +76,35 @@ function openHelp() {
   helpOpen.value = true
 }
 provide(openAccessibilityHelpKey, openHelp)
+function restoreToastFocus() {
+  const target = helpOpen.value
+    ? document.querySelector<HTMLElement>('dialog[open] h2')
+    : toastTrigger?.isConnected
+      ? toastTrigger
+      : document.querySelector<HTMLElement>('main h1')
+  target?.focus({ preventScroll: true })
+}
+watch(
+  () => preferences.mode,
+  async (mode) => {
+    stopAudio()
+    notify(
+      mode === 'voice'
+        ? '음성 모드로 변경했어요. 조작 방법을 안내해드릴게요.'
+        : '큰 글씨 모드로 변경했어요.',
+      '이용 모드',
+      'AudioLines',
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null,
+    )
+    if (mode === 'voice') {
+      await nextTick()
+      if (!document.querySelector('dialog[open]')) openHelp()
+    }
+  },
+  { flush: 'sync' },
+)
 watch(
   [() => route.fullPath, () => route.name, () => preferences.mode],
   async () => {
@@ -108,7 +169,7 @@ watch(
     <header class="app-header">
       <div class="brand-tools">
         <RouterLink to="/home" class="brand" aria-label="ImHear 홈"
-          ><BrandMark lockup :size="56"
+          ><BrandMark lockup :size="34"
         /></RouterLink>
       </div>
       <nav class="header-actions" aria-label="상단 메뉴">
@@ -167,14 +228,6 @@ watch(
         모바일 화면읽기는 좌우 스와이프와 두 번 탭으로 이용해요. 자세한 방법은
         조작 도움말에서 확인할 수 있어요.
       </p>
-      <p
-        v-if="pageReadMessage"
-        class="page-reader-status"
-        role="status"
-        data-read-exclude
-      >
-        {{ pageReadMessage }}
-      </p>
       <section
         v-if="assisted"
         class="assist-navigation"
@@ -229,10 +282,15 @@ watch(
         }}</span></RouterLink
       >
     </nav>
+    <div id="app-toast-root" data-read-exclude />
     <AccessibilityHelp
       v-if="helpOpen"
       :landing="route.name === 'landing'"
       @close="helpOpen = false"
-    />
+      ><div id="help-toast-root" data-read-exclude
+    /></AccessibilityHelp>
+    <Teleport defer :to="helpOpen ? '#help-toast-root' : '#app-toast-root'">
+      <AppToast v-bind="toast" @dismiss="restoreToastFocus" />
+    </Teleport>
   </div>
 </template>

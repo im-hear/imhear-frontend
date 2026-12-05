@@ -4,6 +4,7 @@ import { splitPageNarration } from '../domain/pageNarration'
 export const audioMessage = ref('')
 export const speechMode = ref<'idle' | 'brief' | 'page'>('idle')
 export const pageReadMessage = ref('')
+export const pageReadEvent = ref(0)
 let context: AudioContext | undefined
 let oscillator: OscillatorNode | undefined
 let sequence = 0
@@ -14,8 +15,10 @@ export function registerRecognitionStop(stop?: () => void) {
 }
 export function stopAudio() {
   sequence++
-  if (speechMode.value === 'page')
+  if (speechMode.value === 'page') {
     pageReadMessage.value = '화면 전체 읽기를 중지했어요.'
+    pageReadEvent.value++
+  }
   speechMode.value = 'idle'
   window.speechSynthesis?.cancel()
   if (oscillator) {
@@ -39,7 +42,10 @@ function startSpeech(chunks: string[], mode: 'brief' | 'page') {
   stopAudio()
   const report = (message: string) => {
     audioMessage.value = message
-    if (mode === 'page') pageReadMessage.value = message
+    if (mode === 'page') {
+      pageReadMessage.value = message
+      pageReadEvent.value++
+    }
   }
   if (
     !window.speechSynthesis ||

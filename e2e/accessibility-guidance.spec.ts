@@ -73,7 +73,8 @@ test('landing offers an automatic spoken guide before choosing a mode', async ({
   await page.getByRole('link', { name: '음성 모드로 시작' }).focus()
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/setup$/)
-  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(guide).toBeVisible()
+  await guide.getByRole('button', { name: '안내를 확인했어요' }).click()
 })
 
 test('voice help can be reopened and restores focus without changing other preferences', async ({

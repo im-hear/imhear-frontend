@@ -371,6 +371,8 @@ dd,
 .brand {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-width: 48px;
   min-height: 48px;
   gap: 8px;
   /* The wordmark is a logo; page and control text scale independently. */
@@ -383,14 +385,21 @@ dd,
   flex-shrink: 0;
   object-fit: contain;
 }
-.brand-mark--lockup {
-  width: 72px;
-  height: 56px;
+.brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
 }
-[data-theme='dark'] .brand-mark--lockup {
-  background: #fff;
-  border-radius: 8px;
-  padding: 4px;
+.brand-wordmark {
+  color: #111;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  white-space: nowrap;
+}
+[data-theme='dark'] .brand-wordmark {
+  color: var(--ink);
 }
 .brand-tools {
   display: flex;
@@ -1568,10 +1577,65 @@ th:first-child {
   font-size: 1.25rem;
 }
 .page-reader-status {
-  max-width: 760px;
-  margin: 0 auto 16px;
+  position: fixed;
+  top: calc(var(--header-height) + 12px);
+  left: 16px;
+  right: 16px;
+  z-index: 40;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(440px, calc(100% - 32px));
+  max-height: calc(100dvh - var(--header-height) - 32px);
+  overflow-y: auto;
+  margin: 0 auto;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
   color: var(--ink);
-  font-size: 1rem;
+  box-shadow: 0 8px 28px rgb(20 37 61 / 16%);
+}
+.reader-toast-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--blue-soft);
+  color: var(--down);
+}
+.reader-toast-copy {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.reader-toast-copy strong {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 0.8125rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+.reader-toast-close {
+  pointer-events: auto;
+  flex: 0 0 48px;
+  padding: 0;
+}
+.reader-toast-enter-active,
+.reader-toast-leave-active {
+  transition:
+    opacity 180ms ease-out,
+    transform 180ms ease-out;
+}
+.reader-toast-enter-from,
+.reader-toast-leave-to {
+  opacity: 0;
+  transform: translateY(-8px);
 }
 .page-reader-button.is-reading {
   background: var(--blue-soft);
@@ -1781,7 +1845,6 @@ input.font-scale-slider {
   margin-top: 12px;
 }
 @media (width < 768px) {
-  .main-content:has(.home-page) > .page-reader-status,
   .main-content:has(.home-page) > .assist-navigation {
     margin-left: 20px;
     margin-right: 20px;
@@ -2358,9 +2421,15 @@ html[data-large-text='true'] .agent-promo .three-d {
   .brand {
     font-size: 24px;
   }
-  .brand-mark--lockup {
-    width: 56px;
-    height: 48px;
+  .brand-lockup {
+    gap: 5px;
+  }
+  .brand-lockup .brand-mark {
+    width: 26px;
+    height: 28px;
+  }
+  .brand-wordmark {
+    font-size: 16px;
   }
   .header-actions {
     display: flex;
@@ -2685,9 +2754,8 @@ html[data-large-text='true'] .agent-promo .three-d {
     gap: 6px;
     font-size: 22px;
   }
-  .brand .brand-mark:not(.brand-mark--lockup) {
-    width: 28px;
-    height: 28px;
+  .brand-wordmark {
+    display: none;
   }
   .demo-label {
     display: none;

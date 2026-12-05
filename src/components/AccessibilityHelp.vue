@@ -36,6 +36,7 @@ onBeforeUnmount(stopAudio)
     focus-title
     @close="emit('close')"
   >
+    <slot />
     <div class="accessibility-help">
       <p>
         {{

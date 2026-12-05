@@ -38,6 +38,61 @@ async function speechFixture(page: Page) {
   })
 }
 
+test('page reading uses a floating toast that disappears without stopping narration or moving content', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await speechFixture(page)
+  await page.goto('/home')
+  await page.clock.install()
+  const heading = page.getByRole('heading', {
+    name: '모의투자 계좌',
+    exact: true,
+  })
+  const before = await heading.boundingBox()
+  await page
+    .getByRole('button', { name: '화면 전체 읽기', exact: true })
+    .click()
+  const toast = page.locator('.page-reader-status')
+  await expect(toast).toBeVisible()
+  expect(await toast.evaluate((el) => getComputedStyle(el).position)).toBe(
+    'fixed',
+  )
+  expect((await heading.boundingBox())!.y).toBe(before!.y)
+  await page.clock.fastForward(2400)
+  await expect(toast).toBeHidden()
+  await expect(
+    page.getByRole('button', { name: '화면 전체 읽기 중지', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true')
+  await page
+    .getByRole('button', { name: '모든 소리 중지', exact: true })
+    .click()
+  await expect(toast).toContainText('중지했어요')
+  await page.getByRole('link', { name: '내 프로필', exact: true }).click()
+  await expect(toast).toBeHidden()
+})
+
+test('mode changes announce a toast and always open help on an explicit voice switch', async ({
+  page,
+}) => {
+  await speechFixture(page)
+  await page.goto('/home')
+  await page.getByRole('button', { name: '큰 글씨 모드', exact: true }).click()
+  await expect(page.locator('.page-reader-status')).toContainText(
+    '큰 글씨 모드로 변경했어요',
+  )
+  await page.getByRole('button', { name: '음성 모드', exact: true }).click()
+  const help = page.getByRole('dialog', { name: '조작 도움말' })
+  await expect(help).toBeVisible()
+  await expect(help.locator('.page-reader-status')).toContainText(
+    '음성 모드로 변경했어요',
+  )
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: '큰 글씨 모드', exact: true }).click()
+  await page.getByRole('button', { name: '음성 모드', exact: true }).click()
+  await expect(help).toBeVisible()
+})
+
 test('header captions stay on one row and help lives inside voice mode, with agent still floating', async ({
   page,
 }) => {
@@ -61,6 +116,15 @@ test('header captions stay on one row and help lives inside voice mode, with age
       header.getByRole('button', { name: '조작 도움말', exact: true }),
     ).toHaveCount(0)
     await expect(page.locator('.agent-fab')).toBeVisible()
+    const sizes = await header.locator('a,button').evaluateAll((controls) =>
+      controls.map((control) => ({
+        width: control.getBoundingClientRect().width,
+        height: control.getBoundingClientRect().height,
+      })),
+    )
+    expect(sizes.every((size) => size.width >= 48 && size.height >= 48)).toBe(
+      true,
+    )
     for (const caption of ['프로필', '검색', '알림', '전체읽기', '소리중지']) {
       await expect(header.getByText(caption, { exact: true })).toBeVisible()
     }
@@ -238,6 +302,7 @@ test('reader toggle, blocked audio and missing speech support all return to an a
 }) => {
   await speechFixture(page)
   await page.goto('/home')
+  await page.clock.install()
   const start = page.getByRole('button', {
     name: '화면 전체 읽기',
     exact: true,
@@ -283,6 +348,12 @@ test('reader toggle, blocked audio and missing speech support all return to an a
   )
   await start.click()
   await expect(start).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('.page-reader-status')).toContainText(
+    '지원하지 않아요',
+  )
+  await page.clock.fastForward(2400)
+  await expect(page.locator('.page-reader-status')).toBeHidden()
+  await start.click()
   await expect(page.locator('.page-reader-status')).toContainText(
     '지원하지 않아요',
   )

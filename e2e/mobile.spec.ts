@@ -37,6 +37,7 @@ test('viewing settings persist independently through the landing to home flow', 
   await page.goto('/')
   await page.getByRole('button', { name: '안내를 확인했어요' }).click()
   await page.getByRole('link', { name: '음성 모드로 시작' }).click()
+  await page.getByRole('button', { name: '안내를 확인했어요' }).click()
   await expect(
     page.getByRole('button', { name: '음성 모드', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true')
