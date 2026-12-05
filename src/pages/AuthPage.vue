@@ -67,7 +67,7 @@ watch(
   <div class="page auth-page page-enter">
     <RouterLink to="/setup" class="back-link"
       ><AppIcon name="ArrowLeft" :size="20" />보기 설정</RouterLink
-    ><ThreeDIcon kind="shield" :size="116" />
+    ><ThreeDIcon v-if="signup || recovery" kind="shield" :size="116" />
     <div class="page-heading">
       <h1>{{ title }}</h1>
       <p>
@@ -131,11 +131,12 @@ watch(
       </p>
       <template v-if="!recovery"
         ><label class="form-field" for="password"
-          ><span>비밀번호</span
+          ><span id="password-label">비밀번호</span
           ><span class="password-input"
             ><input
               id="password"
               v-model="password"
+              aria-labelledby="password-label"
               :type="showPassword ? 'text' : 'password'"
               :autocomplete="signup ? 'new-password' : 'current-password'"
               placeholder="비밀번호를 입력해주세요"
