@@ -1,0 +1,74 @@
+<script setup lang="ts">
+import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpRight,
+  Bell,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  CircleAlert,
+  CircleHelp,
+  House,
+  Mic,
+  Minus,
+  Newspaper,
+  Plus,
+  Search,
+  SendHorizontal,
+  Settings,
+  ShieldCheck,
+  SlidersHorizontal,
+  Square,
+  Star,
+  Volume2,
+  Wallet,
+  X,
+  AudioLines,
+  LoaderCircle,
+  ChartNoAxesCombined,
+  UserRound,
+  Bot,
+} from '@lucide/vue'
+const icons = {
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpRight,
+  Bell,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  CircleAlert,
+  CircleHelp,
+  House,
+  Mic,
+  Minus,
+  Newspaper,
+  Plus,
+  Search,
+  SendHorizontal,
+  Settings,
+  ShieldCheck,
+  SlidersHorizontal,
+  Square,
+  Star,
+  Volume2,
+  Wallet,
+  X,
+  AudioLines,
+  LoaderCircle,
+  ChartNoAxesCombined,
+  UserRound,
+  Bot,
+}
+defineProps<{ name: keyof typeof icons; size?: number }>()
+</script>
+<template>
+  <component
+    :is="icons[name]"
+    :size="size ?? 22"
+    :stroke-width="1.8"
+    aria-hidden="true"
+    focusable="false"
+  />
+</template>
