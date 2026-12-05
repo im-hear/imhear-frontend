@@ -8,6 +8,15 @@ export function marketQuoteNarration(
 ): string {
   if (!quote)
     return `${name}. ${error || '시세 확인 중이에요.'} 아직 가격을 확인할 수 없어요.`
+  if (quote.source === 'kis-rest-price') {
+    const queried = new Intl.DateTimeFormat('ko-KR', {
+      timeZone: 'Asia/Seoul',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    }).format(new Date(quote.receivedAt))
+    return `${name}. ${error ? '갱신에 실패해 마지막 조회 결과를 읽어요. ' : ''}KIS 현재가 조회 결과 ${formatWon(quote.price)}. 체결 기준 시각 미제공. 조회 시각 ${queried} ${formatTime(quote.receivedAt)}. 실시간 체결 시세로 확인된 값은 아니에요.`
+  }
   const state = error
     ? '조회에 실패했어요. 마지막 확인한 시세예요.'
     : quote.status === 'sample'
@@ -22,10 +31,10 @@ export function marketQuoteNarration(
     year: 'numeric',
     month: 'long',
     day: 'numeric',
-  }).format(new Date(quote.asOf))
+  }).format(new Date(quote.asOf!))
   const sample =
     quote.sample && error ? '예시 데이터이며 실제 시세가 아니에요. ' : ''
-  return `${name}. ${state} ${sample}${formatWon(quote.price)}. 가격 기준 ${date} ${formatTime(quote.asOf)}. 전일 대비 등락 정보는 아직 연결되지 않았어요.`
+  return `${name}. ${state} ${sample}${formatWon(quote.price)}. 가격 기준 ${date} ${formatTime(quote.asOf!)}. 전일 대비 등락 정보는 아직 연결되지 않았어요.`
 }
 export function quoteNarration(stock: Stock, state: QuoteState): string {
   if (state === 'loading')

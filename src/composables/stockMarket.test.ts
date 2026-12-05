@@ -9,6 +9,32 @@ vi.mock('../api/market', async (original) => ({
   getBars: vi.fn(),
 }))
 afterEach(() => vi.clearAllMocks())
+it('uses the trade timestamp for ticks even if an unrelated chart field is invalid', async () => {
+  vi.mocked(getQuote).mockResolvedValue({
+    symbol: '005930',
+    source: 'kis-ticks',
+    asOf: '2026-12-03T00:00:00Z',
+    chartAsOf: 'not-a-time',
+    dataset: 'live-paper',
+    sample: false,
+  } as Awaited<ReturnType<typeof getQuote>>)
+  vi.mocked(getBars).mockResolvedValue({
+    dataset: 'live-paper',
+    sample: false,
+    bars: [],
+  } as unknown as Awaited<ReturnType<typeof getBars>>)
+  const scope = effectScope()
+  scope.run(() => useStockMarket(ref('005930')))
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  expect(getBars).toHaveBeenCalledWith(
+    '005930',
+    '2026-12-02T00:01:00.000Z',
+    '2026-12-03T00:01:00.000Z',
+    1,
+    expect.any(AbortSignal),
+  )
+  scope.stop()
+})
 it('holds the displayed snapshot while narration is active', async () => {
   vi.mocked(getQuote).mockResolvedValue({
     symbol: '005930',

@@ -52,7 +52,7 @@ const date = computed(() =>
         year: 'numeric',
         month: 'long',
         day: 'numeric',
-      }).format(new Date(quote.value.asOf))
+      }).format(new Date(quote.value.asOf ?? quote.value.receivedAt))
     : '',
 )
 const statusLabel = computed(
@@ -60,13 +60,15 @@ const statusLabel = computed(
     error.value ||
     (loading.value
       ? '시세를 확인하고 있어요'
-      : quote.value?.status === 'stale'
-        ? '시세 업데이트가 지연되고 있어요'
-        : quote.value?.status === 'future'
-          ? '시세 기준 시각을 확인해주세요'
-          : quote.value?.sample
-            ? '파이프라인 예시 데이터예요'
-            : '최근 수신 시세'),
+      : quote.value?.status === 'unverified'
+        ? 'KIS 조회 시세 · 체결 기준 시각 미제공'
+        : quote.value?.status === 'stale'
+          ? '시세 업데이트가 지연되고 있어요'
+          : quote.value?.status === 'future'
+            ? '시세 기준 시각을 확인해주세요'
+            : quote.value?.sample
+              ? '파이프라인 예시 데이터예요'
+              : '최근 수신 시세'),
 )
 function readQuote() {
   const snapshot = quote.value
@@ -122,8 +124,15 @@ function refreshQuote() {
           전일 대비 등락 정보는 아직 연결되지 않았어요.
         </p>
         <p class="section-caption" data-testid="quote-source-time">
-          {{ quote.sample ? '예시 데이터' : 'KIS 수집 시세' }} · {{ date }}
-          {{ formatTime(quote.asOf) }}
+          {{
+            quote.sample
+              ? '예시 데이터'
+              : quote.source === 'kis-rest-price'
+                ? 'KIS 현재가 조회 · 조회 시각'
+                : 'KIS 수집 시세'
+          }}
+          · {{ date }}
+          {{ formatTime(quote.asOf ?? quote.receivedAt) }}
         </p>
       </template>
       <p v-else class="quote-loading">
@@ -160,8 +169,13 @@ function refreshQuote() {
         <p v-if="quote?.sample">
           검증용으로 재생한 데이터이며 실제 시세가 아니에요.
         </p>
+        <p v-else-if="quote?.source === 'kis-rest-price'">
+          실제 KIS 조회 결과예요. 조회 시각은 체결 시각과 다르며, 실시간 시세
+          여부는 확인되지 않았어요.
+        </p>
         <p v-else-if="quote">
-          마지막 확인 {{ date }} {{ formatTime(quote.asOf) }}. 화면의 가격 기준
+          마지막 확인 {{ date }}
+          {{ formatTime(quote.asOf ?? quote.receivedAt) }}. 화면의 가격 기준
           시각을 확인해주세요.
         </p>
         <p v-else>
@@ -202,6 +216,10 @@ function refreshQuote() {
               ? '마지막 시세 기준 최근 7일 · 60분 간격'
               : '마지막 시세 기준 최근 24시간 · 1분 간격'
           }}. 수집된 구간만 표시하며 완전한 이력은 미확인이에요.
+        </p>
+        <p v-if="chart?.source === 'kis-rest-minute'" class="section-caption">
+          KIS 제공 분봉 · 최근 최대 30개. 현재가와 차트의 기준 시각·거래 구간이
+          다를 수 있어요.
         </p>
         <PriceChart
           v-if="candles.length && chart && period !== '3개월'"
@@ -251,7 +269,13 @@ function refreshQuote() {
         <div>
           <dt>데이터 출처</dt>
           <dd>
-            {{ quote ? 'KIS 체결 수집 파이프라인' : '아직 확인되지 않았어요' }}
+            {{
+              quote
+                ? quote.source === 'kis-rest-price'
+                  ? 'KIS REST 조회 파이프라인'
+                  : 'KIS 체결 수집 파이프라인'
+                : '아직 확인되지 않았어요'
+            }}
           </dd>
         </div>
         <div>
@@ -260,7 +284,13 @@ function refreshQuote() {
         </div>
         <div v-if="quote">
           <dt>시세 기준 시각</dt>
-          <dd>{{ date }} {{ formatTime(quote.asOf) }}</dd>
+          <dd>
+            {{
+              quote.asOf
+                ? `${date} ${formatTime(quote.asOf)}`
+                : '제공되지 않음 · 조회 시각과 구분'
+            }}
+          </dd>
         </div>
         <div>
           <dt>차트 이력</dt>

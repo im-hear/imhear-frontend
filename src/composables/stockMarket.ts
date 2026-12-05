@@ -55,10 +55,16 @@ export function useStockMarket(symbol: Ref<string>) {
       }
       chartLoading.value = true
       try {
+        const anchor =
+          result.source === 'kis-rest-price' ? result.chartAsOf : result.asOf
+        if (!anchor) {
+          chart.value = null
+          return
+        }
         const interval = range === '1주' ? 60 : 1
         const step = interval * 60000
         const end = new Date(
-          Math.floor(Date.parse(result.asOf) / step) * step + step,
+          Math.floor(Date.parse(anchor) / step) * step + step,
         )
         const start = new Date(
           end.valueOf() - (range === '1주' ? 7 : 1) * 86400000,

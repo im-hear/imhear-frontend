@@ -19,6 +19,20 @@ const quote = {
   previousClose: null,
 }
 afterEach(() => vi.unstubAllGlobals())
+it('keeps a REST quote without an invented source time', async () => {
+  const rest = {
+    ...quote,
+    source: 'kis-rest-price',
+    asOf: null,
+    status: 'unverified',
+    chartAsOf: '2026-12-04T06:30:00Z',
+  }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(new Response(JSON.stringify(rest))),
+  )
+  expect(await getQuote('005930')).toEqual(rest)
+})
 describe('market API boundary', () => {
   it('preserves source price and time, never substituting a UI fixture', async () => {
     const fetcher = vi.fn().mockResolvedValue(

@@ -4,11 +4,12 @@ export type MarketQuote = {
   symbol: string
   price: string
   currency: 'KRW'
-  asOf: string
+  asOf: string | null
+  chartAsOf?: string | null
   receivedAt: string
   eventId: string
-  source: 'kis-ticks'
-  status: 'fresh' | 'stale' | 'future' | 'sample'
+  source: 'kis-ticks' | 'kis-rest-price'
+  status: 'fresh' | 'stale' | 'future' | 'sample' | 'unverified'
   coverage: 'unknown'
   sample: boolean
   maxAgeSeconds: number
@@ -25,7 +26,7 @@ export type MarketBar = {
   volume: number
   revision: string
   observedMinutes: number
-  source: 'kis-ticks'
+  source: 'kis-ticks' | 'kis-rest-minute'
   status: 'provisional'
   coverage: 'unknown'
 }
@@ -36,7 +37,7 @@ export type MarketBars = {
   start: string
   end: string
   intervalMinutes: number
-  source: 'kis-ticks'
+  source: 'kis-ticks' | 'kis-rest-minute'
   coverage: 'unknown'
   sample: boolean
   bars: MarketBar[]
@@ -67,7 +68,9 @@ function common(value: unknown, symbol: string) {
   if (
     n.schemaVersion !== 1 ||
     n.symbol !== symbol ||
-    n.source !== 'kis-ticks' ||
+    !['kis-ticks', 'kis-rest-price', 'kis-rest-minute'].includes(
+      String(n.source),
+    ) ||
     n.coverage !== 'unknown' ||
     typeof n.dataset !== 'string' ||
     !/^(live-(paper|real)|replay-[a-z0-9_-]{1,48})$/.test(n.dataset) ||
@@ -99,14 +102,22 @@ export async function getQuote(
 ): Promise<MarketQuote> {
   if (!/^\d{6}$/.test(symbol)) throw new MarketApiError('INVALID_SYMBOL')
   const n = common(await read(`/api/v1/quotes/${symbol}`, signal), symbol)
+  const validSourceTime =
+    n.source === 'kis-rest-price'
+      ? n.asOf === null &&
+        n.status === 'unverified' &&
+        !n.sample &&
+        (n.chartAsOf === null || time(n.chartAsOf))
+      : n.source === 'kis-ticks' &&
+        time(n.asOf) &&
+        ['fresh', 'stale', 'future', 'sample'].includes(String(n.status))
   if (
     !price(n.price) ||
-    !time(n.asOf) ||
+    !validSourceTime ||
     !time(n.receivedAt) ||
     n.currency !== 'KRW' ||
     typeof n.eventId !== 'string' ||
     !/^[a-f0-9]{64}$/.test(n.eventId) ||
-    !['fresh', 'stale', 'future', 'sample'].includes(String(n.status)) ||
     n.sample !== (n.status === 'sample') ||
     !Number.isInteger(n.maxAgeSeconds) ||
     Number(n.maxAgeSeconds) <= 0 ||
@@ -140,6 +151,7 @@ export async function getBars(
     Date.parse(n.start) !== Date.parse(start) ||
     Date.parse(n.end) !== Date.parse(end) ||
     n.intervalMinutes !== interval ||
+    !['kis-ticks', 'kis-rest-minute'].includes(String(n.source)) ||
     !Array.isArray(n.bars) ||
     n.bars.length > 10080
   )
@@ -162,13 +174,13 @@ export async function getBars(
       Number(b.low) > Math.min(Number(b.open), Number(b.close)) ||
       Number(b.high) < Math.max(Number(b.open), Number(b.close)) ||
       !Number.isSafeInteger(b.volume) ||
-      Number(b.volume) <= 0 ||
+      Number(b.volume) < (n.source === 'kis-rest-minute' ? 0 : 1) ||
       !Number.isInteger(b.observedMinutes) ||
       Number(b.observedMinutes) < 1 ||
       Number(b.observedMinutes) > interval ||
       typeof b.revision !== 'string' ||
       !/^[a-f0-9]{64}$/.test(b.revision) ||
-      b.source !== 'kis-ticks' ||
+      b.source !== n.source ||
       b.status !== 'provisional' ||
       b.coverage !== 'unknown'
     )

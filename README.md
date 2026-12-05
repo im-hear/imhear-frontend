@@ -71,6 +71,14 @@ Pretendard Variable과 라이선스는 `public/assets/fonts`, 독자 생성 3D �
 
 ## Docker
 
+실제 KIS 현재가·분봉은 Spring 8080 포트에 연결한 뒤 `npm run dev`로 확인합니다.
+`/stocks/005930`, `/stocks/000660`에서 현재가·차트·데이터 표를 제공합니다.
+[DATA REST Worker](../imhear-market-data/docs/rest-market-snapshot.md)와
+[Spring 연결 방법](../imhear-backend/docs/market-api.md#실제-kis-rest-데이터로-로컬-실행)을 먼저 적용합니다.
+REST 현재가는 정확한 체결 기준 시각이 없어 조회 시각만 표시·낭독합니다.
+차트 범위는 별도 `chartAsOf`를 사용하며, 기존 tick 응답은 `asOf`를 사용합니다.
+실제 조회 결과와 replay 예시를 구분하고, 서로 다른 출처의 봉을 섞지 않습니다.
+
 ```powershell
 docker compose up --build -d
 docker compose down

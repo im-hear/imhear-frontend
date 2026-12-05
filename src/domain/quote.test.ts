@@ -3,6 +3,22 @@ import { stocks } from './market'
 import { quoteNarration, marketQuoteNarration } from './quote'
 import type { MarketQuote } from '../api/market'
 
+it('announces missing REST trade time rather than reading an epoch date', () => {
+  const text = marketQuoteNarration(
+    {
+      source: 'kis-rest-price',
+      asOf: null,
+      receivedAt: '2026-12-05T14:00:00Z',
+      price: '190900',
+      status: 'unverified',
+      sample: false,
+    } as MarketQuote,
+    '삼성전자',
+  )
+  expect(text).toContain('기준 시각 미제공')
+  expect(text).not.toContain('1970')
+})
+
 it('still discloses retained replay prices after a refresh failure', () => {
   const quote = {
     sample: true,
