@@ -55,6 +55,30 @@ async function speech(
   )
 }
 
+test('floating agent activation immediately listens and submits the final speech once', async ({
+  page,
+}) => {
+  await mockRecognition(page)
+  await page.goto('/home')
+  await page.locator('.agent-fab').click()
+  const dialog = page.getByRole('dialog')
+  await expect(
+    dialog.getByRole('heading', { name: '듣고 있어요', exact: true }),
+  ).toBeVisible()
+  await expect(dialog.getByRole('button', { name: '말하기 시작' })).toHaveCount(
+    0,
+  )
+  await speech(page, { text: '삼성전자 현재가 알려줘' })
+  await expect(page.locator('.user-message')).toHaveCount(0)
+  await speech(page)
+  await speech(page)
+  await expect(dialog).toHaveCount(0)
+  await expect(page.locator('.user-message')).toHaveCount(1)
+  await expect(page.locator('.user-message')).toHaveText(
+    '삼성전자 현재가 알려줘',
+  )
+})
+
 test.describe('touch voice search', () => {
   test.use({ hasTouch: true })
 

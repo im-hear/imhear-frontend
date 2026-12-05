@@ -13,7 +13,7 @@ const route = useRoute()
 const { messages, pending, send, stop, reset } = createConversation()
 const question = ref('')
 const voiceOpen = ref(route.query.voice === '1')
-const voiceAutoStart = ref(false)
+const voiceAutoStart = ref(voiceOpen.value)
 const tripleTap = createTripleTap(
   openVoice,
   () => preferences.tripleTap && !voiceOpen.value && !pending.value,
