@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch, watchEffect } from 'vue'
+import { computed, nextTick, provide, ref, watch, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
 import AppIcon from './components/AppIcon.vue'
 import ThreeDIcon from './components/ThreeDIcon.vue'
@@ -14,6 +14,7 @@ import {
 import AccessibilityHelp from './components/AccessibilityHelp.vue'
 import AudioStopButton from './components/AudioStopButton.vue'
 import PageReaderButton from './components/PageReaderButton.vue'
+import { openAccessibilityHelpKey } from './composables/accessibilityHelp'
 import { useAssistedNavigation } from './composables/assistedNavigation'
 const route = useRoute()
 const helpOpen = ref(false)
@@ -42,6 +43,7 @@ function openHelp() {
   guideShown = true
   helpOpen.value = true
 }
+provide(openAccessibilityHelpKey, openHelp)
 watch(
   [() => route.fullPath, () => route.name, () => preferences.mode],
   async () => {
@@ -106,32 +108,34 @@ watch(
     <header class="app-header">
       <div class="brand-tools">
         <RouterLink to="/home" class="brand" aria-label="ImHear 홈"
-          ><BrandMark lockup :size="64"
+          ><BrandMark lockup :size="56"
         /></RouterLink>
-        <button
-          type="button"
-          class="icon-button header-help"
-          aria-label="조작 도움말"
-          title="조작 도움말"
-          aria-haspopup="dialog"
-          @click="openHelp"
-        >
-          <AppIcon name="CircleHelp" />
-        </button>
       </div>
       <nav class="header-actions" aria-label="상단 메뉴">
         <RouterLink
           to="/profile"
-          class="icon-button header-profile"
+          class="icon-button header-action header-profile"
           aria-label="내 프로필"
-          ><AppIcon name="UserRound" :size="23" /></RouterLink
-        ><RouterLink to="/search" class="icon-button" aria-label="종목 검색"
-          ><AppIcon name="Search" /></RouterLink
-        ><RouterLink to="/notifications" class="icon-button" aria-label="알림"
-          ><AppIcon name="Bell"
-        /></RouterLink>
+          ><AppIcon name="UserRound" :size="23" /><span aria-hidden="true"
+            >프로필</span
+          ></RouterLink
+        ><RouterLink
+          to="/search"
+          class="icon-button header-action"
+          aria-label="종목 검색"
+          ><AppIcon name="Search" /><span aria-hidden="true"
+            >검색</span
+          ></RouterLink
+        ><RouterLink
+          to="/notifications"
+          class="icon-button header-action"
+          aria-label="알림"
+          ><AppIcon name="Bell" /><span aria-hidden="true"
+            >알림</span
+          ></RouterLink
+        >
         <PageReaderButton />
-        <AudioStopButton icon-only />
+        <AudioStopButton icon-only caption="소리중지" />
       </nav>
     </header>
     <aside v-if="!route.meta.onboarding" class="desktop-sidebar">
@@ -145,15 +149,6 @@ watch(
           ><AppIcon name="Bot" />투자 에이전트</RouterLink
         >
       </nav>
-      <div class="sidebar-bottom">
-        <ThreeDIcon kind="shield" :size="76" /><strong
-          >나에게 맞는 투자 연습</strong
-        >
-        <p>직접 살펴보고,<br />차근차근 익혀보세요.</p>
-        <RouterLink to="/settings" class="text-button"
-          >보기 설정 <AppIcon name="ChevronRight" :size="16"
-        /></RouterLink>
-      </div>
     </aside>
     <main
       id="main-content"

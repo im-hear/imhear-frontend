@@ -3,10 +3,14 @@ import { onBeforeUnmount, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import { audioMessage, stopAudio } from '../composables/audio'
 
-withDefaults(defineProps<{ label?: string; iconOnly?: boolean }>(), {
-  label: '모든 소리 중지',
-  iconOnly: false,
-})
+withDefaults(
+  defineProps<{ label?: string; iconOnly?: boolean; caption?: string }>(),
+  {
+    label: '모든 소리 중지',
+    iconOnly: false,
+    caption: '',
+  },
+)
 const stopped = ref(false)
 let timer: ReturnType<typeof setTimeout> | undefined
 function stop() {
@@ -39,6 +43,9 @@ onBeforeUnmount(() => clearTimeout(timer))
         :class="{ 'sr-only': iconOnly }"
         >{{ stopped ? '중지했어요' : label }}</span
       >
+      <span v-if="caption" aria-hidden="true">{{
+        stopped ? '중지됨' : caption
+      }}</span>
     </button>
     <span class="sr-only" role="status">{{
       stopped ? '음성 안내와 효과음, 진행 중인 음성 인식을 중지했어요.' : ''

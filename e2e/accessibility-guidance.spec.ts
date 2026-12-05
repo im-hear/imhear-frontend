@@ -120,10 +120,6 @@ test('optional arrow navigation preserves native Enter and form and chart contro
   await page.getByRole('link', { name: 'ImHear 홈', exact: true }).focus()
   await page.keyboard.press('ArrowDown')
   await expect(
-    page.getByRole('button', { name: '조작 도움말', exact: true }),
-  ).toBeFocused()
-  await page.keyboard.press('ArrowDown')
-  await expect(
     page.getByRole('link', { name: '내 프로필', exact: true }),
   ).toBeFocused()
   await page.keyboard.press('Enter')
@@ -250,7 +246,7 @@ test('optional swipe navigation ignores vertical scrolling and is inactive with 
   })
   await page.goto('/home')
   const home = page.getByRole('link', { name: 'ImHear 홈', exact: true })
-  const help = page.getByRole('button', { name: '조작 도움말', exact: true })
+  const profile = page.getByRole('link', { name: '내 프로필', exact: true })
   const zone = page
     .getByRole('region', { name: '스와이프 탐색 영역' })
     .locator('p')
@@ -269,7 +265,7 @@ test('optional swipe navigation ignores vertical scrolling and is inactive with 
     clientX: 190,
     clientY: 200,
   })
-  await expect(help).toBeFocused()
+  await expect(profile).toBeFocused()
   await zone.dispatchEvent('pointerdown', {
     pointerType: 'touch',
     pointerId: 2,
@@ -284,7 +280,7 @@ test('optional swipe navigation ignores vertical scrolling and is inactive with 
     clientX: 110,
     clientY: 320,
   })
-  await expect(help).toBeFocused()
+  await expect(profile).toBeFocused()
   await page.getByRole('button', { name: '조작 도움말', exact: true }).click()
   await page
     .getByRole('checkbox', { name: '화면읽기를 사용하고 있어요' })

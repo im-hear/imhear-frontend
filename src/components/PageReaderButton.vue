@@ -21,7 +21,7 @@ function toggle() {
 <template>
   <button
     type="button"
-    class="icon-button page-reader-button"
+    class="icon-button header-action page-reader-button"
     :class="{ 'is-reading': reading }"
     :aria-label="label"
     :title="label"
@@ -29,5 +29,6 @@ function toggle() {
     @click="toggle"
   >
     <AppIcon :name="reading ? 'Square' : 'Volume2'" />
+    <span aria-hidden="true">{{ reading ? '읽기중지' : '전체읽기' }}</span>
   </button>
 </template>

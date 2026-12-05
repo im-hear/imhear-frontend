@@ -38,7 +38,7 @@ async function speechFixture(page: Page) {
   })
 }
 
-test('header holds help beside the logo and reader/stop on web and mobile, with agent still floating', async ({
+test('header captions stay on one row and help lives inside voice mode, with agent still floating', async ({
   page,
 }) => {
   await speechFixture(page)
@@ -54,10 +54,37 @@ test('header holds help beside the logo and reader/stop on web and mobile, with 
     ).toBeVisible()
     await expect(
       page
-        .locator('.brand-tools')
+        .locator('.mode-voice-choice--voice')
         .getByRole('button', { name: '조작 도움말', exact: true }),
     ).toBeVisible()
+    await expect(
+      header.getByRole('button', { name: '조작 도움말', exact: true }),
+    ).toHaveCount(0)
     await expect(page.locator('.agent-fab')).toBeVisible()
+    for (const caption of ['프로필', '검색', '알림', '전체읽기', '소리중지']) {
+      await expect(header.getByText(caption, { exact: true })).toBeVisible()
+    }
+    const centers = await header.evaluate((element) =>
+      Array.from(element.querySelectorAll('a,button')).map((control) => {
+        const bounds = control.getBoundingClientRect()
+        return bounds.top + bounds.height / 2
+      }),
+    )
+    expect(Math.max(...centers) - Math.min(...centers)).toBeLessThan(2)
+    if (width === 390)
+      expect(
+        await header.evaluate(
+          (element) => element.scrollWidth <= element.clientWidth,
+        ),
+      ).toBe(true)
+    if (width === 320) {
+      const stop = header.getByRole('button', {
+        name: '모든 소리 중지',
+        exact: true,
+      })
+      await stop.focus()
+      await expect(stop).toBeInViewport()
+    }
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth + 1,
@@ -108,7 +135,12 @@ test('active reading keeps its stop icon distinguishable in all themes', async (
   page,
 }) => {
   await speechFixture(page)
+  await page.setViewportSize({ width: 320, height: 960 })
   await page.goto('/home')
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty('--font-scale', '2')
+    document.documentElement.dataset.largeText = 'true'
+  })
   await page
     .getByRole('button', { name: '화면 전체 읽기', exact: true })
     .click()
@@ -148,6 +180,16 @@ test('active reading keeps its stop icon distinguishable in all themes', async (
     const bounds = await page.locator('.page-reader-button').boundingBox()
     expect(bounds!.width).toBeGreaterThanOrEqual(48)
     expect(bounds!.height).toBeGreaterThanOrEqual(48)
+    expect(
+      await page
+        .getByRole('banner')
+        .evaluate((element) => element.scrollWidth <= element.clientWidth),
+    ).toBe(true)
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true)
   }
 })
 
