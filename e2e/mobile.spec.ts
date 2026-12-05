@@ -35,6 +35,7 @@ test('viewing settings persist independently through the landing to home flow', 
   page,
 }) => {
   await page.goto('/')
+  await page.getByRole('button', { name: '안내를 확인했어요' }).click()
   await page.getByRole('link', { name: '음성 모드로 시작' }).click()
   await expect(
     page.getByRole('button', { name: '음성 모드', exact: true }),
@@ -182,7 +183,9 @@ test('aborted recognition cannot overwrite a newly started session', async ({
   })
   await page.goto('/agent?voice=1')
   const dialog = page.getByRole('dialog')
-  await dialog.getByRole('button', { name: '말하기 시작', exact: true }).click()
+  await expect(
+    dialog.getByRole('heading', { name: '듣고 있어요' }),
+  ).toBeVisible()
   await dialog.getByRole('button', { name: '듣기 중지' }).click()
   await dialog.getByRole('button', { name: '말하기 시작', exact: true }).click()
   await page.waitForTimeout(250)
@@ -234,7 +237,7 @@ test('screens have no horizontal page overflow at mobile and desktop widths', as
 
 test('large text reflows and fonts are served locally', async ({ page }) => {
   await page.goto('/settings')
-  await page.getByLabel('화면 글자 크기').selectOption('2')
+  await page.getByRole('slider', { name: '화면 글자 크기' }).press('End')
   await page.goto('/home')
   await page.evaluate(() => document.fonts.ready)
   const layout = await page.evaluate(() => ({

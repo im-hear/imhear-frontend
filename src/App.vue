@@ -1,12 +1,56 @@
 <script setup lang="ts">
-import { nextTick, watch, watchEffect } from 'vue'
+import { computed, nextTick, ref, watch, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
 import AppIcon from './components/AppIcon.vue'
 import ThreeDIcon from './components/ThreeDIcon.vue'
 import BrandMark from './components/BrandMark.vue'
 import { preferences } from './composables/preferences'
 import { speak, stopAudio } from './composables/audio'
+import AccessibilityHelp from './components/AccessibilityHelp.vue'
+import AudioStopButton from './components/AudioStopButton.vue'
+import { useAssistedNavigation } from './composables/assistedNavigation'
 const route = useRoute()
+const helpOpen = ref(false)
+let guideShown = false
+const voiceContext = computed(
+  () => route.name === 'landing' || preferences.mode === 'voice',
+)
+const assisted = computed(
+  () =>
+    voiceContext.value &&
+    preferences.assistedNavigation &&
+    !preferences.screenReader,
+)
+const focusSpeech = computed(
+  () =>
+    voiceContext.value && preferences.focusSpeech && !preferences.screenReader,
+)
+const assist = useAssistedNavigation(
+  () => assisted.value,
+  (text) => {
+    if (focusSpeech.value) speak(text)
+  },
+  () => focusSpeech.value,
+)
+function openHelp() {
+  guideShown = true
+  helpOpen.value = true
+}
+watch(
+  [() => route.fullPath, () => route.name, () => preferences.mode],
+  async () => {
+    await nextTick()
+    if (
+      voiceContext.value &&
+      preferences.autoHelp &&
+      !guideShown &&
+      route.query.voice !== '1' &&
+      !document.querySelector('dialog[open]')
+    )
+      openHelp()
+  },
+  { immediate: true, flush: 'post' },
+)
 const navigation = [
   { to: '/home', label: '홈', icon: 'House' },
   { to: '/watchlist', label: '관심', icon: 'Star' },
@@ -31,9 +75,13 @@ watch(
     await nextTick()
     const heading = document.querySelector<HTMLElement>('main h1')
     heading?.setAttribute('tabindex', '-1')
-    heading?.focus({ preventScroll: true })
+    if (!helpOpen.value && !document.querySelector('dialog[open]'))
+      heading?.focus({ preventScroll: true })
     if (
       preferences.speech &&
+      !focusSpeech.value &&
+      !preferences.screenReader &&
+      !helpOpen.value &&
       heading?.textContent &&
       !document.querySelector('dialog[open]')
     )
@@ -99,9 +147,52 @@ watch(
         id="voice-mode-guide"
         class="sr-only"
       >
-        음성 모드예요. 휴대폰 화면 읽기 기능으로 좌우 탐색하고 두 번 탭해 실행할
-        수 있어요. 종목은 가격과 기준 시각을 함께 안내해요.
+        음성 모드예요. 웹은 Tab과 Shift+Tab으로 이동하고 Enter로 선택해요.
+        모바일 화면읽기는 좌우 스와이프와 두 번 탭으로 이용해요. 자세한 방법은
+        조작 도움말에서 확인할 수 있어요.
       </p>
+      <div class="accessibility-tools" role="group" aria-label="접근성 도구">
+        <button
+          type="button"
+          class="text-button"
+          aria-haspopup="dialog"
+          @click="openHelp"
+        >
+          <AppIcon name="CircleHelp" :size="20" />조작 도움말
+        </button>
+        <AudioStopButton />
+      </div>
+      <section
+        v-if="assisted"
+        class="assist-navigation"
+        role="region"
+        aria-label="스와이프 탐색 영역"
+        data-assist-controls
+        @pointerdown="assist.down"
+        @pointermove="assist.motion"
+        @pointerup="assist.up"
+        @pointercancel="assist.cancel"
+      >
+        <p>
+          이 영역을 좌우로 스와이프하거나, 이전·다음 버튼으로 이동해요. 웹에서는
+          위·아래 방향키도 사용할 수 있어요.
+        </p>
+        <div>
+          <button
+            type="button"
+            class="button button-secondary"
+            @click="assist.move(-1)"
+          >
+            이전 항목</button
+          ><button
+            type="button"
+            class="button button-secondary"
+            @click="assist.move(1)"
+          >
+            다음 항목
+          </button>
+        </div>
+      </section>
       <RouterView />
     </main>
     <RouterLink
@@ -125,5 +216,10 @@ watch(
         }}</span></RouterLink
       >
     </nav>
+    <AccessibilityHelp
+      v-if="helpOpen"
+      :landing="route.name === 'landing'"
+      @close="helpOpen = false"
+    />
   </div>
 </template>

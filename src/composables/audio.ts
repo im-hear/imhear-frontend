@@ -38,11 +38,19 @@ export function speak(text: string) {
   utterance.onend = () => {
     if (current === sequence) audioMessage.value = '음성 안내를 마쳤어요.'
   }
-  utterance.onerror = () => {
-    if (current === sequence)
-      audioMessage.value = '음성을 재생하지 못했어요. 글로 확인해주세요.'
+  utterance.onerror = (event) => {
+    if (current !== sequence) return
+    audioMessage.value =
+      event.error === 'not-allowed'
+        ? '자동 음성 안내가 차단됐어요. 안내 다시 듣기 버튼을 눌러주세요.'
+        : '음성을 재생하지 못했어요. 글로 확인하거나 다시 듣기를 눌러주세요.'
   }
-  window.speechSynthesis.speak(utterance)
+  try {
+    window.speechSynthesis.speak(utterance)
+  } catch {
+    audioMessage.value =
+      '음성을 시작하지 못했어요. 글로 확인하거나 다시 듣기를 눌러주세요.'
+  }
 }
 export async function playTone(change: number) {
   if (change === 0) return

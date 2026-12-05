@@ -53,13 +53,13 @@ test('social sign-in is visible on login and signup and never fabricates success
     await page
       .getByRole('button', { name: '카카오 로그인', exact: true })
       .click()
-    await expect(page.getByRole('status')).toContainText(
+    await expect(page.locator('.auth-page').getByRole('status')).toContainText(
       '카카오 로그인 연결을 준비하고 있어요',
     )
     await page
       .getByRole('button', { name: 'Google로 계속하기', exact: true })
       .click()
-    await expect(page.getByRole('status')).toContainText(
+    await expect(page.locator('.auth-page').getByRole('status')).toContainText(
       'Google 로그인 연결을 준비하고 있어요',
     )
     await expect(page.getByLabel('이메일', { exact: true })).toBeVisible()

@@ -16,13 +16,13 @@ import AppIcon from '../components/AppIcon.vue'
       <div class="landing-choices">
         <RouterLink
           to="/setup"
-          class="button button-primary"
+          class="button button-secondary"
           @click="updatePreferences({ mode: 'large' })"
           ><AppIcon name="Search" />큰 글씨 모드로 시작<AppIcon
             name="ArrowRight" /></RouterLink
         ><RouterLink
           to="/setup"
-          class="button button-secondary"
+          class="button button-primary"
           @click="updatePreferences({ mode: 'voice' })"
           ><AppIcon name="AudioLines" />음성 모드로 시작<AppIcon
             name="ArrowRight"

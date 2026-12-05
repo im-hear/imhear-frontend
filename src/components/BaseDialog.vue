@@ -1,9 +1,14 @@
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount, ref } from 'vue'
 import AppIcon from './AppIcon.vue'
-defineProps<{ title: string; labelledby: string }>()
+const props = defineProps<{
+  title: string
+  labelledby: string
+  focusTitle?: boolean
+}>()
 const emit = defineEmits<{ close: [] }>()
 const dialog = ref<HTMLDialogElement>()
+const titleElement = ref<HTMLElement>()
 let previous: HTMLElement | null = null
 onMounted(() => {
   previous =
@@ -11,6 +16,7 @@ onMounted(() => {
       ? document.activeElement
       : null
   dialog.value?.showModal()
+  if (props.focusTitle) titleElement.value?.focus({ preventScroll: true })
 })
 onBeforeUnmount(() => {
   dialog.value?.close()
@@ -30,12 +36,18 @@ onBeforeUnmount(() => {
     @cancel.prevent="emit('close')"
   >
     <header class="dialog-header">
-      <h2 :id="labelledby">{{ title }}</h2>
+      <h2
+        :id="labelledby"
+        ref="titleElement"
+        :tabindex="focusTitle ? -1 : undefined"
+      >
+        {{ title }}
+      </h2>
       <button
         type="button"
         class="icon-button"
         aria-label="닫기"
-        autofocus
+        :autofocus="!focusTitle"
         @click="emit('close')"
       >
         <AppIcon name="X" />

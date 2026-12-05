@@ -1,0 +1,40 @@
+<script setup lang="ts">
+import { onBeforeUnmount, ref, watch } from 'vue'
+import AppIcon from './AppIcon.vue'
+import { audioMessage, stopAudio } from '../composables/audio'
+
+withDefaults(defineProps<{ label?: string }>(), { label: '모든 소리 중지' })
+const stopped = ref(false)
+let timer: ReturnType<typeof setTimeout> | undefined
+function stop() {
+  stopAudio()
+  stopped.value = true
+  clearTimeout(timer)
+  timer = setTimeout(() => {
+    stopped.value = false
+  }, 2000)
+}
+watch(audioMessage, (message) => {
+  if (message !== '음성 재생을 중지했어요.') stopped.value = false
+})
+onBeforeUnmount(() => clearTimeout(timer))
+</script>
+
+<template>
+  <span class="audio-stop-control">
+    <button
+      type="button"
+      class="button button-secondary audio-stop-button"
+      :class="{ 'is-stopped': stopped }"
+      :aria-label="label"
+      @click="stop"
+    >
+      <AppIcon :name="stopped ? 'Check' : 'Square'" :size="20" /><span>{{
+        stopped ? '중지했어요' : label
+      }}</span>
+    </button>
+    <span class="sr-only" role="status">{{
+      stopped ? '음성 안내와 효과음, 진행 중인 음성 인식을 중지했어요.' : ''
+    }}</span>
+  </span>
+</template>

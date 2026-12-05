@@ -59,6 +59,12 @@ test('floating agent activation immediately listens and submits the final speech
   page,
 }) => {
   await mockRecognition(page)
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'imhear.preferences.v1',
+      JSON.stringify({ mode: 'voice', focusSpeech: true, autoHelp: false }),
+    ),
+  )
   await page.goto('/home')
   await page.locator('.agent-fab').click()
   const dialog = page.getByRole('dialog')
@@ -68,6 +74,10 @@ test('floating agent activation immediately listens and submits the final speech
   await expect(dialog.getByRole('button', { name: '말하기 시작' })).toHaveCount(
     0,
   )
+  await dialog.getByRole('button', { name: '듣기 중지' }).focus()
+  await expect(
+    dialog.getByRole('heading', { name: '듣고 있어요', exact: true }),
+  ).toBeVisible()
   await speech(page, { text: '삼성전자 현재가 알려줘' })
   await expect(page.locator('.user-message')).toHaveCount(0)
   await speech(page)
