@@ -479,12 +479,6 @@ dd,
   align-items: center;
   justify-content: center;
 }
-.fab-short-label {
-  display: none;
-}
-.agent-nav-current {
-  display: none;
-}
 .chart-frame {
   display: grid;
   grid-template-columns: minmax(0, 1fr) max-content;
@@ -2426,69 +2420,27 @@ html[data-large-text='true'] .agent-promo .three-d {
     --nav-height: calc(4.875rem + env(safe-area-inset-bottom, 0px));
   }
   .bottom-nav {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
     min-height: var(--nav-height);
-  }
-  .bottom-nav a:nth-child(3) {
-    grid-column: 4;
-  }
-  .bottom-nav a:nth-child(4) {
-    grid-column: 5;
   }
   .agent-fab,
   .agent-fab:hover {
     z-index: 35;
-    left: 50%;
-    right: auto;
-    bottom: calc(6px + env(safe-area-inset-bottom, 0px));
-    transform: translateX(-50%);
-    flex-direction: column;
-    justify-content: flex-end;
-    gap: 2px;
-    padding: 0 2px;
-    width: calc((100vw - 44px) / 5);
-    min-height: 68px;
-    background: transparent;
-    color: var(--ink);
-    box-shadow: none;
-    border-radius: 10px;
-  }
-  :root[data-theme='dark'] .agent-fab {
-    border: 0;
+    right: max(16px, env(safe-area-inset-right, 0px));
+    bottom: calc(var(--nav-height) + 16px);
+    transform: none;
+    justify-content: center;
+    padding: 8px;
+    width: 64px;
+    height: 64px;
+    min-height: 64px;
+    border-radius: 22px;
   }
   .agent-fab .fab-icon {
     width: 48px;
     height: 48px;
-    color: white;
-    background: var(--brand);
-    border-radius: 14px;
-    box-shadow: 0 3px 8px rgb(29 78 216 / 12%);
-  }
-  :root[data-theme='dark'] .fab-icon {
-    border: 1px solid #b5d1ff;
   }
   .fab-full-label {
     display: none;
-  }
-  .fab-short-label {
-    display: block;
-    font-size: 0.875rem;
-    font-weight: 650;
-    text-align: center;
-    line-height: 1.4;
-  }
-  .agent-nav-current {
-    grid-column: 3;
-    grid-row: 1;
-    display: flex;
-    align-items: center;
-    flex-direction: column;
-    justify-content: center;
-    gap: 3px;
-    min-height: 58px;
-    font-size: 0.875rem;
-    font-weight: 650;
-    color: var(--down);
   }
 }
 @media (prefers-reduced-motion: reduce) {

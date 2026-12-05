@@ -110,9 +110,8 @@ watch(
       class="agent-fab"
       aria-label="투자 에이전트"
       ><span class="fab-icon"><ThreeDIcon kind="agent" :size="48" /></span
-      ><span class="fab-full-label" aria-hidden="true">투자 에이전트</span
-      ><span class="fab-short-label" aria-hidden="true"
-        >에이전트</span
+      ><span class="fab-full-label" aria-hidden="true"
+        >투자 에이전트</span
       ></RouterLink
     >
     <nav
@@ -124,12 +123,6 @@ watch(
         ><AppIcon :name="item.icon" :size="23" /><span>{{
           item.label
         }}</span></RouterLink
-      >
-      <span
-        v-if="route.name === 'agent'"
-        class="agent-nav-current"
-        aria-current="page"
-        ><ThreeDIcon kind="agent" :size="36" /><span>에이전트</span></span
       >
     </nav>
   </div>

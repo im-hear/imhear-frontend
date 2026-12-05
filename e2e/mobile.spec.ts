@@ -1,6 +1,36 @@
 import { expect, test } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
+test('mobile agent stays an icon-only floating action above the four-item footer', async ({
+  page,
+}) => {
+  await page.goto('/home')
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    const footer = page.getByRole('navigation', { name: '하단 메뉴' })
+    const agent = page.locator('.agent-fab')
+    await expect(footer.getByRole('link')).toHaveCount(4)
+    await expect(footer).not.toContainText('에이전트')
+    await expect(agent).toHaveAccessibleName('투자 에이전트')
+    await expect(agent).toHaveJSProperty('innerText', '')
+    const navBox = await footer.boundingBox()
+    const fabBox = await agent.boundingBox()
+    expect(fabBox!.y + fabBox!.height).toBeLessThan(navBox!.y)
+    expect(fabBox!.width).toBeGreaterThanOrEqual(48)
+    expect(fabBox!.height).toBeGreaterThanOrEqual(48)
+    expect(fabBox!.x).toBeGreaterThan(width / 2)
+  }
+  await page.locator('.agent-fab').click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(
+    page.getByRole('navigation', { name: '하단 메뉴' }).getByRole('link'),
+  ).toHaveCount(4)
+  await expect(
+    page.getByRole('navigation', { name: '하단 메뉴' }),
+  ).not.toContainText('에이전트')
+})
+
 test('viewing settings persist independently through the landing to home flow', async ({
   page,
 }) => {
