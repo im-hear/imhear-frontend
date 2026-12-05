@@ -1,0 +1,283 @@
+import { expect, test } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
+
+test('viewing settings persist independently through the landing to home flow', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.getByRole('link', { name: '음성 모드로 시작' }).click()
+  await expect(
+    page.getByRole('button', { name: '음성 모드', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: /어두운 고대비/ }).click()
+  await page.getByRole('link', { name: '로그인 없이 미리보기' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await page.getByRole('button', { name: '큰 글씨 모드', exact: true }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await expect(
+    page.getByRole('button', { name: '큰 글씨 모드', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('search, chart keyboard controls and order preview never submit a trade', async ({
+  page,
+}) => {
+  const writes: string[] = []
+  page.on('request', (request) => {
+    if (request.method() !== 'GET') writes.push(request.url())
+  })
+  await page.goto('/search')
+  await page.getByRole('searchbox').fill('005930')
+  await page.getByRole('link', { name: /삼성전자/ }).click()
+  await page.getByRole('slider', { name: '선택 봉 탐색' }).focus()
+  await page.keyboard.press('ArrowLeft')
+  await expect(page.getByRole('slider')).toHaveValue('22')
+  await page.getByRole('button', { name: '차트 데이터 표' }).click()
+  await expect(page.getByRole('table')).toBeVisible()
+  await page.getByRole('link', { name: '모의 매수', exact: true }).click()
+  await page.getByRole('textbox', { name: '주문 수량' }).fill('0')
+  await page.getByRole('button', { name: '주문 내용 확인' }).click()
+  await expect(page.getByRole('alert')).toBeVisible()
+  await page.getByRole('textbox', { name: '주문 수량' }).fill('3')
+  await page.getByRole('button', { name: '주문 내용 확인' }).click()
+  await expect(page.getByRole('dialog')).toContainText('216,900원')
+  await expect(
+    page.getByRole('button', { name: '서버 연결 후 승인 가능' }),
+  ).toBeDisabled()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(
+    page.getByRole('button', { name: '주문 내용 확인' }),
+  ).toBeFocused()
+  expect(writes).toEqual([])
+})
+
+test('microphone is centered, closes with Escape and tool cancellation stays stopped', async ({
+  page,
+}) => {
+  await page.goto('/home')
+  await page
+    .getByRole('link', { name: '투자 에이전트', exact: true })
+    .last()
+    .click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  const mic = await dialog.locator('.three-d--mic').boundingBox()
+  expect(mic).not.toBeNull()
+  expect(Math.abs((mic?.x ?? 0) + (mic?.width ?? 0) / 2 - 195)).toBeLessThan(3)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(
+    page.getByRole('heading', { name: '투자 에이전트', exact: true }),
+  ).toBeFocused()
+  await page
+    .getByRole('textbox', { name: '투자 에이전트에게 질문하기' })
+    .fill('삼성전자 현재가 알려줘')
+  await page.getByRole('button', { name: '질문 보내기' }).click()
+  await page
+    .getByRole('button', { name: '요청 중지', exact: true })
+    .first()
+    .click()
+  await page.waitForTimeout(1300)
+  await expect(page.locator('.answer-text')).toContainText('요청을 중지했어요')
+  await expect(page.locator('.tool-status')).toHaveText('중지됨')
+})
+
+test('delayed prices do not allow an order entry', async ({ page }) => {
+  await page.goto('/stocks/005930?state=stale')
+  await expect(
+    page.getByRole('heading', { name: '시세 업데이트가 지연되고 있어요' }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: '시세 확인 필요' }),
+  ).toBeDisabled()
+  await expect(
+    page.getByRole('link', { name: '모의 매수', exact: true }),
+  ).toHaveCount(0)
+})
+
+test('loading and missing quote states do not show a made-up current price', async ({
+  page,
+}) => {
+  for (const state of ['loading', 'unavailable']) {
+    await page.goto(`/stocks/005930?state=${state}`)
+    await expect(page.locator('.stock-price')).toHaveCount(0)
+    await expect(
+      page.getByRole('button', { name: '시세 확인 필요' }),
+    ).toBeDisabled()
+  }
+})
+
+test('Korean IME confirmation does not send a question', async ({ page }) => {
+  await page.goto('/agent')
+  const input = page.getByRole('textbox', {
+    name: '투자 에이전트에게 질문하기',
+  })
+  await input.fill('삼성전자')
+  await input.dispatchEvent('keydown', { key: 'Enter', isComposing: true })
+  await expect(page.locator('.user-message')).toHaveCount(0)
+  await expect(input).toHaveValue('삼성전자')
+  await input.press('Enter')
+  await expect(page.locator('.user-message')).toHaveText('삼성전자')
+})
+
+test('aborted recognition cannot overwrite a newly started session', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    class RecognitionFixture {
+      lang = ''
+      continuous = false
+      interimResults = false
+      onresult:
+        | ((event: {
+            results: ArrayLike<ArrayLike<{ transcript: string }>>
+          }) => void)
+        | null = null
+      onerror: ((event: { error: string }) => void) | null = null
+      onend: (() => void) | null = null
+      start() {}
+      abort() {
+        const lateError = this.onerror
+        const lateEnd = this.onend
+        setTimeout(() => {
+          lateError?.({ error: 'aborted' })
+          lateEnd?.()
+        }, 120)
+      }
+    }
+    Object.assign(window, { SpeechRecognition: RecognitionFixture })
+  })
+  await page.goto('/agent?voice=1')
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: '말하기 시작', exact: true }).click()
+  await dialog.getByRole('button', { name: '듣기 중지' }).click()
+  await dialog.getByRole('button', { name: '말하기 시작', exact: true }).click()
+  await page.waitForTimeout(250)
+  await expect(
+    dialog.getByRole('heading', { name: '듣고 있어요' }),
+  ).toBeVisible()
+  await expect(dialog.getByRole('button', { name: '듣기 중지' })).toBeVisible()
+})
+
+test('search filters do not silently hide the watchlist after navigation', async ({
+  page,
+}) => {
+  await page.goto('/search')
+  await page.getByRole('searchbox').fill('not-a-stock')
+  await page
+    .getByRole('navigation', { name: '하단 메뉴' })
+    .getByRole('link', { name: '관심', exact: true })
+    .click()
+  await expect(page.getByRole('searchbox')).toHaveValue('')
+  await expect(page.getByRole('link', { name: /삼성전자/ })).toBeVisible()
+})
+
+test('screens have no horizontal page overflow at mobile and desktop widths', async ({
+  page,
+}) => {
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 960 })
+    for (const path of [
+      '/home',
+      '/search',
+      '/stocks/005930',
+      '/settings',
+      '/agent',
+      '/login',
+      '/assets',
+      '/news',
+    ]) {
+      await page.goto(path)
+      await page.evaluate(() => document.fonts.ready)
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+        `${width}px ${path}`,
+      ).toBe(true)
+    }
+  }
+})
+
+test('large text reflows and fonts are served locally', async ({ page }) => {
+  await page.goto('/settings')
+  await page.getByLabel('화면 글자 크기').selectOption('2')
+  await page.goto('/home')
+  await page.evaluate(() => document.fonts.ready)
+  const layout = await page.evaluate(() => ({
+    width: innerWidth,
+    scrollWidth: document.documentElement.scrollWidth,
+    overflow: Array.from(document.querySelectorAll('body *'))
+      .filter((el) => el.getBoundingClientRect().right > innerWidth + 1)
+      .map((el) => ({
+        tag: el.tagName,
+        class: el.className,
+        right: el.getBoundingClientRect().right,
+      })),
+  }))
+  await page.screenshot({
+    path: 'test-results/screenshots/large-text-mobile.png',
+    fullPage: true,
+  })
+  expect(layout.scrollWidth, JSON.stringify(layout)).toBeLessThanOrEqual(
+    layout.width,
+  )
+  expect(
+    await page.evaluate(() => document.fonts.check('18px Pretendard')),
+  ).toBe(true)
+})
+
+test('mobile screens pass automated WCAG checks in all three themes', async ({
+  page,
+}) => {
+  for (const theme of [
+    '기본 밝고 차분하게',
+    '밝은 고대비 또렷한 글자와 경계',
+    '어두운 고대비 어두운 배경, 밝은 글자',
+  ]) {
+    await page.goto('/settings')
+    await page.getByRole('button', { name: theme }).click()
+    for (const path of [
+      '/home',
+      '/stocks/005930',
+      '/agent',
+      '/login',
+      '/settings',
+    ]) {
+      await page.goto(path)
+      const result = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+        .analyze()
+      expect(
+        result.violations,
+        `${theme} ${path}: ${JSON.stringify(result.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) })))}`,
+      ).toEqual([])
+    }
+  }
+})
+
+test('capture implementation screens and reject runtime errors', async ({
+  page,
+}) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto('/home')
+  await page.evaluate(() => document.fonts.ready)
+  await page.screenshot({
+    path: 'test-results/screenshots/home-mobile.png',
+    fullPage: true,
+  })
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.screenshot({
+    path: 'test-results/screenshots/home-desktop.png',
+    fullPage: true,
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/agent?voice=1')
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.screenshot({ path: 'test-results/screenshots/voice-mobile.png' })
+  expect(errors).toEqual([])
+})
