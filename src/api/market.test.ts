@@ -21,13 +21,11 @@ const quote = {
 afterEach(() => vi.unstubAllGlobals())
 describe('market API boundary', () => {
   it('preserves source price and time, never substituting a UI fixture', async () => {
-    const fetcher = vi
-      .fn()
-      .mockResolvedValue(
-        new Response(JSON.stringify(quote), {
-          headers: { 'Content-Type': 'application/json' },
-        }),
-      )
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(quote), {
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
     vi.stubGlobal('fetch', fetcher)
     expect(await getQuote('005930')).toEqual(quote)
     expect(fetcher).toHaveBeenCalledWith(

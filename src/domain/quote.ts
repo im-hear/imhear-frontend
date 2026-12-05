@@ -1,5 +1,32 @@
 import type { QuoteState, Stock } from './market'
 import { formatTime, formatWon } from './finance'
+import type { MarketQuote } from '../api/market'
+export function marketQuoteNarration(
+  quote: MarketQuote | null,
+  name: string,
+  error = '',
+): string {
+  if (!quote)
+    return `${name}. ${error || '시세 확인 중이에요.'} 아직 가격을 확인할 수 없어요.`
+  const state = error
+    ? '조회에 실패했어요. 마지막 확인한 시세예요.'
+    : quote.status === 'sample'
+      ? '예시 데이터이며 실제 시세가 아니에요.'
+      : quote.status === 'stale'
+        ? '시세 업데이트가 지연되고 있어요.'
+        : quote.status === 'future'
+          ? '시세 기준 시각을 확인해야 해요.'
+          : '최근 수신한 시세예요.'
+  const date = new Intl.DateTimeFormat('ko-KR', {
+    timeZone: 'Asia/Seoul',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  }).format(new Date(quote.asOf))
+  const sample =
+    quote.sample && error ? '예시 데이터이며 실제 시세가 아니에요. ' : ''
+  return `${name}. ${state} ${sample}${formatWon(quote.price)}. 가격 기준 ${date} ${formatTime(quote.asOf)}. 전일 대비 등락 정보는 아직 연결되지 않았어요.`
+}
 export function quoteNarration(stock: Stock, state: QuoteState): string {
   if (state === 'loading')
     return `${stock.name}, 시세 확인 중이에요. 아직 가격을 확인할 수 없어요.`
