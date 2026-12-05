@@ -2,8 +2,14 @@
 import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import type { Candle, Stock } from '../domain/market'
 import { formatTime, formatWon } from '../domain/finance'
-import { preferences } from '../composables/preferences'
-import { playTone, speak, stopAudio, audioMessage } from '../composables/audio'
+import { preferences, updatePreferences } from '../composables/preferences'
+import {
+  playTone,
+  speak,
+  stopAudio,
+  stopAudioWithFeedback,
+} from '../composables/audio'
+import { showToast } from '../composables/toast'
 import AppIcon from './AppIcon.vue'
 const props = defineProps<{ candles: Candle[]; stock: Stock }>()
 const selected = ref(props.candles.length - 1)
@@ -31,7 +37,21 @@ function readSelected() {
   if (c)
     speak(
       `${props.stock.name}, 예시 데이터. ${formatTime(c.time)}. 시가 ${c.open}원, 고가 ${c.high}원, 저가 ${c.low}원, 종가 ${c.close}원. 거래량 ${c.volume}주.`,
+      {
+        title: '선택 봉 읽기',
+        message: `${props.stock.name}의 선택한 봉을 읽고 있어요.`,
+      },
     )
+}
+function toggleChartSound() {
+  stopAudio()
+  updatePreferences({ sound: !preferences.sound })
+  showToast(
+    preferences.sound
+      ? '차트 소리를 켰어요. 차트를 움직이면 가격 변화를 소리로 들을 수 있어요.'
+      : '차트 소리를 껐어요.',
+    { title: '차트 소리', icon: 'Volume2' },
+  )
 }
 function pointerSelect(event: PointerEvent) {
   const bounds =
@@ -201,11 +221,18 @@ onBeforeUnmount(stopAudio)
         다음 봉<AppIcon name="ArrowRight" :size="17" /></button
       ><button class="button button-secondary" @click="readSelected">
         <AppIcon name="Volume2" :size="17" />선택 봉 읽기</button
-      ><button class="button button-secondary" @click="stopAudio">
+      ><button
+        class="button button-secondary"
+        :aria-pressed="preferences.sound"
+        @click="toggleChartSound"
+      >
+        <AppIcon name="Volume2" :size="17" />{{
+          preferences.sound ? '차트 소리 끄기' : '차트 소리 켜기'
+        }}</button
+      ><button class="button button-secondary" @click="stopAudioWithFeedback">
         <AppIcon name="Square" :size="16" />소리 중지
       </button>
     </div>
-    <p class="section-caption" role="status">{{ audioMessage }}</p>
     <button
       class="disclosure-button"
       :aria-expanded="table"

@@ -7,6 +7,25 @@ import { preferences, updatePreferences } from './composables/preferences'
 
 describe('application bootstrap', () => {
   it('changes exploration mode without changing contrast or losing the home snapshot', async () => {
+    // jsdom lacks the native dialog methods; browser tests cover real modal focus.
+    const restoreDialog = ['showModal', 'close'].map((method) => {
+      const original = Object.getOwnPropertyDescriptor(
+        HTMLDialogElement.prototype,
+        method,
+      )
+      Object.defineProperty(HTMLDialogElement.prototype, method, {
+        configurable: true,
+        value(this: HTMLDialogElement) {
+          if (method === 'showModal') this.setAttribute('open', '')
+          else this.removeAttribute('open')
+        },
+      })
+      return () => {
+        if (original)
+          Object.defineProperty(HTMLDialogElement.prototype, method, original)
+        else Reflect.deleteProperty(HTMLDialogElement.prototype, method)
+      }
+    })
     updatePreferences({ mode: 'large', theme: 'dark' })
     const host = document.createElement('div')
     document.body.append(host)
@@ -33,6 +52,7 @@ describe('application bootstrap', () => {
       app.unmount()
       host.remove()
       updatePreferences({ mode: 'large', theme: 'default' })
+      restoreDialog.forEach((restore) => restore())
     }
   })
 })

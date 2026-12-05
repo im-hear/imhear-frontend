@@ -2,7 +2,7 @@
 import { nextTick, onBeforeUnmount, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { createConversation } from '../composables/conversation'
-import { speak, stopAudio } from '../composables/audio'
+import { speak, stopAudio, stopAudioWithFeedback } from '../composables/audio'
 import AppIcon from '../components/AppIcon.vue'
 import ThreeDIcon from '../components/ThreeDIcon.vue'
 import VoiceDialog from '../components/VoiceDialog.vue'
@@ -13,7 +13,7 @@ const route = useRoute()
 const { messages, pending, send, stop, reset } = createConversation()
 const question = ref('')
 const voiceOpen = ref(route.query.voice === '1')
-const voiceAutoStart = ref(false)
+const voiceAutoStart = ref(voiceOpen.value)
 const tripleTap = createTripleTap(
   openVoice,
   () => preferences.tripleTap && !voiceOpen.value && !pending.value,
@@ -42,8 +42,10 @@ async function submit(text = question.value) {
   end.value?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
 }
 async function receive(text: string) {
+  question.value = text.trim()
   voiceOpen.value = false
-  await submit(text)
+  await nextTick()
+  await submit()
   await nextTick()
   input.value?.focus()
 }
@@ -174,9 +176,18 @@ onBeforeUnmount(() => {
             >{{ message.link.label }}<AppIcon name="ArrowUpRight" :size="18"
           /></RouterLink>
           <div v-if="message.answer" class="answer-controls">
-            <button class="text-button" @click="speak(message.answer)">
+            <button
+              class="text-button"
+              @click="
+                speak(message.answer, {
+                  title: '답변 읽기',
+                  message: '투자 에이전트의 답변을 읽고 있어요.',
+                })
+              "
+            >
               <AppIcon name="Volume2" :size="18" />답변 듣기</button
-            ><button class="text-button" @click="stopAudio">음성 중지</button
+            ><button class="text-button" @click="stopAudioWithFeedback">
+              음성 중지</button
             ><button
               class="text-button"
               @click="editQuestion(message.question)"
