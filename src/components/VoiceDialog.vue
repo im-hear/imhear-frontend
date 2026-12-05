@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import BaseDialog from './BaseDialog.vue'
 import ThreeDIcon from './ThreeDIcon.vue'
 import AppIcon from './AppIcon.vue'
@@ -9,6 +9,7 @@ type Recognition = {
   continuous: boolean
   interimResults: boolean
   start(): void
+  stop(): void
   abort(): void
   onresult:
     | ((event: {
@@ -19,12 +20,16 @@ type Recognition = {
     | null
   onerror: ((event: { error: string }) => void) | null
   onend: (() => void) | null
+  onspeechend: (() => void) | null
 }
 type RecognitionConstructor = new () => Recognition
 const props = defineProps<{ autoStart?: boolean }>()
 const emit = defineEmits<{ close: []; transcript: [text: string] }>()
 const transcript = ref('')
-const state = ref<'ready' | 'listening' | 'error'>('ready')
+const state = ref<'ready' | 'listening' | 'processing' | 'error'>('ready')
+const capturing = computed(
+  () => state.value === 'listening' || state.value === 'processing',
+)
 const message = ref('말하기를 시작하면 마이크 사용 권한을 확인해요.')
 let recognition: Recognition | undefined
 let generation = 0
@@ -36,9 +41,10 @@ function stop() {
     previous.onresult = null
     previous.onerror = null
     previous.onend = null
+    previous.onspeechend = null
     previous.abort()
   }
-  if (state.value === 'listening') state.value = 'ready'
+  if (capturing.value) state.value = 'ready'
 }
 function stopListening() {
   stop()
@@ -68,24 +74,42 @@ function start() {
   }
   recognition = new Constructor()
   const current = ++generation
-  let finalTranscript = ''
   let failed = false
   recognition.lang = 'ko-KR'
   recognition.continuous = false
-  recognition.interimResults = false
+  recognition.interimResults = true
   recognition.onresult = (event) => {
     if (current !== generation || failed) return
-    finalTranscript = Array.from(event.results)
-      .filter((result) => result.isFinal)
+    const results = Array.from(event.results)
+    transcript.value = results
       .map((result) => result[0]?.transcript ?? '')
       .join(' ')
       .trim()
-    transcript.value = finalTranscript
+    if (
+      results.length &&
+      results.every((result) => result.isFinal) &&
+      transcript.value
+    )
+      confirmTranscript()
+  }
+  recognition.onspeechend = () => {
+    if (current !== generation || failed || state.value !== 'listening') return
+    state.value = 'processing'
+    message.value = '인식이 완료되면 입력한 질문으로 자동 검색해요.'
+    try {
+      recognition?.stop()
+    } catch {
+      failed = true
+      stop()
+      state.value = 'error'
+      message.value =
+        '인식을 마무리하지 못했어요. 다시 말하거나 직접 입력해주세요.'
+    }
   }
   recognition.onerror = (event) => {
     if (current !== generation) return
     failed = true
-    finalTranscript = ''
+    stop()
     transcript.value = ''
     state.value = 'error'
     message.value =
@@ -95,12 +119,8 @@ function start() {
   }
   recognition.onend = () => {
     if (current !== generation) return
-    if (!failed && finalTranscript) {
-      transcript.value = finalTranscript
-      confirmTranscript()
-      return
-    }
     stop()
+    transcript.value = ''
     if (!failed) {
       message.value = '말씀을 듣지 못했어요. 다시 시작하거나 직접 입력해주세요.'
     }
@@ -144,11 +164,17 @@ onBeforeUnmount(() => {
         <i v-for="n in 9" :key="n" :style="{ '--bar': n }" />
       </div>
       <h3>
-        {{ state === 'listening' ? '듣고 있어요' : '무엇이 궁금하세요?' }}
+        {{
+          state === 'listening'
+            ? '듣고 있어요'
+            : state === 'processing'
+              ? '말씀을 정리하고 있어요'
+              : '무엇이 궁금하세요?'
+        }}
       </h3>
       <p role="status">{{ message }}</p>
       <button
-        v-if="state !== 'listening'"
+        v-if="!capturing"
         type="button"
         class="button button-primary"
         @click="start"
@@ -157,28 +183,32 @@ onBeforeUnmount(() => {
           state === 'ready' ? '말하기 시작' : '다시 말하기'
         }}</button
       ><button v-else class="button button-secondary" @click="stopListening">
-        <AppIcon name="Square" />듣기 중지
+        <AppIcon name="Square" />{{
+          state === 'processing' ? '검색 취소' : '듣기 중지'
+        }}
       </button>
     </div>
     <label class="form-field"
-      ><span>질문 직접 입력</span
-      ><textarea
+      ><span>{{ capturing ? '인식 중인 질문' : '질문 직접 입력' }}</span>
+      <textarea
         v-model="transcript"
         rows="2"
         maxlength="2000"
-        :disabled="state === 'listening'"
+        :readonly="capturing"
+        :aria-busy="state === 'processing'"
         placeholder="음성 대신 질문을 직접 입력할 수 있어요"
       /></label
     ><button
       class="button button-primary full-width"
-      :disabled="state === 'listening' || !transcript.trim()"
+      :disabled="capturing || !transcript.trim()"
       @click="confirmTranscript"
     >
       이 질문으로 검색
     </button>
     <p class="fine-print">
-      인식이 끝나면 질문을 바로 검색해요. 중지하거나 닫으면 전송하지 않아요.
-      음성 인식은 브라우저 기능을 사용해요.
+      말하는 내용이 텍스트로 입력되고, 확정되면 버튼을 누르지 않아도 바로
+      검색해요. 중지하거나 닫으면 자동 전송하지 않아요. 음성 인식은 브라우저
+      기능을 사용해요.
     </p></BaseDialog
   >
 </template>

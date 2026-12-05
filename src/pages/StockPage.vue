@@ -5,7 +5,7 @@ import { findStock, sampleCandles } from '../domain/market'
 import type { QuoteState } from '../domain/market'
 import { formatWon, formatTime } from '../domain/finance'
 import { watched, toggleWatch } from '../composables/watchlist'
-import { speak, stopAudio } from '../composables/audio'
+import { speak, stopAudio, stopAudioWithFeedback } from '../composables/audio'
 import { quoteNarration } from '../domain/quote'
 import AppIcon from '../components/AppIcon.vue'
 import PriceChart from '../components/PriceChart.vue'
@@ -30,7 +30,11 @@ const state = computed<QuoteState>(() => {
 })
 function readQuote() {
   const s = stock.value
-  if (s) speak(quoteNarration(s, state.value))
+  if (s)
+    speak(quoteNarration(s, state.value), {
+      title: '현재가 읽기',
+      message: `${s.name}의 시세와 기준 시각을 읽고 있어요.`,
+    })
 }
 </script>
 <template>
@@ -91,7 +95,9 @@ function readQuote() {
       <div class="quote-actions">
         <button class="text-button" @click="readQuote">
           <AppIcon name="Volume2" :size="19" />현재가 읽기</button
-        ><button class="text-button" @click="stopAudio">소리 중지</button>
+        ><button class="text-button" @click="stopAudioWithFeedback">
+          소리 중지
+        </button>
       </div>
     </section>
     <section v-if="state !== 'sample'" class="status-notice" role="status">

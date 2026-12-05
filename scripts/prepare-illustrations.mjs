@@ -13,10 +13,13 @@ try {
   for (const name of [
     'agent',
     'profile',
+    'profile-avatar',
     'bell',
     'logo',
     'logo-chart-wave',
     'logo-market-bars',
+    'logo-wordmark',
+    'logo-compact',
   ]) {
     const source = new URL(
       `../public/assets/illustrations/imhear-${name}-3d.png`,
@@ -34,10 +37,53 @@ try {
         canvas.width = canvas.height = 384
         const context = canvas.getContext('2d')
         if (!context) throw new Error('Canvas 2D is unavailable')
-        context.drawImage(image, 0, 0, 384, 384)
+        if (name === 'logo-wordmark' || name === 'logo-compact') {
+          // Remove transparent generation margins; keep the lockup's proportions.
+          const source = document.createElement('canvas')
+          source.width = image.naturalWidth
+          source.height = image.naturalHeight
+          const sourceContext = source.getContext('2d')
+          if (!sourceContext) throw new Error('Canvas 2D is unavailable')
+          sourceContext.drawImage(image, 0, 0)
+          const pixels = sourceContext.getImageData(
+            0,
+            0,
+            source.width,
+            source.height,
+          ).data
+          let left = source.width,
+            top = source.height,
+            right = 0,
+            bottom = 0
+          for (let y = 0; y < source.height; y++)
+            for (let x = 0; x < source.width; x++) {
+              if (pixels[(y * source.width + x) * 4 + 3] > 24) {
+                left = Math.min(left, x)
+                top = Math.min(top, y)
+                right = Math.max(right, x)
+                bottom = Math.max(bottom, y)
+              }
+            }
+          const width = right - left + 1,
+            height = bottom - top + 1
+          const scale = 376 / Math.max(width, height)
+          canvas.width = Math.ceil(width * scale) + 8
+          canvas.height = Math.ceil(height * scale) + 8
+          context.drawImage(
+            image,
+            left,
+            top,
+            width,
+            height,
+            4,
+            4,
+            width * scale,
+            height * scale,
+          )
+        } else context.drawImage(image, 0, 0, 384, 384)
         const webp = canvas.toDataURL('image/webp', 0.9)
         let favicon
-        if (name.startsWith('logo')) {
+        if (name.startsWith('logo') && name !== 'logo-wordmark') {
           canvas.width = canvas.height = 64
           context.drawImage(image, 0, 0, 64, 64)
           favicon = canvas.toDataURL('image/png')

@@ -8,13 +8,15 @@ PNG 원본을 변경하지 않고 384×384px·품질 0.9·투명도를 유지한
 로컬 Playwright 브라우저를 사용하며 이미지 생성 도구를 다시 호출하지 않는다.
 에이전트 18,444바이트, 프로필 17,788바이트, 알림 16,160바이트다.
 
-| 자산     | 저장 위치                                           | 배치                                    |
-| -------- | --------------------------------------------------- | --------------------------------------- |
-| 에이전트 | `public/assets/illustrations/imhear-agent-3d.png`   | 홈 진입 카드, 대화 시작, 중앙 탐색 진입 |
-| 프로필   | `public/assets/illustrations/imhear-profile-3d.png` | 로그인 전 프로필 상단                   |
-| 알림     | `public/assets/illustrations/imhear-bell-3d.png`    | 알림 내역 빈 상태                       |
+| 자산     | 저장 위치                                                  | 배치                                    |
+| -------- | ---------------------------------------------------------- | --------------------------------------- |
+| 에이전트 | `public/assets/illustrations/imhear-agent-3d.png`          | 홈 진입 카드, 대화 시작, 중앙 탐색 진입 |
+| 프로필   | `public/assets/illustrations/imhear-profile-avatar-3d.png` | 로그인 전 프로필 상단                   |
+| 알림     | `public/assets/illustrations/imhear-bell-3d.png`           | 알림 내역 빈 상태                       |
 
 제목과 링크 이름이 의미를 전달하고 이미지 자체는 `aria-hidden`으로 숨긴다. 음성 인식 모달에는 기존 마이크를 유지한다.
+
+프로필은 같은 날 사용자 피드백에 따라 얼굴·목·어깨가 명확한 아바타로 교체했다. 기존 받침형 자산은 보존했다. 새 WebP는 22,094바이트다. 새 로고와 프로필의 생성 프롬프트·적용 범위는 [교체 기록](brand-profile-refresh.md)에 남겼다.
 
 ## 공통 프롬프트
 

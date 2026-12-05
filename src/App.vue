@@ -1,12 +1,112 @@
 <script setup lang="ts">
-import { nextTick, watch, watchEffect } from 'vue'
+import { computed, nextTick, provide, ref, watch, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
 import AppIcon from './components/AppIcon.vue'
 import ThreeDIcon from './components/ThreeDIcon.vue'
 import BrandMark from './components/BrandMark.vue'
 import { preferences } from './composables/preferences'
-import { speak, stopAudio } from './composables/audio'
+import {
+  pageReadMessage,
+  pageReadEvent,
+  speechMode,
+  speak,
+  stopAudio,
+} from './composables/audio'
+import AccessibilityHelp from './components/AccessibilityHelp.vue'
+import AudioStopButton from './components/AudioStopButton.vue'
+import PageReaderButton from './components/PageReaderButton.vue'
+import AppToast from './components/AppToast.vue'
+import {
+  toastNotice as toast,
+  toastTrigger,
+  showToast,
+  clearToast,
+} from './composables/toast'
+import { openAccessibilityHelpKey } from './composables/accessibilityHelp'
+import { useAssistedNavigation } from './composables/assistedNavigation'
 const route = useRoute()
+const helpOpen = ref(false)
+watch(
+  [pageReadMessage, pageReadEvent],
+  ([message]) => {
+    if (message)
+      showToast(message, {
+        title: '화면 읽기',
+        icon: 'Volume2',
+        trigger: document.querySelector<HTMLButtonElement>(
+          '.page-reader-button',
+        ),
+      })
+    else if (toast.value.title === '화면 읽기') clearToast()
+  },
+  { flush: 'sync' },
+)
+let guideShown = false
+const voiceContext = computed(
+  () => route.name === 'landing' || preferences.mode === 'voice',
+)
+const assisted = computed(
+  () =>
+    voiceContext.value &&
+    preferences.assistedNavigation &&
+    !preferences.screenReader,
+)
+const focusSpeech = computed(
+  () =>
+    voiceContext.value && preferences.focusSpeech && !preferences.screenReader,
+)
+const assist = useAssistedNavigation(
+  () => assisted.value,
+  (text) => {
+    if (focusSpeech.value && speechMode.value !== 'page') speak(text)
+  },
+  () => focusSpeech.value && speechMode.value !== 'page',
+)
+function openHelp() {
+  guideShown = true
+  helpOpen.value = true
+}
+provide(openAccessibilityHelpKey, openHelp)
+function restoreToastFocus() {
+  const target = helpOpen.value
+    ? document.querySelector<HTMLElement>('dialog[open] h2')
+    : toastTrigger.value?.isConnected
+      ? toastTrigger.value
+      : document.querySelector<HTMLElement>('main h1')
+  target?.focus({ preventScroll: true })
+}
+watch(
+  () => preferences.mode,
+  async (mode) => {
+    stopAudio()
+    showToast(
+      mode === 'voice'
+        ? '음성 모드로 변경했어요. 조작 방법을 안내해드릴게요.'
+        : '큰 글씨 모드로 변경했어요.',
+      { title: '이용 모드', icon: 'AudioLines' },
+    )
+    if (mode === 'voice') {
+      await nextTick()
+      if (!document.querySelector('dialog[open]')) openHelp()
+    }
+  },
+  { flush: 'sync' },
+)
+watch(
+  [() => route.fullPath, () => route.name, () => preferences.mode],
+  async () => {
+    await nextTick()
+    if (
+      voiceContext.value &&
+      preferences.autoHelp &&
+      !guideShown &&
+      route.query.voice !== '1' &&
+      !document.querySelector('dialog[open]')
+    )
+      openHelp()
+  },
+  { immediate: true, flush: 'post' },
+)
 const navigation = [
   { to: '/home', label: '홈', icon: 'House' },
   { to: '/watchlist', label: '관심', icon: 'Star' },
@@ -27,13 +127,19 @@ watch(
   () => route.fullPath,
   async () => {
     stopAudio()
+    pageReadMessage.value = ''
+    if (toast.value.title !== '이용 모드') clearToast()
     document.title = `${String(route.meta.title ?? 'ImHear')} · ImHear`
     await nextTick()
     const heading = document.querySelector<HTMLElement>('main h1')
     heading?.setAttribute('tabindex', '-1')
-    heading?.focus({ preventScroll: true })
+    if (!helpOpen.value && !document.querySelector('dialog[open]'))
+      heading?.focus({ preventScroll: true })
     if (
       preferences.speech &&
+      !focusSpeech.value &&
+      !preferences.screenReader &&
+      !helpOpen.value &&
       heading?.textContent &&
       !document.querySelector('dialog[open]')
     )
@@ -49,21 +155,37 @@ watch(
     :class="{ 'app-layout--onboarding': route.meta.onboarding }"
   >
     <header class="app-header">
-      <RouterLink to="/home" class="brand" aria-label="ImHear 홈"
-        ><BrandMark />ImHear</RouterLink
-      >
-      <div class="header-actions">
-        <RouterLink
-          to="/profile"
-          class="icon-button header-profile"
-          aria-label="내 프로필"
-          ><AppIcon name="UserRound" :size="23" /></RouterLink
-        ><RouterLink to="/search" class="icon-button" aria-label="종목 검색"
-          ><AppIcon name="Search" /></RouterLink
-        ><RouterLink to="/notifications" class="icon-button" aria-label="알림"
-          ><AppIcon name="Bell"
+      <div class="brand-tools">
+        <RouterLink to="/home" class="brand" aria-label="ImHear 홈"
+          ><BrandMark lockup :size="34"
         /></RouterLink>
       </div>
+      <nav class="header-actions" aria-label="상단 메뉴">
+        <RouterLink
+          to="/profile"
+          class="icon-button header-action header-profile"
+          aria-label="내 프로필"
+          ><AppIcon name="UserRound" :size="23" /><span aria-hidden="true"
+            >프로필</span
+          ></RouterLink
+        ><RouterLink
+          to="/search"
+          class="icon-button header-action"
+          aria-label="종목 검색"
+          ><AppIcon name="Search" /><span aria-hidden="true"
+            >검색</span
+          ></RouterLink
+        ><RouterLink
+          to="/notifications"
+          class="icon-button header-action"
+          aria-label="알림"
+          ><AppIcon name="Bell" /><span aria-hidden="true"
+            >알림</span
+          ></RouterLink
+        >
+        <PageReaderButton />
+        <AudioStopButton icon-only caption="소리중지" />
+      </nav>
     </header>
     <aside v-if="!route.meta.onboarding" class="desktop-sidebar">
       <p class="sidebar-label">나의 투자</p>
@@ -76,15 +198,6 @@ watch(
           ><AppIcon name="Bot" />투자 에이전트</RouterLink
         >
       </nav>
-      <div class="sidebar-bottom">
-        <ThreeDIcon kind="shield" :size="76" /><strong
-          >나에게 맞는 투자 연습</strong
-        >
-        <p>직접 살펴보고,<br />차근차근 익혀보세요.</p>
-        <RouterLink to="/settings" class="text-button"
-          >보기 설정 <AppIcon name="ChevronRight" :size="16"
-        /></RouterLink>
-      </div>
     </aside>
     <main
       id="main-content"
@@ -99,9 +212,41 @@ watch(
         id="voice-mode-guide"
         class="sr-only"
       >
-        음성 모드예요. 휴대폰 화면 읽기 기능으로 좌우 탐색하고 두 번 탭해 실행할
-        수 있어요. 종목은 가격과 기준 시각을 함께 안내해요.
+        음성 모드예요. 웹은 Tab과 Shift+Tab으로 이동하고 Enter로 선택해요.
+        모바일 화면읽기는 좌우 스와이프와 두 번 탭으로 이용해요. 자세한 방법은
+        조작 도움말에서 확인할 수 있어요.
       </p>
+      <section
+        v-if="assisted"
+        class="assist-navigation"
+        role="region"
+        aria-label="스와이프 탐색 영역"
+        data-assist-controls
+        @pointerdown="assist.down"
+        @pointermove="assist.motion"
+        @pointerup="assist.up"
+        @pointercancel="assist.cancel"
+      >
+        <p>
+          이 영역을 좌우로 스와이프하거나, 이전·다음 버튼으로 이동해요. 웹에서는
+          위·아래 방향키도 사용할 수 있어요.
+        </p>
+        <div>
+          <button
+            type="button"
+            class="button button-secondary"
+            @click="assist.move(-1)"
+          >
+            이전 항목</button
+          ><button
+            type="button"
+            class="button button-secondary"
+            @click="assist.move(1)"
+          >
+            다음 항목
+          </button>
+        </div>
+      </section>
       <RouterView />
     </main>
     <RouterLink
@@ -110,9 +255,8 @@ watch(
       class="agent-fab"
       aria-label="투자 에이전트"
       ><span class="fab-icon"><ThreeDIcon kind="agent" :size="48" /></span
-      ><span class="fab-full-label" aria-hidden="true">투자 에이전트</span
-      ><span class="fab-short-label" aria-hidden="true"
-        >에이전트</span
+      ><span class="fab-full-label" aria-hidden="true"
+        >투자 에이전트</span
       ></RouterLink
     >
     <nav
@@ -125,12 +269,16 @@ watch(
           item.label
         }}</span></RouterLink
       >
-      <span
-        v-if="route.name === 'agent'"
-        class="agent-nav-current"
-        aria-current="page"
-        ><ThreeDIcon kind="agent" :size="36" /><span>에이전트</span></span
-      >
     </nav>
+    <div id="app-toast-root" data-read-exclude />
+    <AccessibilityHelp
+      v-if="helpOpen"
+      :landing="route.name === 'landing'"
+      @close="helpOpen = false"
+      ><div id="help-toast-root" data-read-exclude
+    /></AccessibilityHelp>
+    <Teleport defer :to="helpOpen ? '#help-toast-root' : '#app-toast-root'">
+      <AppToast v-bind="toast" @dismiss="restoreToastFocus" />
+    </Teleport>
   </div>
 </template>

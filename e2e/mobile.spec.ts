@@ -1,11 +1,43 @@
 import { expect, test } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
+test('mobile agent stays an icon-only floating action above the four-item footer', async ({
+  page,
+}) => {
+  await page.goto('/home')
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    const footer = page.getByRole('navigation', { name: '하단 메뉴' })
+    const agent = page.locator('.agent-fab')
+    await expect(footer.getByRole('link')).toHaveCount(4)
+    await expect(footer).not.toContainText('에이전트')
+    await expect(agent).toHaveAccessibleName('투자 에이전트')
+    await expect(agent).toHaveJSProperty('innerText', '')
+    const navBox = await footer.boundingBox()
+    const fabBox = await agent.boundingBox()
+    expect(fabBox!.y + fabBox!.height).toBeLessThan(navBox!.y)
+    expect(fabBox!.width).toBeGreaterThanOrEqual(48)
+    expect(fabBox!.height).toBeGreaterThanOrEqual(48)
+    expect(fabBox!.x).toBeGreaterThan(width / 2)
+  }
+  await page.locator('.agent-fab').click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(
+    page.getByRole('navigation', { name: '하단 메뉴' }).getByRole('link'),
+  ).toHaveCount(4)
+  await expect(
+    page.getByRole('navigation', { name: '하단 메뉴' }),
+  ).not.toContainText('에이전트')
+})
+
 test('viewing settings persist independently through the landing to home flow', async ({
   page,
 }) => {
   await page.goto('/')
+  await page.getByRole('button', { name: '안내를 확인했어요' }).click()
   await page.getByRole('link', { name: '음성 모드로 시작' }).click()
+  await page.getByRole('button', { name: '안내를 확인했어요' }).click()
   await expect(
     page.getByRole('button', { name: '음성 모드', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true')
@@ -152,7 +184,9 @@ test('aborted recognition cannot overwrite a newly started session', async ({
   })
   await page.goto('/agent?voice=1')
   const dialog = page.getByRole('dialog')
-  await dialog.getByRole('button', { name: '말하기 시작', exact: true }).click()
+  await expect(
+    dialog.getByRole('heading', { name: '듣고 있어요' }),
+  ).toBeVisible()
   await dialog.getByRole('button', { name: '듣기 중지' }).click()
   await dialog.getByRole('button', { name: '말하기 시작', exact: true }).click()
   await page.waitForTimeout(250)
@@ -204,7 +238,7 @@ test('screens have no horizontal page overflow at mobile and desktop widths', as
 
 test('large text reflows and fonts are served locally', async ({ page }) => {
   await page.goto('/settings')
-  await page.getByLabel('화면 글자 크기').selectOption('2')
+  await page.getByRole('slider', { name: '화면 글자 크기' }).press('End')
   await page.goto('/home')
   await page.evaluate(() => document.fonts.ready)
   const layout = await page.evaluate(() => ({
