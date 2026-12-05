@@ -1,7 +1,7 @@
 <script setup lang="ts">
 withDefaults(defineProps<{ size?: number }>(), { size: 32 })
 // Public assets are served by URL rather than imported as source modules.
-const logoSource = `${import.meta.env.BASE_URL}assets/illustrations/imhear-logo-3d.webp`
+const logoSource = `${import.meta.env.BASE_URL}assets/illustrations/imhear-logo-chart-wave-3d.webp`
 </script>
 <template>
   <img

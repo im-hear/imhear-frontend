@@ -10,7 +10,7 @@ const browser = await chromium.launch({
 })
 try {
   const page = await browser.newPage()
-  for (const name of ['agent', 'profile', 'bell', 'logo']) {
+  for (const name of ['agent', 'profile', 'bell', 'logo', 'logo-chart-wave']) {
     const source = new URL(
       `../public/assets/illustrations/imhear-${name}-3d.png`,
       import.meta.url,
@@ -30,7 +30,7 @@ try {
         context.drawImage(image, 0, 0, 384, 384)
         const webp = canvas.toDataURL('image/webp', 0.9)
         let favicon
-        if (name === 'logo') {
+        if (name.startsWith('logo')) {
           canvas.width = canvas.height = 64
           context.drawImage(image, 0, 0, 64, 64)
           favicon = canvas.toDataURL('image/png')
@@ -54,7 +54,7 @@ try {
     if (images.favicon) {
       await writeFile(
         new URL(
-          '../public/assets/illustrations/imhear-logo-3d-64.png',
+          `../public/assets/illustrations/imhear-${name}-3d-64.png`,
           import.meta.url,
         ),
         Buffer.from(images.favicon.split(',')[1], 'base64'),
