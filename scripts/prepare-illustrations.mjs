@@ -10,7 +10,14 @@ const browser = await chromium.launch({
 })
 try {
   const page = await browser.newPage()
-  for (const name of ['agent', 'profile', 'bell', 'logo', 'logo-chart-wave']) {
+  for (const name of [
+    'agent',
+    'profile',
+    'bell',
+    'logo',
+    'logo-chart-wave',
+    'logo-market-bars',
+  ]) {
     const source = new URL(
       `../public/assets/illustrations/imhear-${name}-3d.png`,
       import.meta.url,
