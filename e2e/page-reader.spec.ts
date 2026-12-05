@@ -1,0 +1,247 @@
+import { expect, test, type Page } from '@playwright/test'
+
+async function speechFixture(page: Page) {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'imhear.preferences.v1',
+      JSON.stringify({ mode: 'voice', autoHelp: false, focusSpeech: true }),
+    )
+    class Utterance {
+      constructor(public text: string) {}
+      onend: (() => void) | null = null
+      onerror: ((e: { error: string }) => void) | null = null
+    }
+    const state = {
+      spoken: [] as string[],
+      current: null as Utterance | null,
+      cancelled: 0,
+    }
+    Object.assign(window, {
+      SpeechSynthesisUtterance: Utterance,
+      __pageSpeech: state,
+    })
+    Object.defineProperty(window, 'speechSynthesis', {
+      configurable: true,
+      value: {
+        cancel() {
+          state.cancelled++
+        },
+        speak(u: Utterance) {
+          state.current = u
+          state.spoken.push(u.text)
+        },
+      },
+    })
+    window.addEventListener('finish-page-speech', () =>
+      state.current?.onend?.(),
+    )
+  })
+}
+
+test('header holds help beside the logo and reader/stop on web and mobile, with agent still floating', async ({
+  page,
+}) => {
+  await speechFixture(page)
+  await page.goto('/home')
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 960 })
+    const header = page.getByRole('banner')
+    await expect(
+      header.getByRole('button', { name: '화면 전체 읽기', exact: true }),
+    ).toBeVisible()
+    await expect(
+      header.getByRole('button', { name: '모든 소리 중지', exact: true }),
+    ).toBeVisible()
+    await expect(
+      page
+        .locator('.brand-tools')
+        .getByRole('button', { name: '조작 도움말', exact: true }),
+    ).toBeVisible()
+    await expect(page.locator('.agent-fab')).toBeVisible()
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1,
+      ),
+    ).toBe(true)
+  }
+})
+
+test('reads a full signup snapshot through the last line without reading entered credentials', async ({
+  page,
+}) => {
+  await speechFixture(page)
+  await page.goto('/signup')
+  await page.getByLabel('이메일', { exact: true }).fill('private@example.test')
+  await page.getByLabel('비밀번호', { exact: true }).fill('PrivatePassword!')
+  await page
+    .getByLabel('비밀번호 확인', { exact: true })
+    .fill('PrivatePassword!')
+  await page
+    .getByRole('button', { name: '화면 전체 읽기', exact: true })
+    .click()
+  for (let i = 0; i < 80; i++) {
+    if (
+      (await page
+        .getByRole('button', { name: '화면 전체 읽기 중지', exact: true })
+        .count()) === 0
+    )
+      break
+    await page.evaluate(() =>
+      window.dispatchEvent(new Event('finish-page-speech')),
+    )
+  }
+  const text = await page.evaluate(() =>
+    (
+      window as unknown as { __pageSpeech: { spoken: string[] } }
+    ).__pageSpeech.spoken.join(' '),
+  )
+  expect(text).toContain('ImHear와 함께 시작해요')
+  expect(text).toContain('로그인 없이 미리보기')
+  expect(text).not.toContain('PrivatePassword!')
+  expect(text).not.toContain('private@example.test')
+  await expect(
+    page.getByRole('button', { name: '화면 전체 읽기', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('active reading keeps its stop icon distinguishable in all themes', async ({
+  page,
+}) => {
+  await speechFixture(page)
+  await page.goto('/home')
+  await page
+    .getByRole('button', { name: '화면 전체 읽기', exact: true })
+    .click()
+  for (const theme of ['default', 'light', 'dark']) {
+    await page.evaluate((theme) => {
+      document.documentElement.dataset.theme = theme
+    }, theme)
+    const contrast = await page
+      .locator('.page-reader-button')
+      .evaluate((button) => {
+        const style = getComputedStyle(button)
+        function luminance(color: string) {
+          const channels = color
+            .match(/[\d.]+/g)!
+            .slice(0, 3)
+            .map(Number)
+            .map((value) => {
+              const channel = value / 255
+              return channel <= 0.04045
+                ? channel / 12.92
+                : ((channel + 0.055) / 1.055) ** 2.4
+            })
+          return (
+            channels[0]! * 0.2126 +
+            channels[1]! * 0.7152 +
+            channels[2]! * 0.0722
+          )
+        }
+        const foreground = luminance(style.color),
+          background = luminance(style.backgroundColor)
+        return (
+          (Math.max(foreground, background) + 0.05) /
+          (Math.min(foreground, background) + 0.05)
+        )
+      })
+    expect(contrast, theme).toBeGreaterThanOrEqual(3)
+    const bounds = await page.locator('.page-reader-button').boundingBox()
+    expect(bounds!.width).toBeGreaterThanOrEqual(48)
+    expect(bounds!.height).toBeGreaterThanOrEqual(48)
+  }
+})
+
+test('focus does not interrupt full reading, and stop and navigation discard later completion events', async ({
+  page,
+}) => {
+  await speechFixture(page)
+  await page.goto('/home')
+  await page
+    .getByRole('button', { name: '화면 전체 읽기', exact: true })
+    .click()
+  await page.getByRole('link', { name: '내 프로필', exact: true }).focus()
+  await expect(
+    page.getByRole('button', { name: '화면 전체 읽기 중지', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true')
+  await page
+    .getByRole('button', { name: '모든 소리 중지', exact: true })
+    .click()
+  const before = await page.evaluate(
+    () =>
+      (window as unknown as { __pageSpeech: { spoken: string[] } }).__pageSpeech
+        .spoken.length,
+  )
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event('finish-page-speech')),
+  )
+  expect(
+    await page.evaluate(
+      () =>
+        (window as unknown as { __pageSpeech: { spoken: string[] } })
+          .__pageSpeech.spoken.length,
+    ),
+  ).toBe(before)
+  await page
+    .getByRole('button', { name: '화면 전체 읽기', exact: true })
+    .click()
+  await page.getByRole('link', { name: '내 프로필', exact: true }).click()
+  await expect(page).toHaveURL(/\/profile$/)
+  await expect(
+    page.getByRole('button', { name: '화면 전체 읽기', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('reader toggle, blocked audio and missing speech support all return to an actionable idle state', async ({
+  page,
+}) => {
+  await speechFixture(page)
+  await page.goto('/home')
+  const start = page.getByRole('button', {
+    name: '화면 전체 읽기',
+    exact: true,
+  })
+  await start.click()
+  await page
+    .getByRole('button', { name: '화면 전체 읽기 중지', exact: true })
+    .click()
+  await expect(start).toHaveAttribute('aria-pressed', 'false')
+  await start.click()
+  await page.evaluate(() => {
+    const speech = (
+      window as unknown as {
+        __pageSpeech: {
+          current: { onerror: (event: { error: string }) => void }
+        }
+      }
+    ).__pageSpeech
+    speech.current.onerror({ error: 'not-allowed' })
+  })
+  await expect(start).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('.page-reader-status')).toContainText('차단됐어요')
+  const before = await page.evaluate(
+    () =>
+      (window as unknown as { __pageSpeech: { spoken: string[] } }).__pageSpeech
+        .spoken.length,
+  )
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event('finish-page-speech')),
+  )
+  expect(
+    await page.evaluate(
+      () =>
+        (window as unknown as { __pageSpeech: { spoken: string[] } })
+          .__pageSpeech.spoken.length,
+    ),
+  ).toBe(before)
+  await page.evaluate(() =>
+    Object.defineProperty(window, 'speechSynthesis', {
+      configurable: true,
+      value: undefined,
+    }),
+  )
+  await start.click()
+  await expect(start).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('.page-reader-status')).toContainText(
+    '지원하지 않아요',
+  )
+})

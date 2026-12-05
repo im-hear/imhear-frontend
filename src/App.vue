@@ -5,9 +5,15 @@ import AppIcon from './components/AppIcon.vue'
 import ThreeDIcon from './components/ThreeDIcon.vue'
 import BrandMark from './components/BrandMark.vue'
 import { preferences } from './composables/preferences'
-import { speak, stopAudio } from './composables/audio'
+import {
+  pageReadMessage,
+  speechMode,
+  speak,
+  stopAudio,
+} from './composables/audio'
 import AccessibilityHelp from './components/AccessibilityHelp.vue'
 import AudioStopButton from './components/AudioStopButton.vue'
+import PageReaderButton from './components/PageReaderButton.vue'
 import { useAssistedNavigation } from './composables/assistedNavigation'
 const route = useRoute()
 const helpOpen = ref(false)
@@ -28,9 +34,9 @@ const focusSpeech = computed(
 const assist = useAssistedNavigation(
   () => assisted.value,
   (text) => {
-    if (focusSpeech.value) speak(text)
+    if (focusSpeech.value && speechMode.value !== 'page') speak(text)
   },
-  () => focusSpeech.value,
+  () => focusSpeech.value && speechMode.value !== 'page',
 )
 function openHelp() {
   guideShown = true
@@ -71,6 +77,7 @@ watch(
   () => route.fullPath,
   async () => {
     stopAudio()
+    pageReadMessage.value = ''
     document.title = `${String(route.meta.title ?? 'ImHear')} · ImHear`
     await nextTick()
     const heading = document.querySelector<HTMLElement>('main h1')
@@ -97,10 +104,22 @@ watch(
     :class="{ 'app-layout--onboarding': route.meta.onboarding }"
   >
     <header class="app-header">
-      <RouterLink to="/home" class="brand" aria-label="ImHear 홈"
-        ><BrandMark />ImHear</RouterLink
-      >
-      <div class="header-actions">
+      <div class="brand-tools">
+        <RouterLink to="/home" class="brand" aria-label="ImHear 홈"
+          ><BrandMark lockup :size="64"
+        /></RouterLink>
+        <button
+          type="button"
+          class="icon-button header-help"
+          aria-label="조작 도움말"
+          title="조작 도움말"
+          aria-haspopup="dialog"
+          @click="openHelp"
+        >
+          <AppIcon name="CircleHelp" />
+        </button>
+      </div>
+      <nav class="header-actions" aria-label="상단 메뉴">
         <RouterLink
           to="/profile"
           class="icon-button header-profile"
@@ -111,7 +130,9 @@ watch(
         ><RouterLink to="/notifications" class="icon-button" aria-label="알림"
           ><AppIcon name="Bell"
         /></RouterLink>
-      </div>
+        <PageReaderButton />
+        <AudioStopButton icon-only />
+      </nav>
     </header>
     <aside v-if="!route.meta.onboarding" class="desktop-sidebar">
       <p class="sidebar-label">나의 투자</p>
@@ -151,17 +172,14 @@ watch(
         모바일 화면읽기는 좌우 스와이프와 두 번 탭으로 이용해요. 자세한 방법은
         조작 도움말에서 확인할 수 있어요.
       </p>
-      <div class="accessibility-tools" role="group" aria-label="접근성 도구">
-        <button
-          type="button"
-          class="text-button"
-          aria-haspopup="dialog"
-          @click="openHelp"
-        >
-          <AppIcon name="CircleHelp" :size="20" />조작 도움말
-        </button>
-        <AudioStopButton />
-      </div>
+      <p
+        v-if="pageReadMessage"
+        class="page-reader-status"
+        role="status"
+        data-read-exclude
+      >
+        {{ pageReadMessage }}
+      </p>
       <section
         v-if="assisted"
         class="assist-navigation"

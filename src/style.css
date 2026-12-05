@@ -383,6 +383,20 @@ dd,
   flex-shrink: 0;
   object-fit: contain;
 }
+.brand-mark--lockup {
+  width: 88px;
+  height: 64px;
+}
+[data-theme='dark'] .brand-mark--lockup {
+  background: #fff;
+  border-radius: 8px;
+  padding: 4px;
+}
+.brand-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .header-actions {
   display: flex;
   align-items: center;
@@ -578,7 +592,7 @@ dd,
   background-image: url('/assets/illustrations/imhear-agent-3d.webp');
 }
 .three-d--profile {
-  background-image: url('/assets/illustrations/imhear-profile-3d.webp');
+  background-image: url('/assets/illustrations/imhear-profile-avatar-3d.webp');
 }
 .three-d--bell {
   background-image: url('/assets/illustrations/imhear-bell-3d.webp');
@@ -1512,17 +1526,16 @@ th:first-child {
 .dialog-header h2 {
   font-size: 1.25rem;
 }
-.accessibility-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 20px;
+.page-reader-status {
   max-width: 760px;
   margin: 0 auto 16px;
-}
-.accessibility-tools > button {
-  min-height: 48px;
+  color: var(--ink);
   font-size: 1rem;
+}
+.page-reader-button.is-reading {
+  background: var(--blue-soft);
+  color: var(--down);
+  border: 2px solid var(--focus);
 }
 .audio-stop-control {
   display: inline-flex;
@@ -1550,6 +1563,13 @@ th:first-child {
 .button.audio-stop-button.is-stopped {
   background: var(--blue-soft);
   border-color: var(--focus);
+}
+.button.audio-stop-button--icon {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: 14px;
+  flex-shrink: 0;
 }
 .guide-audio-controls .audio-stop-control,
 .guide-audio-controls .audio-stop-button {
@@ -1704,11 +1724,8 @@ input.font-scale-slider {
 .font-scale-control > p {
   margin-top: 12px;
 }
-.main-content:has(.landing) > .accessibility-tools {
-  max-width: 980px;
-}
 @media (width < 768px) {
-  .main-content:has(.home-page) > .accessibility-tools,
+  .main-content:has(.home-page) > .page-reader-status,
   .main-content:has(.home-page) > .assist-navigation {
     margin-left: 20px;
     margin-right: 20px;
@@ -2264,7 +2281,7 @@ html[data-large-text='true'] .agent-promo .three-d {
 @media (width < 768px) {
   :root {
     --nav-height: calc(78px + env(safe-area-inset-bottom, 0px));
-    --header-height: 72px;
+    --header-height: 141px;
   }
   body {
     background: var(--canvas);
@@ -2274,15 +2291,22 @@ html[data-large-text='true'] .agent-promo .three-d {
     display: block;
   }
   .app-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
     height: auto;
-    min-height: 72px;
-    padding: 10px 20px;
+    min-height: var(--header-height);
+    padding: 10px 16px;
   }
   .brand {
     font-size: 24px;
   }
   .header-actions {
-    gap: 0;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(48px, 1fr));
+    justify-items: center;
+    gap: 4px;
+    width: 100%;
   }
   .demo-label {
     font-size: 0.8125rem;
@@ -2567,7 +2591,7 @@ html[data-large-text='true'] .agent-promo .three-d {
     gap: 6px;
     font-size: 22px;
   }
-  .brand .brand-mark {
+  .brand .brand-mark:not(.brand-mark--lockup) {
     width: 28px;
     height: 28px;
   }
