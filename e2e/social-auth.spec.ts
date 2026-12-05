@@ -1,6 +1,42 @@
 import { expect, test } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
+test('Google logo renders its brand colors instead of a black fallback', async ({
+  page,
+}) => {
+  for (const route of ['/login', '/signup']) {
+    await page.goto(route)
+    const logo = page
+      .getByRole('button', { name: 'Google로 계속하기' })
+      .locator('img')
+    const renderedLogo = await logo.screenshot()
+    const colors = await page.evaluate(
+      async (dataUrl) => {
+        const node = new Image()
+        node.src = dataUrl
+        await node.decode()
+        const canvas = document.createElement('canvas')
+        canvas.width = canvas.height = 96
+        const context = canvas.getContext('2d')!
+        context.drawImage(node, 0, 0, 96, 96)
+        const pixels = context.getImageData(0, 0, 96, 96).data
+        const counts = { red: 0, green: 0, blue: 0, yellow: 0 }
+        for (let i = 0; i < pixels.length; i += 4) {
+          const [r, g, b, a] = pixels.slice(i, i + 4)
+          if (a < 180) continue
+          if (r > 140 && r > g * 1.4 && r > b * 1.4) counts.red++
+          if (g > 90 && g > r * 1.3 && g > b * 1.1) counts.green++
+          if (b > 130 && b > r * 1.2 && b > g * 1.1) counts.blue++
+          if (r > 170 && g > 130 && b < 100) counts.yellow++
+        }
+        return counts
+      },
+      `data:image/png;base64,${renderedLogo.toString('base64')}`,
+    )
+    for (const count of Object.values(colors)) expect(count).toBeGreaterThan(8)
+  }
+})
+
 test('social sign-in is visible on login and signup and never fabricates success', async ({
   page,
 }) => {

@@ -13,8 +13,18 @@ function resetPending() {
 onMounted(() => window.addEventListener('pageshow', resetPending))
 onUnmounted(() => window.removeEventListener('pageshow', resetPending))
 const providers = [
-  { id: 'kakao', label: '카카오 로그인', name: '카카오' },
-  { id: 'google', label: 'Google로 계속하기', name: 'Google' },
+  {
+    id: 'kakao',
+    label: '카카오 로그인',
+    name: '카카오',
+    icon: '/assets/auth/kakao-symbol.svg',
+  },
+  {
+    id: 'google',
+    label: 'Google로 계속하기',
+    name: 'Google',
+    icon: '/assets/auth/google-symbol.png',
+  },
 ] as const
 
 function start(provider: (typeof providers)[number]) {
@@ -47,7 +57,7 @@ function start(provider: (typeof providers)[number]) {
       @click="start(provider)"
     >
       <img
-        :src="`/assets/auth/${provider.id}-symbol.svg`"
+        :src="provider.icon"
         alt=""
         aria-hidden="true"
         width="22"
