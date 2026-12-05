@@ -28,3 +28,13 @@
 - [390px 한 줄 메뉴와 음성 모드 안 도움말](screenshots/2026-12-05/navbar-caption-mobile.png)
 - [320px·200% 확대](screenshots/2026-12-05/navbar-caption-large.png)
 - [사이드바 홍보 삭제 후 1440px](screenshots/2026-12-05/navbar-caption-desktop.png)
+
+## 후속 비율 조정
+
+사용자 피드백에 따라 모바일 상단 기본 높이를 80px에서 72px로 줄이고, 상단 아이콘을 18px·선 두께 1.7로 통일했다. 아이콘 아래 설명은 유지하며 굵기만 500으로 낮췄다. 프로필의 기본 배경·테두리를 웹과 모바일 모두 제거했다. 상단 전체 중지 버튼의 기본 테두리·그림자도 제거하고, 중지 후 체크·배경 피드백과 키보드 초점 표시는 유지했다.
+
+`npm run build`, 변경 CSS의 Prettier 검사, `git diff --check` 통과. `npm run test:e2e -- e2e/page-reader.spec.ts e2e/profile.spec.ts` 8개 통과. 390px 기본에서는 모든 상단 조작이 48×48px이며 프로필 배경은 투명·테두리 0px다. 320px·200% 어두운 고대비에서도 상단과 본문 가로 넘침이 없고 모든 조작 영역이 48px 이상이다. 브라우저 캡처로 비율·정렬을 확인했다.
+
+- [정리한 모바일 상단 메뉴](screenshots/2026-12-05/navbar-refined-mobile.png)
+- [320px·200% 어두운 고대비](screenshots/2026-12-05/navbar-refined-large-dark.png)
+- [프로필 배경을 제거한 데스크톱](screenshots/2026-12-05/navbar-refined-desktop.png)

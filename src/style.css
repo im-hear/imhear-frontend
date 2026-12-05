@@ -418,8 +418,8 @@ dd,
 }
 .header-profile {
   border-radius: 12px;
-  background: var(--soft);
-  border: 1px solid var(--control-line);
+  background: transparent;
+  border: 0;
 }
 .desktop-sidebar {
   grid-column: 1;
@@ -1618,6 +1618,15 @@ th:first-child {
   border-radius: 14px;
   flex-shrink: 0;
 }
+.header-actions .audio-stop-button--icon {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  font-weight: 650;
+}
+.header-actions .audio-stop-button--icon:hover:not(.is-stopped) {
+  background: var(--soft);
+}
 .guide-audio-controls .audio-stop-control,
 .guide-audio-controls .audio-stop-button {
   width: 100%;
@@ -2328,7 +2337,7 @@ html[data-large-text='true'] .agent-promo .three-d {
 @media (width < 768px) {
   :root {
     --nav-height: calc(78px + env(safe-area-inset-bottom, 0px));
-    --header-height: max(80px, calc(1.71875rem + 53px));
+    --header-height: max(72px, calc(1.75rem + 44px));
   }
   body {
     background: var(--canvas);
@@ -2367,6 +2376,15 @@ html[data-large-text='true'] .agent-promo .three-d {
   .icon-button.header-action,
   .button.audio-stop-button--icon {
     font-size: 0.6875rem;
+    gap: 4px;
+  }
+  .header-actions svg {
+    width: 18px;
+    height: 18px;
+    stroke-width: 1.7;
+  }
+  .header-actions span[aria-hidden='true'] {
+    font-weight: 500;
   }
   .icon-button.header-action {
     width: 48px;
