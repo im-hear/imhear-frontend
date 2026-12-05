@@ -9,6 +9,7 @@ async function mockRecognition(page: Page) {
       isFinal: boolean
     }
     let active: () => RecognitionFixture
+    const stats = { stopCalls: 0 }
     class RecognitionFixture {
       lang = ''
       continuous = false
@@ -16,18 +17,24 @@ async function mockRecognition(page: Page) {
       onresult: ((event: { results: Result[] }) => void) | null = null
       onerror: ((event: { error: string }) => void) | null = null
       onend: (() => void) | null = null
+      onspeechend: (() => void) | null = null
       start() {
         active = () => this
       }
       abort() {}
+      stop() {
+        stats.stopCalls++
+      }
     }
     window.addEventListener('voice-test', (event) => {
       const detail = (event as CustomEvent).detail as {
         text?: string
         error?: string
         interim?: boolean
+        speechEnd?: boolean
       }
-      if (detail.error) active().onerror?.({ error: detail.error })
+      if (detail.speechEnd) active().onspeechend?.()
+      else if (detail.error) active().onerror?.({ error: detail.error })
       else if (detail.text !== undefined)
         active().onresult?.({
           results: [
@@ -40,13 +47,21 @@ async function mockRecognition(page: Page) {
         })
       else active().onend?.()
     })
-    Object.assign(window, { SpeechRecognition: RecognitionFixture })
+    Object.assign(window, {
+      SpeechRecognition: RecognitionFixture,
+      __voiceStats: stats,
+    })
   })
 }
 
 async function speech(
   page: Page,
-  detail: { text?: string; error?: string; interim?: boolean } = {},
+  detail: {
+    text?: string
+    error?: string
+    interim?: boolean
+    speechEnd?: boolean
+  } = {},
 ) {
   await page.evaluate(
     (value) =>
@@ -54,6 +69,39 @@ async function speech(
     detail,
   )
 }
+
+test('spoken words appear live and a final result populates the composer and searches without an end event', async ({
+  page,
+}) => {
+  await mockRecognition(page)
+  await page.goto('/agent?voice=1')
+  const dialog = page.getByRole('dialog')
+  await speech(page, { text: '삼성전자 현재', interim: true })
+  await expect(
+    dialog.getByRole('textbox', { name: '인식 중인 질문' }),
+  ).toHaveValue('삼성전자 현재')
+  await expect(page.locator('.user-message')).toHaveCount(0)
+  await speech(page, { speechEnd: true })
+  await expect(dialog).toContainText('말씀을 정리하고 있어요')
+  expect(
+    await page.evaluate(
+      () =>
+        (window as unknown as { __voiceStats: { stopCalls: number } })
+          .__voiceStats.stopCalls,
+    ),
+  ).toBe(1)
+  await speech(page, { text: '삼성전자 현재가 알려줘' })
+  await expect(dialog).toHaveCount(0)
+  await expect(page.locator('.user-message')).toHaveText(
+    '삼성전자 현재가 알려줘',
+  )
+  await speech(page)
+  await speech(page, { text: '중복 전송 금지' })
+  await expect(page.locator('.user-message')).toHaveCount(1)
+  await expect(
+    page.getByRole('textbox', { name: '투자 에이전트에게 질문하기' }),
+  ).toHaveValue('')
+})
 
 test('floating agent activation immediately listens and submits the final speech once', async ({
   page,
@@ -79,7 +127,7 @@ test('floating agent activation immediately listens and submits the final speech
     dialog.getByRole('heading', { name: '듣고 있어요', exact: true }),
   ).toBeVisible()
   await speech(page, { text: '삼성전자 현재가 알려줘' })
-  await expect(page.locator('.user-message')).toHaveCount(0)
+  await expect(page.locator('.user-message')).toHaveCount(1)
   await speech(page)
   await speech(page)
   await expect(dialog).toHaveCount(0)
@@ -87,6 +135,22 @@ test('floating agent activation immediately listens and submits the final speech
   await expect(page.locator('.user-message')).toHaveText(
     '삼성전자 현재가 알려줘',
   )
+})
+
+test('finalizing speech can still be cancelled without sending late results', async ({
+  page,
+}) => {
+  await mockRecognition(page)
+  await page.goto('/agent?voice=1')
+  await speech(page, { text: '취소할 질문', interim: true })
+  await speech(page, { speechEnd: true })
+  await page.getByRole('button', { name: '검색 취소', exact: true }).click()
+  await speech(page, { text: '취소한 뒤 늦게 확정된 질문' })
+  await speech(page)
+  await expect(page.locator('.user-message')).toHaveCount(0)
+  await page.getByRole('textbox', { name: '질문 직접 입력' }).fill('삼성전자')
+  await page.getByRole('button', { name: '이 질문으로 검색' }).click()
+  await expect(page.locator('.user-message')).toHaveText('삼성전자')
 })
 
 test.describe('touch voice search', () => {
@@ -119,7 +183,7 @@ test.describe('touch voice search', () => {
       ).violations,
     ).toEqual([])
     await speech(page, { text: '삼성전자 현재가 알려줘' })
-    await expect(page.locator('.user-message')).toHaveCount(0)
+    await expect(page.locator('.user-message')).toHaveCount(1)
     await speech(page)
     await speech(page)
     await expect(dialog).toHaveCount(0)
@@ -190,8 +254,9 @@ test('closing recognition discards later events and unsupported browsers offer d
   await mockRecognition(page)
   await page.goto('/agent')
   await page.getByRole('button', { name: '음성 대화', exact: true }).click()
-  await speech(page, { text: '닫은 질문' })
+  await speech(page, { text: '닫은 질문', interim: true })
   await page.keyboard.press('Escape')
+  await speech(page, { text: '닫힌 뒤 늦은 확정 결과' })
   await speech(page)
   await expect(page.locator('.user-message')).toHaveCount(0)
   await expect(
@@ -227,7 +292,7 @@ test('empty, interim and failed recognition never submit, and retry submits a fr
   await speech(page)
   await expect(page.locator('.user-message')).toHaveCount(0)
   await dialog.getByRole('button', { name: '말하기 시작', exact: true }).click()
-  await speech(page, { text: '전송하면 안 되는 이전 결과' })
+  await speech(page, { text: '전송하면 안 되는 이전 결과', interim: true })
   await speech(page, { error: 'not-allowed' })
   await speech(page)
   await expect(dialog).toContainText('마이크 권한이 허용되지 않았어요')

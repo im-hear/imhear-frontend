@@ -42,8 +42,10 @@ async function submit(text = question.value) {
   end.value?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
 }
 async function receive(text: string) {
+  question.value = text.trim()
   voiceOpen.value = false
-  await submit(text)
+  await nextTick()
+  await submit()
   await nextTick()
   input.value?.focus()
 }
