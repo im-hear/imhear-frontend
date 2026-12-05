@@ -6,10 +6,17 @@ import { speak, stopAudio } from '../composables/audio'
 import AppIcon from '../components/AppIcon.vue'
 import ThreeDIcon from '../components/ThreeDIcon.vue'
 import VoiceDialog from '../components/VoiceDialog.vue'
+import { createTripleTap } from '../composables/tripleTap'
+import { preferences } from '../composables/preferences'
 const route = useRoute()
 const { messages, pending, send, stop, reset } = createConversation()
 const question = ref('')
 const voiceOpen = ref(route.query.voice === '1')
+const voiceAutoStart = ref(false)
+const tripleTap = createTripleTap(
+  openVoice,
+  () => preferences.tripleTap && !voiceOpen.value && !pending.value,
+)
 const input = ref<HTMLTextAreaElement>()
 const end = ref<HTMLElement>()
 const suggested = [
@@ -34,9 +41,15 @@ async function submit(text = question.value) {
   end.value?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
 }
 async function receive(text: string) {
-  question.value = text
+  voiceOpen.value = false
+  await submit(text)
   await nextTick()
   input.value?.focus()
+}
+function openVoice() {
+  if (pending.value || voiceOpen.value) return
+  voiceAutoStart.value = true
+  voiceOpen.value = true
 }
 function handleComposerKeydown(event: KeyboardEvent) {
   if (
@@ -58,7 +71,13 @@ onBeforeUnmount(() => {
 })
 </script>
 <template>
-  <div class="agent-page page-enter">
+  <div
+    class="agent-page page-enter"
+    @pointerdown="tripleTap.down"
+    @pointermove="tripleTap.move"
+    @pointerup="tripleTap.up"
+    @pointercancel="tripleTap.cancel"
+  >
     <div class="agent-page-header">
       <div>
         <h1>투자 도우미</h1>
@@ -190,7 +209,12 @@ onBeforeUnmount(() => {
           @keydown="handleComposerKeydown"
         />
         <div class="composer-actions">
-          <button type="button" class="text-button" @click="voiceOpen = true">
+          <button
+            type="button"
+            class="text-button"
+            :disabled="pending"
+            @click="openVoice"
+          >
             <AppIcon name="Mic" />음성 대화</button
           ><button
             v-if="pending"
@@ -212,11 +236,16 @@ onBeforeUnmount(() => {
         </div>
       </form>
       <p class="fine-print">
-        예시 답변이에요. 주문은 내용을 확인하고 직접 승인해야 해요.
+        <template v-if="preferences.tripleTap"
+          >화면의 글자나 빈 곳을 빠르게 세 번 터치하면 음성으로
+          질문해요.</template
+        >
+        인식이 끝나면 바로 검색해요. 주문은 내용을 확인하고 직접 승인해야 해요.
       </p>
     </div>
     <VoiceDialog
       v-if="voiceOpen"
+      :auto-start="voiceAutoStart"
       @close="voiceOpen = false"
       @transcript="receive"
     />

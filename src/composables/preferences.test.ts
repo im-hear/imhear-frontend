@@ -22,6 +22,7 @@ describe('persistent viewing preferences', () => {
       fontScale: 1.25,
       speech: false,
       sound: true,
+      tripleTap: true,
     })
   })
   it('does not trust unknown enum values or coerce strings into booleans', () => {
@@ -38,5 +39,14 @@ describe('persistent viewing preferences', () => {
     expect(value.mode).toBe('large')
     expect(value.fontScale).toBe(1)
     expect(value.speech).toBe(false)
+  })
+  it('preserves an explicit gesture opt-out without changing voice or sound', () => {
+    const value = readPreferences({
+      getItem: () =>
+        JSON.stringify({ tripleTap: false, speech: true, sound: false }),
+    })
+    expect(value.tripleTap).toBe(false)
+    expect(value.speech).toBe(true)
+    expect(value.sound).toBe(false)
   })
 })

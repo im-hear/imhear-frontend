@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onBeforeUnmount } from 'vue'
+import { ref, onMounted, onBeforeUnmount } from 'vue'
 import BaseDialog from './BaseDialog.vue'
 import ThreeDIcon from './ThreeDIcon.vue'
 import AppIcon from './AppIcon.vue'
@@ -12,16 +12,19 @@ type Recognition = {
   abort(): void
   onresult:
     | ((event: {
-        results: ArrayLike<ArrayLike<{ transcript: string }>>
+        results: ArrayLike<
+          ArrayLike<{ transcript: string }> & { isFinal: boolean }
+        >
       }) => void)
     | null
   onerror: ((event: { error: string }) => void) | null
   onend: (() => void) | null
 }
 type RecognitionConstructor = new () => Recognition
+const props = defineProps<{ autoStart?: boolean }>()
 const emit = defineEmits<{ close: []; transcript: [text: string] }>()
 const transcript = ref('')
-const state = ref<'ready' | 'listening' | 'done' | 'error'>('ready')
+const state = ref<'ready' | 'listening' | 'error'>('ready')
 const message = ref('말하기를 시작하면 마이크 사용 권한을 확인해요.')
 let recognition: Recognition | undefined
 let generation = 0
@@ -42,11 +45,15 @@ function stopListening() {
   message.value = '음성 인식을 중지했어요.'
 }
 function confirmTranscript() {
-  emit('transcript', transcript.value)
+  const text = transcript.value.trim()
+  if (!text) return
+  stop()
+  emit('transcript', text)
   emit('close')
 }
 function start() {
   stopAudio()
+  transcript.value = ''
   const browser = window as Window & {
     SpeechRecognition?: RecognitionConstructor
     webkitSpeechRecognition?: RecognitionConstructor
@@ -61,19 +68,25 @@ function start() {
   }
   recognition = new Constructor()
   const current = ++generation
+  let finalTranscript = ''
+  let failed = false
   recognition.lang = 'ko-KR'
   recognition.continuous = false
   recognition.interimResults = false
   recognition.onresult = (event) => {
-    if (current !== generation) return
-    transcript.value = Array.from(event.results)
+    if (current !== generation || failed) return
+    finalTranscript = Array.from(event.results)
+      .filter((result) => result.isFinal)
       .map((result) => result[0]?.transcript ?? '')
       .join(' ')
-    state.value = 'done'
-    message.value = '인식한 내용을 확인하고 수정해주세요.'
+      .trim()
+    transcript.value = finalTranscript
   }
   recognition.onerror = (event) => {
     if (current !== generation) return
+    failed = true
+    finalTranscript = ''
+    transcript.value = ''
     state.value = 'error'
     message.value =
       event.error === 'not-allowed'
@@ -82,21 +95,30 @@ function start() {
   }
   recognition.onend = () => {
     if (current !== generation) return
-    if (state.value === 'listening') {
-      state.value = 'ready'
+    if (!failed && finalTranscript) {
+      transcript.value = finalTranscript
+      confirmTranscript()
+      return
+    }
+    stop()
+    if (!failed) {
       message.value = '말씀을 듣지 못했어요. 다시 시작하거나 직접 입력해주세요.'
     }
   }
   registerRecognitionStop(stop)
   try {
-    recognition.start()
     state.value = 'listening'
     message.value = '듣고 있어요. 궁금한 내용을 말씀해주세요.'
+    recognition.start()
   } catch {
+    stop()
     state.value = 'error'
     message.value = '마이크를 시작하지 못했어요. 질문을 직접 입력해주세요.'
   }
 }
+onMounted(() => {
+  if (props.autoStart) start()
+})
 onBeforeUnmount(() => {
   stop()
   registerRecognitionStop(undefined)
@@ -122,13 +144,7 @@ onBeforeUnmount(() => {
         <i v-for="n in 9" :key="n" :style="{ '--bar': n }" />
       </div>
       <h3>
-        {{
-          state === 'listening'
-            ? '듣고 있어요'
-            : state === 'done'
-              ? '이렇게 말씀하셨나요?'
-              : '무엇이 궁금하세요?'
-        }}
+        {{ state === 'listening' ? '듣고 있어요' : '무엇이 궁금하세요?' }}
       </h3>
       <p role="status">{{ message }}</p>
       <button
@@ -145,23 +161,24 @@ onBeforeUnmount(() => {
       </button>
     </div>
     <label class="form-field"
-      ><span>질문 확인·수정</span
+      ><span>질문 직접 입력</span
       ><textarea
         v-model="transcript"
         rows="2"
         maxlength="2000"
-        placeholder="인식 결과를 수정하거나 직접 입력해주세요"
+        :disabled="state === 'listening'"
+        placeholder="음성 대신 질문을 직접 입력할 수 있어요"
       /></label
     ><button
       class="button button-primary full-width"
-      :disabled="!transcript.trim()"
+      :disabled="state === 'listening' || !transcript.trim()"
       @click="confirmTranscript"
     >
-      대화 입력창으로 가져오기
+      이 질문으로 검색
     </button>
     <p class="fine-print">
-      질문은 전송 전에 다시 확인해요. 음성 인식은 브라우저 기능을 사용하며
-      비밀번호는 말씀하지 마세요.
+      인식이 끝나면 질문을 바로 검색해요. 중지하거나 닫으면 전송하지 않아요.
+      음성 인식은 브라우저 기능을 사용해요.
     </p></BaseDialog
   >
 </template>

@@ -1,0 +1,229 @@
+import { expect, test, type Page } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
+
+async function mockRecognition(page: Page) {
+  await page.addInitScript(() => {
+    type Result = {
+      0: { transcript: string }
+      length: number
+      isFinal: boolean
+    }
+    let active: () => RecognitionFixture
+    class RecognitionFixture {
+      lang = ''
+      continuous = false
+      interimResults = false
+      onresult: ((event: { results: Result[] }) => void) | null = null
+      onerror: ((event: { error: string }) => void) | null = null
+      onend: (() => void) | null = null
+      start() {
+        active = () => this
+      }
+      abort() {}
+    }
+    window.addEventListener('voice-test', (event) => {
+      const detail = (event as CustomEvent).detail as {
+        text?: string
+        error?: string
+        interim?: boolean
+      }
+      if (detail.error) active().onerror?.({ error: detail.error })
+      else if (detail.text !== undefined)
+        active().onresult?.({
+          results: [
+            {
+              0: { transcript: detail.text },
+              length: 1,
+              isFinal: !detail.interim,
+            },
+          ],
+        })
+      else active().onend?.()
+    })
+    Object.assign(window, { SpeechRecognition: RecognitionFixture })
+  })
+}
+
+async function speech(
+  page: Page,
+  detail: { text?: string; error?: string; interim?: boolean } = {},
+) {
+  await page.evaluate(
+    (value) =>
+      window.dispatchEvent(new CustomEvent('voice-test', { detail: value })),
+    detail,
+  )
+}
+
+test.describe('touch voice search', () => {
+  test.use({ hasTouch: true })
+
+  test('three touches start the central microphone and recognition ends with one automatic question', async ({
+    page,
+  }) => {
+    await mockRecognition(page)
+    await page.goto('/agent')
+    const surface = page.getByRole('heading', { name: '무엇이 궁금하세요?' })
+    await surface.tap()
+    await surface.tap()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await surface.tap()
+    const dialog = page.getByRole('dialog')
+    await expect(
+      dialog.getByRole('heading', { name: '듣고 있어요' }),
+    ).toBeVisible()
+    const mic = await dialog.locator('.three-d--mic').boundingBox()
+    expect(Math.abs(mic!.x + mic!.width / 2 - 195)).toBeLessThan(3)
+    await page.screenshot({
+      path: 'test-results/screenshots/agent-voice-listening.png',
+    })
+    expect(
+      (
+        await new AxeBuilder({ page })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+          .analyze()
+      ).violations,
+    ).toEqual([])
+    await speech(page, { text: '삼성전자 현재가 알려줘' })
+    await expect(page.locator('.user-message')).toHaveCount(0)
+    await speech(page)
+    await speech(page)
+    await expect(dialog).toHaveCount(0)
+    await expect(page.locator('.user-message')).toHaveText(
+      '삼성전자 현재가 알려줘',
+    )
+    await expect(page.locator('.answer-text')).toContainText('72,300')
+    await page.screenshot({
+      path: 'test-results/screenshots/agent-voice-result.png',
+      fullPage: true,
+    })
+  })
+
+  test('input touches and scrolling do not trigger voice; the gesture can be disabled independently', async ({
+    page,
+  }) => {
+    await mockRecognition(page)
+    await page.goto('/agent')
+    const input = page.getByRole('textbox', {
+      name: '투자 도우미에게 질문하기',
+    })
+    for (let i = 0; i < 3; i++) await input.tap()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    const surface = page.locator('.chat-welcome h2')
+    for (let i = 0; i < 3; i++) {
+      await surface.dispatchEvent('pointerdown', {
+        pointerType: 'touch',
+        pointerId: 1,
+        isPrimary: true,
+        clientX: 30,
+        clientY: 100,
+      })
+      await surface.dispatchEvent('pointermove', {
+        pointerType: 'touch',
+        pointerId: 1,
+        isPrimary: true,
+        clientX: 30,
+        clientY: 150,
+      })
+      await surface.dispatchEvent('pointerup', {
+        pointerType: 'touch',
+        pointerId: 1,
+        isPrimary: true,
+        clientX: 30,
+        clientY: 150,
+      })
+    }
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await page.goto('/settings')
+    await page.getByRole('switch', { name: '세 번 터치로 음성 호출' }).click()
+    await page.reload()
+    await expect(
+      page.getByRole('switch', { name: '세 번 터치로 음성 호출' }),
+    ).toHaveAttribute('aria-checked', 'false')
+    await page.goto('/agent')
+    for (let i = 0; i < 3; i++) await surface.tap()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await page.getByRole('button', { name: '음성 대화', exact: true }).click()
+    await expect(
+      page.getByRole('heading', { name: '듣고 있어요' }),
+    ).toBeVisible()
+  })
+})
+
+test('closing recognition discards later events and unsupported browsers offer direct input', async ({
+  page,
+}) => {
+  await mockRecognition(page)
+  await page.goto('/agent')
+  await page.getByRole('button', { name: '음성 대화', exact: true }).click()
+  await speech(page, { text: '닫은 질문' })
+  await page.keyboard.press('Escape')
+  await speech(page)
+  await expect(page.locator('.user-message')).toHaveCount(0)
+  await expect(
+    page.getByRole('button', { name: '음성 대화', exact: true }),
+  ).toBeFocused()
+  await page.evaluate(() =>
+    Object.assign(window, {
+      SpeechRecognition: undefined,
+      webkitSpeechRecognition: undefined,
+    }),
+  )
+  await page.getByRole('button', { name: '음성 대화', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('음성 인식을 지원하지 않아요')
+  await dialog.getByRole('textbox', { name: '질문 직접 입력' }).fill('삼성전자')
+  await dialog.getByRole('button', { name: '이 질문으로 검색' }).click()
+  await expect(page.locator('.user-message')).toHaveText('삼성전자')
+})
+
+test('empty, interim and failed recognition never submit, and retry submits a fresh result', async ({
+  page,
+}) => {
+  await mockRecognition(page)
+  await page.goto('/agent')
+  await page.getByRole('button', { name: '음성 대화', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await speech(page, { text: '아직 확정되지 않은 말', interim: true })
+  await speech(page)
+  await expect(dialog).toBeVisible()
+  await expect(page.locator('.user-message')).toHaveCount(0)
+  await dialog.getByRole('button', { name: '말하기 시작', exact: true }).click()
+  await speech(page, { text: '   ' })
+  await speech(page)
+  await expect(page.locator('.user-message')).toHaveCount(0)
+  await dialog.getByRole('button', { name: '말하기 시작', exact: true }).click()
+  await speech(page, { text: '전송하면 안 되는 이전 결과' })
+  await speech(page, { error: 'not-allowed' })
+  await speech(page)
+  await expect(dialog).toContainText('마이크 권한이 허용되지 않았어요')
+  await expect(page.locator('.user-message')).toHaveCount(0)
+  await dialog.getByRole('button', { name: '다시 말하기', exact: true }).click()
+  await speech(page, { text: '삼성전자 뉴스' })
+  await speech(page)
+  await expect(page.locator('.user-message')).toHaveText('삼성전자 뉴스')
+})
+
+test('cancelled recognition does not submit late results and manual input remains available', async ({
+  page,
+}) => {
+  await mockRecognition(page)
+  await page.goto('/agent')
+  await page.getByRole('button', { name: '음성 대화', exact: true }).click()
+  await page.getByRole('button', { name: '듣기 중지' }).click()
+  await speech(page, { text: '취소한 질문' })
+  await speech(page)
+  await expect(page.locator('.user-message')).toHaveCount(0)
+  await page
+    .getByRole('textbox', { name: '질문 직접 입력' })
+    .fill('삼성전자 모의 매수하기')
+  await page.getByRole('button', { name: '이 질문으로 검색' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('.user-message')).toHaveText(
+    '삼성전자 모의 매수하기',
+  )
+  await expect(page.locator('.answer-text')).toContainText('직접 승인해야 해요')
+  await expect(
+    page.getByRole('link', { name: '주문 초안 살펴보기' }),
+  ).toBeVisible()
+})

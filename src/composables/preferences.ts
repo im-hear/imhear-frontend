@@ -6,6 +6,7 @@ export type Preferences = {
   fontScale: number
   speech: boolean
   sound: boolean
+  tripleTap: boolean
 }
 const key = 'imhear.preferences.v1'
 const defaults: Preferences = {
@@ -14,6 +15,7 @@ const defaults: Preferences = {
   fontScale: 1,
   speech: false,
   sound: true,
+  tripleTap: true,
 }
 
 export function readPreferences(
@@ -37,6 +39,7 @@ export function readPreferences(
           : 1,
       speech: typeof data.speech === 'boolean' ? data.speech : false,
       sound: typeof data.sound === 'boolean' ? data.sound : true,
+      tripleTap: typeof data.tripleTap === 'boolean' ? data.tripleTap : true,
     }
   } catch {
     return { ...defaults }
