@@ -2,6 +2,28 @@ import { expect, test, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
 async function mockRecognition(page: Page) {
+  await page.route('**/api/v1/quotes/005930', (route) =>
+    route.fulfill({
+      json: {
+        schemaVersion: 1,
+        dataset: 'live-paper',
+        symbol: '005930',
+        price: '190900',
+        currency: 'KRW',
+        asOf: null,
+        chartAsOf: null,
+        receivedAt: '2026-12-06T08:00:00Z',
+        eventId: 'a'.repeat(64),
+        source: 'kis-rest-price',
+        status: 'unverified',
+        coverage: 'unknown',
+        sample: false,
+        maxAgeSeconds: 30,
+        policyVersion: 'provisional-v1',
+        previousClose: null,
+      },
+    }),
+  )
   await page.addInitScript(() => {
     type Result = {
       0: { transcript: string }
@@ -75,7 +97,9 @@ test('spoken words appear live and a final result populates the composer and sea
 }) => {
   await mockRecognition(page)
   await page.goto('/agent?voice=1')
+  await expect(page.getByRole('dialog')).toContainText('듣고 있어요')
   const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('듣고 있어요')
   await speech(page, { text: '삼성전자 현재', interim: true })
   await expect(
     dialog.getByRole('textbox', { name: '인식 중인 질문' }),
@@ -142,6 +166,7 @@ test('finalizing speech can still be cancelled without sending late results', as
 }) => {
   await mockRecognition(page)
   await page.goto('/agent?voice=1')
+  await expect(page.getByRole('dialog')).toContainText('듣고 있어요')
   await speech(page, { text: '취소할 질문', interim: true })
   await speech(page, { speechEnd: true })
   await page.getByRole('button', { name: '검색 취소', exact: true }).click()
@@ -190,7 +215,7 @@ test.describe('touch voice search', () => {
     await expect(page.locator('.user-message')).toHaveText(
       '삼성전자 현재가 알려줘',
     )
-    await expect(page.locator('.answer-text')).toContainText('72,300')
+    await expect(page.locator('.answer-text')).toContainText('190,900')
     await page.screenshot({
       path: 'test-results/screenshots/agent-voice-result.png',
       fullPage: true,
@@ -321,7 +346,9 @@ test('cancelled recognition does not submit late results and manual input remain
   await expect(page.locator('.user-message')).toHaveText(
     '삼성전자 모의 매수하기',
   )
-  await expect(page.locator('.answer-text')).toContainText('직접 승인해야 해요')
+  await expect(page.locator('.answer-text')).toContainText(
+    '주문을 실행하지 않았어요',
+  )
   await expect(
     page.getByRole('link', { name: '주문 초안 살펴보기' }),
   ).toBeVisible()
