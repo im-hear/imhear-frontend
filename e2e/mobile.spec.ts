@@ -275,6 +275,39 @@ test('large text reflows and fonts are served locally', async ({ page }) => {
   ).toBe(true)
 })
 
+test('light high-contrast text stays readable at the start of page entry animation', async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'imhear.preferences.v1',
+      JSON.stringify({ mode: 'large', theme: 'light', autoHelp: false }),
+    ),
+  )
+  await page.goto('/agent')
+  await page
+    .getByRole('heading', { name: '투자 에이전트', exact: true })
+    .waitFor()
+  await page.locator('.page-enter').evaluate((element) => {
+    for (const animation of element.getAnimations()) {
+      animation.pause()
+      animation.currentTime = 0
+    }
+  })
+  const result = await new AxeBuilder({ page })
+    .withRules(['color-contrast'])
+    .analyze()
+  expect(
+    result.violations.map((v) => ({
+      id: v.id,
+      nodes: v.nodes.map((n) => ({
+        target: n.target,
+        summary: n.failureSummary,
+      })),
+    })),
+  ).toEqual([])
+})
+
 test('mobile screens pass automated WCAG checks in all three themes', async ({
   page,
 }) => {

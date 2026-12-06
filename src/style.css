@@ -2403,11 +2403,9 @@ input.font-scale-slider {
 }
 @keyframes page-in {
   from {
-    opacity: 0.8;
     transform: translateY(4px);
   }
   to {
-    opacity: 1;
     transform: translateY(0);
   }
 }
