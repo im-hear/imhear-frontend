@@ -8,10 +8,19 @@ import {
   speak,
   stopAudio,
   stopAudioWithFeedback,
+  speechMode,
 } from '../composables/audio'
 import { showToast } from '../composables/toast'
 import AppIcon from './AppIcon.vue'
-const props = defineProps<{ candles: Candle[]; stock: Stock }>()
+const props = withDefaults(
+  defineProps<{
+    candles: Candle[]
+    stock: Pick<Stock, 'name' | 'symbol'>
+    sample?: boolean
+    intervalMinutes?: number
+  }>(),
+  { sample: true, intervalMinutes: 1 },
+)
 const selected = ref(props.candles.length - 1)
 const table = ref(false)
 const view = ref<'line' | 'candles'>('line')
@@ -20,12 +29,47 @@ const max = computed(() => Math.max(...props.candles.map((c) => c.high)))
 const min = computed(() => Math.min(...props.candles.map((c) => c.low)))
 const y = (value: number) =>
   28 + ((max.value - value) / Math.max(1, max.value - min.value)) * 180
-const x = (index: number) =>
-  12 + (index / Math.max(1, props.candles.length - 1)) * 496
-const line = computed(() =>
-  props.candles.map((c, i) => `${x(i)},${y(c.close)}`).join(' '),
-)
+const x = (index: number) => {
+  const first = Date.parse(props.candles[0]!.time)
+  const last = Date.parse(props.candles.at(-1)!.time)
+  return (
+    12 +
+    ((Date.parse(props.candles[index]!.time) - first) /
+      Math.max(1, last - first)) *
+      496
+  )
+}
+const segments = computed(() => {
+  const groups: number[][] = []
+  props.candles.forEach((c, index) => {
+    const previous = props.candles[index - 1]
+    if (
+      !previous ||
+      Date.parse(c.time) - Date.parse(previous.time) >
+        props.intervalMinutes * 60000
+    )
+      groups.push([])
+    groups.at(-1)!.push(index)
+  })
+  return groups.map((indices) => ({
+    first: x(indices[0]!),
+    last: x(indices.at(-1)!),
+    points: indices
+      .map((i) => `${x(i)},${y(props.candles[i]!.close)}`)
+      .join(' '),
+  }))
+})
+const timeLabelIndices = computed(() => [
+  ...new Set([
+    0,
+    Math.floor((props.candles.length - 1) / 2),
+    props.candles.length - 1,
+  ]),
+])
+const candleTime = (value: string) =>
+  `${new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' }).format(new Date(value))} ${formatTime(value)}`
 function choose(index: number) {
+  stopAudio()
   const next = Math.min(Math.max(0, index), props.candles.length - 1)
   const before = current.value?.close
   selected.value = next
@@ -36,7 +80,7 @@ function readSelected() {
   const c = current.value
   if (c)
     speak(
-      `${props.stock.name}, 예시 데이터. ${formatTime(c.time)}. 시가 ${c.open}원, 고가 ${c.high}원, 저가 ${c.low}원, 종가 ${c.close}원. 거래량 ${c.volume}주.`,
+      `${props.stock.name}, ${props.sample ? '예시 데이터.' : '수집된 시세, 잠정 집계이며 완전한 이력은 확인되지 않았어요.'} ${new Date(c.time).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' })} ${formatTime(c.time)}. 시가 ${c.open}원, 고가 ${c.high}원, 저가 ${c.low}원, 종가 ${c.close}원. 거래량 ${c.volume}주.`,
       {
         title: '선택 봉 읽기',
         message: `${props.stock.name}의 선택한 봉을 읽고 있어요.`,
@@ -63,9 +107,17 @@ function pointerSelect(event: PointerEvent) {
     event.currentTarget.setPointerCapture(event.pointerId)
   if (event.buttons || event.type === 'pointerdown')
     choose(
-      Math.round(
-        ((((event.clientX - bounds.left) / bounds.width) * 520 - 12) / 496) *
-          (props.candles.length - 1),
+      props.candles.reduce(
+        (best, _, index) =>
+          Math.abs(
+            x(index) - ((event.clientX - bounds.left) / bounds.width) * 520,
+          ) <
+          Math.abs(
+            x(best) - ((event.clientX - bounds.left) / bounds.width) * 520,
+          )
+            ? index
+            : best,
+        0,
       ),
     )
 }
@@ -77,11 +129,28 @@ watch(
   },
 )
 onBeforeUnmount(stopAudio)
+watch(
+  () => props.candles,
+  (next, before) => {
+    const old = before[selected.value]
+    const time = before[selected.value]?.time
+    const found = next.findIndex((c) => c.time === time)
+    selected.value = found >= 0 ? found : next.length - 1
+    if (
+      JSON.stringify(old) !== JSON.stringify(next[selected.value]) &&
+      speechMode.value !== 'idle'
+    )
+      stopAudio()
+  },
+)
 </script>
 <template>
   <div class="price-chart">
     <div class="chart-toolbar">
-      <span class="section-caption">예시 · 1분 간격</span>
+      <span class="section-caption"
+        >{{ sample ? '예시' : '수집 시세' }} · {{ intervalMinutes }}분 간격 ·
+        잠정 집계</span
+      >
       <div class="mini-segment" role="group" aria-label="차트 형태">
         <button :aria-pressed="view === 'line'" @click="view = 'line'">
           선</button
@@ -96,7 +165,7 @@ onBeforeUnmount(stopAudio)
         viewBox="0 0 520 250"
         preserveAspectRatio="none"
         role="img"
-        :aria-label="`${stock.name} 예시 가격 차트. 아래 선택 조작과 데이터 표로 같은 정보를 확인할 수 있어요.`"
+        :aria-label="`${stock.name} ${sample ? '예시 ' : ''}가격 차트. 잠정 집계이며 완전한 이력은 미확인이에요. 아래 선택 조작과 데이터 표로 같은 정보를 확인할 수 있어요.`"
         @pointerdown="pointerSelect"
         @pointermove="pointerSelect"
         @pointercancel="stopAudio"
@@ -112,8 +181,13 @@ onBeforeUnmount(stopAudio)
           />
         </g>
         <template v-if="view === 'line'">
-          <polygon :points="`12,214 ${line} 508,214`" class="chart-area" />
-          <polyline :points="line" class="chart-line" />
+          <template v-for="segment in segments" :key="segment.first">
+            <polygon
+              :points="`${segment.first},214 ${segment.points} ${segment.last},214`"
+              class="chart-area"
+            />
+            <polyline :points="segment.points" class="chart-line" />
+          </template>
         </template>
         <g v-else>
           <g
@@ -158,7 +232,9 @@ onBeforeUnmount(stopAudio)
         }}</span>
       </div>
       <div class="chart-time-labels" aria-hidden="true">
-        <span>10:07</span><span>10:18</span><span>10:30</span>
+        <span v-for="index in timeLabelIndices" :key="index">{{
+          candles[index] ? candleTime(candles[index]!.time) : ''
+        }}</span>
       </div>
     </div>
     <label class="chart-range-label"
@@ -169,7 +245,7 @@ onBeforeUnmount(stopAudio)
         :value="selected"
         :aria-valuetext="
           current
-            ? `${formatTime(current.time)}, 종가 ${formatWon(String(current.close))}`
+            ? `${candleTime(current.time)}, 종가 ${formatWon(String(current.close))}`
             : '데이터 없음'
         "
         @input="choose(Number(($event.target as HTMLInputElement).value))"
@@ -178,7 +254,7 @@ onBeforeUnmount(stopAudio)
     /></label>
     <div v-if="current" class="selected-candle">
       <div class="section-heading">
-        <strong>{{ formatTime(current.time) }}</strong><span
+        <strong>{{ candleTime(current.time) }}</strong><span
           class="section-caption"
           >선택한 봉</span
         >
@@ -254,7 +330,12 @@ onBeforeUnmount(stopAudio)
           {{
             stock.name
           }}
-          예시 1분봉
+          {{
+            sample ? '예시' : '수집 시세'
+          }}
+          {{
+            intervalMinutes
+          }}분봉 · 잠정 집계
         </caption>
         <thead>
           <tr>
@@ -268,7 +349,7 @@ onBeforeUnmount(stopAudio)
         </thead>
         <tbody>
           <tr v-for="c in candles" :key="c.time">
-            <th scope="row">{{ formatTime(c.time) }}</th>
+            <th scope="row">{{ candleTime(c.time) }}</th>
             <td>{{ c.open.toLocaleString() }}</td>
             <td>{{ c.high.toLocaleString() }}</td>
             <td>{{ c.low.toLocaleString() }}</td>

@@ -6,6 +6,7 @@ export const audioMessage = ref('')
 export const speechMode = ref<'idle' | 'brief' | 'page'>('idle')
 export const pageReadMessage = ref('')
 export const pageReadEvent = ref(0)
+export const liveSoundArmed = ref(false)
 let context: AudioContext | undefined
 let oscillator: OscillatorNode | undefined
 let sequence = 0
@@ -15,6 +16,10 @@ export function registerRecognitionStop(stop?: () => void) {
   stopRecognition = stop
 }
 export function stopAudio() {
+  liveSoundArmed.value = false
+  stopPlayback()
+}
+function stopPlayback() {
   sequence++
   if (speechMode.value === 'page') {
     pageReadMessage.value = '화면 전체 읽기를 중지했어요.'
@@ -132,9 +137,35 @@ function startSpeech(
   }
   play(0)
 }
-export async function playTone(change: number) {
-  if (change === 0) return
+export async function enableLiveSound() {
   stopAudio()
+  const current = sequence
+  try {
+    context ??= new AudioContext()
+    await context.resume()
+    if (current !== sequence) return false
+    liveSoundArmed.value = true
+    return true
+  } catch {
+    showToast('효과음을 시작하지 못했어요. 가격을 글로 확인해주세요.', {
+      title: '시세 변화음',
+      icon: 'CircleAlert',
+    })
+    return false
+  }
+}
+export async function playTone(change: number, live = false) {
+  if (change === 0) return
+  if (live) {
+    if (
+      !liveSoundArmed.value ||
+      speechMode.value !== 'idle' ||
+      stopRecognition ||
+      document.visibilityState !== 'visible'
+    )
+      return
+    stopPlayback()
+  } else stopAudio()
   if (!('AudioContext' in window)) {
     audioMessage.value =
       '효과음이 지원되지 않아요. 선택한 가격을 글로 확인해주세요.'
@@ -163,6 +194,7 @@ export async function playTone(change: number) {
     }
   } catch {
     if (current !== sequence) return
+    liveSoundArmed.value = false
     audioMessage.value = '효과음을 시작하지 못했어요. 가격을 글로 확인해주세요.'
     showToast(audioMessage.value, { title: '차트 소리', icon: 'CircleAlert' })
   }

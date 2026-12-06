@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, quoteFixture } from './fixtures'
 import AxeBuilder from '@axe-core/playwright'
 
 test('mobile agent stays an icon-only floating action above the four-item footer', async ({
@@ -68,7 +68,10 @@ test('search, chart keyboard controls and order preview never submit a trade', a
   await expect(page.getByRole('slider')).toHaveValue('22')
   await page.getByRole('button', { name: '차트 데이터 표' }).click()
   await expect(page.getByRole('table')).toBeVisible()
-  await page.getByRole('link', { name: '모의 매수', exact: true }).click()
+  await expect(
+    page.getByRole('button', { name: '모의 매수', exact: true }),
+  ).toBeDisabled()
+  await page.goto('/order/005930?side=buy')
   await page.getByRole('textbox', { name: '주문 수량' }).fill('0')
   await page.getByRole('button', { name: '주문 내용 확인' }).click()
   await expect(page.getByRole('alert')).toBeVisible()
@@ -104,6 +107,14 @@ test('microphone is centered, closes with Escape and tool cancellation stays sto
   await expect(
     page.getByRole('heading', { name: '투자 에이전트', exact: true }),
   ).toBeFocused()
+  let release!: () => void
+  const waiting = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/api/v1/quotes/005930', async (route) => {
+    await waiting
+    await route.fulfill({ json: quoteFixture() })
+  })
   await page
     .getByRole('textbox', { name: '투자 에이전트에게 질문하기' })
     .fill('삼성전자 현재가 알려줘')
@@ -112,7 +123,7 @@ test('microphone is centered, closes with Escape and tool cancellation stays sto
     .getByRole('button', { name: '요청 중지', exact: true })
     .first()
     .click()
-  await page.waitForTimeout(1300)
+  release()
   await expect(page.locator('.answer-text')).toContainText('요청을 중지했어요')
   await expect(page.locator('.tool-status')).toHaveText('중지됨')
 })
@@ -123,7 +134,7 @@ test('delayed prices do not allow an order entry', async ({ page }) => {
     page.getByRole('heading', { name: '시세 업데이트가 지연되고 있어요' }),
   ).toBeVisible()
   await expect(
-    page.getByRole('button', { name: '시세 확인 필요' }),
+    page.getByRole('button', { name: '모의 매수', exact: true }),
   ).toBeDisabled()
   await expect(
     page.getByRole('link', { name: '모의 매수', exact: true }),
@@ -137,7 +148,7 @@ test('loading and missing quote states do not show a made-up current price', asy
     await page.goto(`/stocks/005930?state=${state}`)
     await expect(page.locator('.stock-price')).toHaveCount(0)
     await expect(
-      page.getByRole('button', { name: '시세 확인 필요' }),
+      page.getByRole('button', { name: '모의 매수', exact: true }),
     ).toBeDisabled()
   }
 })
@@ -262,6 +273,39 @@ test('large text reflows and fonts are served locally', async ({ page }) => {
   expect(
     await page.evaluate(() => document.fonts.check('18px Pretendard')),
   ).toBe(true)
+})
+
+test('light high-contrast text stays readable at the start of page entry animation', async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'imhear.preferences.v1',
+      JSON.stringify({ mode: 'large', theme: 'light', autoHelp: false }),
+    ),
+  )
+  await page.goto('/agent')
+  await page
+    .getByRole('heading', { name: '투자 에이전트', exact: true })
+    .waitFor()
+  await page.locator('.page-enter').evaluate((element) => {
+    for (const animation of element.getAnimations()) {
+      animation.pause()
+      animation.currentTime = 0
+    }
+  })
+  const result = await new AxeBuilder({ page })
+    .withRules(['color-contrast'])
+    .analyze()
+  expect(
+    result.violations.map((v) => ({
+      id: v.id,
+      nodes: v.nodes.map((n) => ({
+        target: n.target,
+        summary: n.failureSummary,
+      })),
+    })),
+  ).toEqual([])
 })
 
 test('mobile screens pass automated WCAG checks in all three themes', async ({

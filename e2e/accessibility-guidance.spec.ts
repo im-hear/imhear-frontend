@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { expect, test } from './fixtures'
 import AxeBuilder from '@axe-core/playwright'
 
 async function setup(
@@ -235,6 +236,38 @@ test('structural focus never narrates the whole private conversation', async ({
       ).__guidance.spoken.join(' '),
     ),
   ).not.toContain('비공개 대화 테스트 내용')
+})
+
+test('initial lazy page loading does not replace focus already chosen in the shell', async ({
+  page,
+}) => {
+  await setup(page, {
+    mode: 'voice',
+    assistedNavigation: true,
+    autoHelp: false,
+  })
+  let release!: () => void
+  const loading = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/src/pages/HomePage.vue', async (route) => {
+    await loading
+    await route.continue()
+  })
+  await page.goto('/home')
+  // Keep the initial route pending while the user enters the header.
+  const releaseTimer = setTimeout(release, 700)
+  try {
+    const home = page.getByRole('link', { name: 'ImHear 홈', exact: true })
+    await home.focus()
+    await expect(
+      page.getByRole('heading', { name: 'KIS 모의계좌 연결 준비 중' }),
+    ).toBeVisible()
+    await expect(home).toBeFocused()
+  } finally {
+    clearTimeout(releaseTimer)
+    release()
+  }
 })
 
 test('optional swipe navigation ignores vertical scrolling and is inactive with a screen reader', async ({
