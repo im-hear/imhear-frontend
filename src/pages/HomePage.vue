@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { stocks, news } from '../domain/market'
+import AccountConnection from '../components/AccountConnection.vue'
 import ModeSwitch from '../components/ModeSwitch.vue'
 import ThreeDIcon from '../components/ThreeDIcon.vue'
 import StockList from '../components/StockList.vue'
@@ -12,36 +13,7 @@ const category = ref('인기 종목')
     <div class="mobile-mode"><ModeSwitch /></div>
     <div class="home-grid">
       <div class="home-primary">
-        <section class="panel account-panel" aria-labelledby="account-title">
-          <div class="section-heading">
-            <h1 id="account-title">모의투자 계좌</h1>
-            <span class="badge">예시 자산</span>
-          </div>
-          <ThreeDIcon class="account-art" kind="wallet" :size="112" />
-          <p class="muted">총 모의자산</p>
-          <p class="account-balance numeric">1,000,000<span>원</span></p>
-          <p class="account-change">투자 연습의 첫걸음, 차근차근 시작해요</p>
-          <dl class="balance-breakdown">
-            <div>
-              <dt>모의 현금</dt>
-              <dd class="numeric">927,700원</dd>
-            </div>
-            <div>
-              <dt>보유 종목 평가액</dt>
-              <dd class="numeric">72,300원</dd>
-            </div>
-          </dl>
-          <div class="button-row">
-            <RouterLink to="/assets" class="button button-secondary"
-              >자산 보기</RouterLink
-            ><RouterLink to="/orders" class="button button-secondary"
-              >주문·체결</RouterLink
-            >
-          </div>
-          <p class="fine-print account-note">
-            실제 거래가 아닌 예시 자산이에요.
-          </p>
-        </section>
+        <AccountConnection heading="h1" />
         <RouterLink to="/agent" class="agent-promo"
           ><div>
             <span class="agent-title">나의 투자 에이전트</span
