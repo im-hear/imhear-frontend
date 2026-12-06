@@ -58,7 +58,9 @@ const results = computed(() =>
           >{{ results.length }}개</span
         >
       </div>
-      <p class="section-caption">예시 시세 · 12월 1일 10:30 KST</p>
+      <p class="section-caption">
+        Spring 수집 시세 · 종목별 조회 시각을 확인해주세요.
+      </p>
       <StockList :items="results" watchable />
       <div v-if="!results.length" class="empty-state">
         <ThreeDIcon kind="wallet" :size="112" />
@@ -66,7 +68,7 @@ const results = computed(() =>
         <p>
           {{
             query
-              ? '이름이나 코드를 다시 확인해주세요. 현재는 예시 종목 6개를 제공해요.'
+              ? '이름이나 코드를 다시 확인해주세요. 현재 등록된 종목의 이름이나 코드를 검색할 수 있어요.'
               : '종목 옆 별표를 누르면 여기에 모아볼 수 있어요.'
           }}
         </p>

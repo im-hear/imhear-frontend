@@ -46,7 +46,7 @@ test('page reading uses a floating toast that disappears without stopping narrat
   await page.goto('/home')
   await page.clock.install()
   const heading = page.getByRole('heading', {
-    name: '모의투자 계좌',
+    name: 'KIS 모의계좌 연결 준비 중',
     exact: true,
   })
   const before = await heading.boundingBox()

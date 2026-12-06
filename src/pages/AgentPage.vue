@@ -84,7 +84,7 @@ onBeforeUnmount(() => {
     <div class="agent-page-header">
       <div>
         <h1>투자 에이전트</h1>
-        <span class="section-caption">대화와 도구 실행 · 미리보기</span>
+        <span class="section-caption">대화와 도구 실행</span>
       </div>
       <button
         class="button button-secondary button-small"
@@ -120,8 +120,8 @@ onBeforeUnmount(() => {
           </button>
         </div>
         <p class="fine-print">
-          현재는 예시 데이터와 도구 흐름을 보여드려요.<br />실제 AI·시세·주문
-          서버는 연결되지 않았어요.
+          현재가는 Spring을 통해 조회해요.<br />AI 분석·뉴스·주문 실행은 아직
+          연결되지 않았어요.
         </p>
       </div>
       <article v-for="message in messages" :key="message.id" class="chat-turn">
@@ -130,7 +130,7 @@ onBeforeUnmount(() => {
         <div class="assistant-message">
           <span class="assistant-label"
             ><BrandMark :size="26" />ImHear
-            <span class="badge">예시</span></span
+            <span class="badge">조회 도구</span></span
           >
           <div
             v-for="tool in message.tools"
@@ -156,7 +156,7 @@ onBeforeUnmount(() => {
                   tool.state === 'running'
                     ? '진행 중'
                     : tool.state === 'done'
-                      ? '예시 확인'
+                      ? '조회 완료'
                       : tool.state === 'stopped'
                         ? '중지됨'
                         : '연결 필요'
@@ -164,7 +164,7 @@ onBeforeUnmount(() => {
               </summary>
               <p>{{ tool.detail }}</p>
               <span class="section-caption">{{
-                tool.sample ? '예시 도구 흐름 · 실제 서버 호출 없음' : ''
+                tool.sample ? '검증용 재생 데이터 · 실제 시세 아님' : ''
               }}</span>
             </details>
           </div>
@@ -201,10 +201,7 @@ onBeforeUnmount(() => {
     </div>
     <div class="chat-composer">
       <p v-if="pending" role="status" class="composer-status">
-        예시 도구 흐름을 확인하고 있어요.<button
-          class="text-button"
-          @click="stop"
-        >
+        현재가를 조회하고 있어요.<button class="text-button" @click="stop">
           요청 중지
         </button>
       </p>

@@ -1,10 +1,34 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useMarketQuotes } from '../composables/marketQuotes'
+import { marketQuoteNarration } from '../domain/quote'
 import type { Stock } from '../domain/market'
 import { formatTime, formatWon } from '../domain/finance'
 import { preferences } from '../composables/preferences'
 import { watched, toggleWatch } from '../composables/watchlist'
 import AppIcon from './AppIcon.vue'
-defineProps<{ items: Stock[]; ranked?: boolean; watchable?: boolean }>()
+const props = defineProps<{
+  items: Stock[]
+  ranked?: boolean
+  watchable?: boolean
+}>()
+const { quotes } = useMarketQuotes(
+  computed(() => props.items.map((item) => item.symbol)),
+)
+function narration(stock: Stock) {
+  const entry = quotes.value[stock.symbol]
+  return (
+    marketQuoteNarration(entry?.quote ?? null, stock.name, entry?.error) +
+    ' 종목 상세 보기'
+  )
+}
+function sourceLabel(stock: Stock) {
+  const entry = quotes.value[stock.symbol],
+    quote = entry?.quote
+  if (!quote) return entry?.error ? '시세 확인 불가' : '시세 확인 중'
+  const stamp = quote.asOf ?? quote.receivedAt
+  return `${entry?.error ? '갱신 실패 · ' : ''}${quote.sample ? '예시 · ' : quote.source === 'kis-rest-price' ? 'KIS 조회 · ' : quote.status === 'stale' ? 'KIS 지연 · ' : quote.status === 'future' ? 'KIS 시각 확인 · ' : 'KIS 체결 · '}${new Date(stamp).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: 'numeric', day: 'numeric' })} ${formatTime(stamp)}`
+}
 </script>
 <template>
   <ul class="stock-list">
@@ -14,9 +38,7 @@ defineProps<{ items: Stock[]; ranked?: boolean; watchable?: boolean }>()
         class="stock-link"
         :to="`/stocks/${stock.symbol}`"
         :aria-label="
-          preferences.mode === 'voice'
-            ? `${stock.name}, 예시 시세 ${formatWon(stock.price)}, ${stock.direction === 'up' ? '상승' : '하락'} ${stock.changeRate.replace('-', '')}%, 12월 1일 ${formatTime(stock.asOf)} 기준. 종목 상세 보기`
-            : undefined
+          preferences.mode === 'voice' ? narration(stock) : undefined
         "
       >
         <span
@@ -31,18 +53,19 @@ defineProps<{ items: Stock[]; ranked?: boolean; watchable?: boolean }>()
             >{{ stock.symbol }} <span class="mobile-hide">· 코스피</span></span
           ></span
         >
-        <span class="stock-numbers"
-          ><strong>{{ formatWon(stock.price) }}</strong
-          ><span :class="`price-${stock.direction}`"
-            >{{
-              stock.direction === 'up'
-                ? '상승 +'
-                : stock.direction === 'down'
-                  ? '하락 '
-                  : '보합 '
-            }}{{ stock.changeRate }}%</span
-          ></span
-        >
+        <span class="stock-numbers">
+          <strong>{{
+            quotes[stock.symbol]?.quote
+              ? formatWon(quotes[stock.symbol]!.quote!.price)
+              : '—'
+          }}</strong>
+        </span>
+        <span class="stock-source"
+          >{{ sourceLabel(stock) }}
+          <span v-if="quotes[stock.symbol]?.quote?.source === 'kis-rest-price'">
+            · 체결 시각 미제공</span
+          >
+        </span>
       </RouterLink>
       <button
         v-if="watchable"
@@ -58,3 +81,12 @@ defineProps<{ items: Stock[]; ranked?: boolean; watchable?: boolean }>()
     </li>
   </ul>
 </template>
+<style scoped>
+.stock-source {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+</style>

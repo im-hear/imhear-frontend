@@ -1,47 +1,17 @@
 <script setup lang="ts">
-import { ref } from 'vue'
 import { stocks, news } from '../domain/market'
+import AccountConnection from '../components/AccountConnection.vue'
 import ModeSwitch from '../components/ModeSwitch.vue'
 import ThreeDIcon from '../components/ThreeDIcon.vue'
 import StockList from '../components/StockList.vue'
 import AppIcon from '../components/AppIcon.vue'
-const category = ref('인기 종목')
 </script>
 <template>
   <div class="home-page page-enter">
     <div class="mobile-mode"><ModeSwitch /></div>
     <div class="home-grid">
       <div class="home-primary">
-        <section class="panel account-panel" aria-labelledby="account-title">
-          <div class="section-heading">
-            <h1 id="account-title">모의투자 계좌</h1>
-            <span class="badge">예시 자산</span>
-          </div>
-          <ThreeDIcon class="account-art" kind="wallet" :size="112" />
-          <p class="muted">총 모의자산</p>
-          <p class="account-balance numeric">1,000,000<span>원</span></p>
-          <p class="account-change">투자 연습의 첫걸음, 차근차근 시작해요</p>
-          <dl class="balance-breakdown">
-            <div>
-              <dt>모의 현금</dt>
-              <dd class="numeric">927,700원</dd>
-            </div>
-            <div>
-              <dt>보유 종목 평가액</dt>
-              <dd class="numeric">72,300원</dd>
-            </div>
-          </dl>
-          <div class="button-row">
-            <RouterLink to="/assets" class="button button-secondary"
-              >자산 보기</RouterLink
-            ><RouterLink to="/orders" class="button button-secondary"
-              >주문·체결</RouterLink
-            >
-          </div>
-          <p class="fine-print account-note">
-            실제 거래가 아닌 예시 자산이에요.
-          </p>
-        </section>
+        <AccountConnection heading="h1" />
         <RouterLink to="/agent" class="agent-promo"
           ><div>
             <span class="agent-title">나의 투자 에이전트</span
@@ -54,12 +24,14 @@ const category = ref('인기 종목')
         /></RouterLink>
         <section class="panel" aria-labelledby="recent-title">
           <div class="section-heading">
-            <h2 id="recent-title">최근 본 종목</h2>
+            <h2 id="recent-title">주요 종목</h2>
             <RouterLink to="/search" class="subtle-link"
               >전체 <AppIcon name="ChevronRight" :size="17"
             /></RouterLink>
           </div>
-          <p class="section-caption">예시 시세 · 12월 1일 10:30 KST</p>
+          <p class="section-caption">
+            Spring 수집 시세 · 종목별 기준 시각 확인
+          </p>
           <StockList :items="stocks.slice(0, 2)" />
         </section>
         <section class="panel market-panel" aria-labelledby="market-title">
@@ -72,29 +44,10 @@ const category = ref('인기 종목')
               ><AppIcon name="Search"
             /></RouterLink>
           </div>
-          <div class="filter-tabs" role="group" aria-label="종목 목록 기준">
-            <button
-              v-for="item in ['인기 종목', '상승 종목', '하락 종목']"
-              :key="item"
-              :aria-pressed="category === item"
-              @click="category = item"
-            >
-              {{ item }}
-            </button>
-          </div>
-          <p class="section-caption">화면 예시 · 실시간 순위가 아니에요</p>
-          <StockList
-            :items="
-              category === '인기 종목'
-                ? stocks
-                : stocks.filter(
-                    (s) =>
-                      s.direction ===
-                      (category === '상승 종목' ? 'up' : 'down'),
-                  )
-            "
-            ranked
-          />
+          <p class="section-caption">
+            등록된 국내 종목 · 인기·등락 순위가 아니에요
+          </p>
+          <StockList :items="stocks" />
         </section>
       </div>
       <div class="home-secondary">

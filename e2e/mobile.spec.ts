@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures'
+import { expect, test, quoteFixture } from './fixtures'
 import AxeBuilder from '@axe-core/playwright'
 
 test('mobile agent stays an icon-only floating action above the four-item footer', async ({
@@ -107,6 +107,14 @@ test('microphone is centered, closes with Escape and tool cancellation stays sto
   await expect(
     page.getByRole('heading', { name: '투자 에이전트', exact: true }),
   ).toBeFocused()
+  let release!: () => void
+  const waiting = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/api/v1/quotes/005930', async (route) => {
+    await waiting
+    await route.fulfill({ json: quoteFixture() })
+  })
   await page
     .getByRole('textbox', { name: '투자 에이전트에게 질문하기' })
     .fill('삼성전자 현재가 알려줘')
@@ -115,7 +123,7 @@ test('microphone is centered, closes with Escape and tool cancellation stays sto
     .getByRole('button', { name: '요청 중지', exact: true })
     .first()
     .click()
-  await page.waitForTimeout(1300)
+  release()
   await expect(page.locator('.answer-text')).toContainText('요청을 중지했어요')
   await expect(page.locator('.tool-status')).toHaveText('중지됨')
 })
@@ -265,6 +273,39 @@ test('large text reflows and fonts are served locally', async ({ page }) => {
   expect(
     await page.evaluate(() => document.fonts.check('18px Pretendard')),
   ).toBe(true)
+})
+
+test('light high-contrast text stays readable at the start of page entry animation', async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'imhear.preferences.v1',
+      JSON.stringify({ mode: 'large', theme: 'light', autoHelp: false }),
+    ),
+  )
+  await page.goto('/agent')
+  await page
+    .getByRole('heading', { name: '투자 에이전트', exact: true })
+    .waitFor()
+  await page.locator('.page-enter').evaluate((element) => {
+    for (const animation of element.getAnimations()) {
+      animation.pause()
+      animation.currentTime = 0
+    }
+  })
+  const result = await new AxeBuilder({ page })
+    .withRules(['color-contrast'])
+    .analyze()
+  expect(
+    result.violations.map((v) => ({
+      id: v.id,
+      nodes: v.nodes.map((n) => ({
+        target: n.target,
+        summary: n.failureSummary,
+      })),
+    })),
+  ).toEqual([])
 })
 
 test('mobile screens pass automated WCAG checks in all three themes', async ({
