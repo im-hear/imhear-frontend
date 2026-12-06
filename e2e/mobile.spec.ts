@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures'
+import { expect, test, quoteFixture } from './fixtures'
 import AxeBuilder from '@axe-core/playwright'
 
 test('mobile agent stays an icon-only floating action above the four-item footer', async ({
@@ -107,6 +107,14 @@ test('microphone is centered, closes with Escape and tool cancellation stays sto
   await expect(
     page.getByRole('heading', { name: '투자 에이전트', exact: true }),
   ).toBeFocused()
+  let release!: () => void
+  const waiting = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/api/v1/quotes/005930', async (route) => {
+    await waiting
+    await route.fulfill({ json: quoteFixture() })
+  })
   await page
     .getByRole('textbox', { name: '투자 에이전트에게 질문하기' })
     .fill('삼성전자 현재가 알려줘')
@@ -115,7 +123,7 @@ test('microphone is centered, closes with Escape and tool cancellation stays sto
     .getByRole('button', { name: '요청 중지', exact: true })
     .first()
     .click()
-  await page.waitForTimeout(1300)
+  release()
   await expect(page.locator('.answer-text')).toContainText('요청을 중지했어요')
   await expect(page.locator('.tool-status')).toHaveText('중지됨')
 })

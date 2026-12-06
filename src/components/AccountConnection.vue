@@ -24,4 +24,3 @@ defineProps<{ heading?: 'h1' | 'h2' }>()
     </p>
   </section>
 </template>
-

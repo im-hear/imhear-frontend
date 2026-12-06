@@ -1,10 +1,20 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import { findStock } from '../domain/market'
 import { formatWon, formatTime } from '../domain/finance'
 import { watched, toggleWatch } from '../composables/watchlist'
-import { speak, stopAudio, stopAudioWithFeedback } from '../composables/audio'
+import {
+  speak,
+  stopAudio,
+  stopAudioWithFeedback,
+  playTone,
+  enableLiveSound,
+  liveSoundArmed,
+} from '../composables/audio'
+import { preferences, updatePreferences } from '../composables/preferences'
+import { showToast } from '../composables/toast'
+import { chartTrend, livePriceChange } from '../domain/chartTrend'
 import { useStockMarket } from '../composables/stockMarket'
 import { marketQuoteNarration } from '../domain/quote'
 import AppIcon from '../components/AppIcon.vue'
@@ -34,6 +44,38 @@ const {
   refresh,
 } = useStockMarket(symbol)
 const tab = ref('차트')
+const trend = computed(() =>
+  chartTrend(chart.value, stock.value.name, period.value),
+)
+function readTrend() {
+  speak(trend.value, {
+    title: '수집 구간 경향 읽기',
+    message: '수집된 구간의 경향과 이력 범위를 읽고 있어요.',
+  })
+}
+async function toggleLiveSound() {
+  if (liveSoundArmed.value) {
+    stopAudio()
+    return
+  }
+  updatePreferences({ sound: true })
+  if (await enableLiveSound())
+    showToast(
+      '새로운 유효 체결 시세의 상승·하락을 소리로 알려드려요. 첫 값·보합·지연·KIS REST 조회값에는 소리가 나지 않아요.',
+      { title: '시세 변화음 켜짐', icon: 'Volume2' },
+    )
+}
+watch(quote, (next, previous) => {
+  if (next && !error.value && preferences.sound && liveSoundArmed.value)
+    void playTone(livePriceChange(previous, next), true)
+})
+watch(
+  () => preferences.sound,
+  (enabled) => {
+    if (!enabled) stopAudio()
+  },
+)
+onBeforeUnmount(stopAudio)
 const candles = computed(
   () =>
     chart.value?.bars.map((b) => ({
@@ -141,6 +183,14 @@ function refreshQuote() {
         }}
       </p>
       <div class="quote-actions">
+        <button
+          class="text-button"
+          :aria-pressed="liveSoundArmed"
+          @click="toggleLiveSound"
+        >
+          <AppIcon name="Volume2" :size="19" />시세 변화음
+          {{ liveSoundArmed ? '켜짐' : '시작' }}
+        </button>
         <button class="text-button" @click="readQuote">
           <AppIcon name="Volume2" :size="19" />현재가 읽기
         </button>
@@ -221,6 +271,28 @@ function refreshQuote() {
           KIS 제공 분봉 · 최근 최대 30개. 현재가와 차트의 기준 시각·거래 구간이
           다를 수 있어요.
         </p>
+        <section class="status-notice" aria-labelledby="trend-title">
+          <AppIcon name="ChartNoAxesCombined" />
+          <div>
+            <h2 id="trend-title">수집 구간 경향</h2>
+            <p>
+              {{
+                chartLoading || loading
+                  ? '경향을 확인하고 있어요.'
+                  : chartError
+                    ? '차트 조회에 실패해 경향을 확인할 수 없어요.'
+                    : trend
+              }}
+            </p>
+            <button
+              class="text-button"
+              :disabled="chartLoading || loading || !!chartError"
+              @click="readTrend"
+            >
+              <AppIcon name="Volume2" :size="19" />경향 읽기
+            </button>
+          </div>
+        </section>
         <PriceChart
           v-if="candles.length && chart && period !== '3개월'"
           :key="`${symbol}:${period}`"

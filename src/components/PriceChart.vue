@@ -69,6 +69,7 @@ const timeLabelIndices = computed(() => [
 const candleTime = (value: string) =>
   `${new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' }).format(new Date(value))} ${formatTime(value)}`
 function choose(index: number) {
+  stopAudio()
   const next = Math.min(Math.max(0, index), props.candles.length - 1)
   const before = current.value?.close
   selected.value = next

@@ -1,12 +1,10 @@
 <script setup lang="ts">
-import { ref } from 'vue'
 import { stocks, news } from '../domain/market'
 import AccountConnection from '../components/AccountConnection.vue'
 import ModeSwitch from '../components/ModeSwitch.vue'
 import ThreeDIcon from '../components/ThreeDIcon.vue'
 import StockList from '../components/StockList.vue'
 import AppIcon from '../components/AppIcon.vue'
-const category = ref('인기 종목')
 </script>
 <template>
   <div class="home-page page-enter">
@@ -26,12 +24,14 @@ const category = ref('인기 종목')
         /></RouterLink>
         <section class="panel" aria-labelledby="recent-title">
           <div class="section-heading">
-            <h2 id="recent-title">최근 본 종목</h2>
+            <h2 id="recent-title">주요 종목</h2>
             <RouterLink to="/search" class="subtle-link"
               >전체 <AppIcon name="ChevronRight" :size="17"
             /></RouterLink>
           </div>
-          <p class="section-caption">예시 시세 · 12월 1일 10:30 KST</p>
+          <p class="section-caption">
+            Spring 수집 시세 · 종목별 기준 시각 확인
+          </p>
           <StockList :items="stocks.slice(0, 2)" />
         </section>
         <section class="panel market-panel" aria-labelledby="market-title">
@@ -44,29 +44,10 @@ const category = ref('인기 종목')
               ><AppIcon name="Search"
             /></RouterLink>
           </div>
-          <div class="filter-tabs" role="group" aria-label="종목 목록 기준">
-            <button
-              v-for="item in ['인기 종목', '상승 종목', '하락 종목']"
-              :key="item"
-              :aria-pressed="category === item"
-              @click="category = item"
-            >
-              {{ item }}
-            </button>
-          </div>
-          <p class="section-caption">화면 예시 · 실시간 순위가 아니에요</p>
-          <StockList
-            :items="
-              category === '인기 종목'
-                ? stocks
-                : stocks.filter(
-                    (s) =>
-                      s.direction ===
-                      (category === '상승 종목' ? 'up' : 'down'),
-                  )
-            "
-            ranked
-          />
+          <p class="section-caption">
+            등록된 국내 종목 · 인기·등락 순위가 아니에요
+          </p>
+          <StockList :items="stocks" />
         </section>
       </div>
       <div class="home-secondary">
