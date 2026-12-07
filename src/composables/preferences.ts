@@ -7,6 +7,7 @@ export type Preferences = {
   speech: boolean
   sound: boolean
   tripleTap: boolean
+  agentShortcut: boolean
   screenReader: boolean
   voiceHelpSeen: boolean
   focusSpeech: boolean
@@ -19,6 +20,7 @@ const defaults: Preferences = {
   speech: false,
   sound: true,
   tripleTap: true,
+  agentShortcut: true,
   screenReader: false,
   voiceHelpSeen: false,
   focusSpeech: true,
@@ -46,6 +48,8 @@ export function readPreferences(
       speech: typeof data.speech === 'boolean' ? data.speech : false,
       sound: typeof data.sound === 'boolean' ? data.sound : true,
       tripleTap: typeof data.tripleTap === 'boolean' ? data.tripleTap : true,
+      agentShortcut:
+        typeof data.agentShortcut === 'boolean' ? data.agentShortcut : true,
       screenReader:
         typeof data.screenReader === 'boolean' ? data.screenReader : false,
       voiceHelpSeen:

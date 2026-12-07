@@ -23,6 +23,7 @@ describe('persistent viewing preferences', () => {
       speech: false,
       sound: true,
       tripleTap: true,
+      agentShortcut: true,
       screenReader: false,
       voiceHelpSeen: false,
       focusSpeech: true,

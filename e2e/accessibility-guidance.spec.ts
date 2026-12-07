@@ -123,6 +123,10 @@ test('native Tab and Enter navigation preserves form and chart keyboard controls
   await page.getByRole('link', { name: 'ImHear 홈', exact: true }).focus()
   await page.keyboard.press('ArrowDown')
   await expect(
+    page.getByRole('link', { name: '내 프로필', exact: true }),
+  ).toBeFocused()
+  await page.keyboard.press('ArrowUp')
+  await expect(
     page.getByRole('link', { name: 'ImHear 홈', exact: true }),
   ).toBeFocused()
   await page.keyboard.press('Tab')
@@ -275,10 +279,15 @@ test('initial lazy page loading does not replace focus already chosen in the she
   }
 })
 
-test('retired assistance settings never intercept native keys or expose a gesture zone', async ({
+test('screen reader navigation stays native and the retired gesture zone remains absent', async ({
   page,
 }) => {
-  await setup(page, { mode: 'voice', assistedNavigation: true, autoHelp: true })
+  await setup(page, {
+    mode: 'voice',
+    screenReader: true,
+    assistedNavigation: true,
+    autoHelp: true,
+  })
   await page.goto('/home')
   await expect(
     page.getByRole('region', { name: '스와이프 탐색 영역' }),

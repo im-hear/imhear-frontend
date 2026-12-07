@@ -20,7 +20,7 @@ import AppIcon from '../components/AppIcon.vue'
               >대화 시작하기 <AppIcon name="ArrowUpRight" :size="18"
             /></span>
           </div>
-          <ThreeDIcon show-in-voice kind="agent" :size="128"
+          <ThreeDIcon kind="agent" :size="128"
         /></RouterLink>
         <section class="panel" aria-labelledby="recent-title">
           <div class="section-heading">
@@ -97,7 +97,7 @@ import AppIcon from '../components/AppIcon.vue'
               <span class="section-caption">{{ item.minutes }}</span>
             </div>
             <span class="article-illustration"
-              ><ThreeDIcon show-in-voice kind="news" :size="68" /></span
+              ><ThreeDIcon kind="news" :size="68" /></span
           ></RouterLink>
         </section>
       </div>

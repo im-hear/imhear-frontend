@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, provide, ref, watch, watchEffect } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import AppIcon from './components/AppIcon.vue'
 import ThreeDIcon from './components/ThreeDIcon.vue'
 import BrandMark from './components/BrandMark.vue'
@@ -25,8 +25,56 @@ import {
 } from './composables/toast'
 import { openAccessibilityHelpKey } from './composables/accessibilityHelp'
 import { useFocusNarration } from './composables/focusNarration'
+import { useVoiceNavigation } from './composables/voiceNavigation'
+import {
+  useAgentShortcut,
+  requestAgentVoice,
+} from './composables/agentShortcut'
 const route = useRoute()
+const router = useRouter()
 const helpOpen = ref(false)
+const canUseAgentKey = computed(
+  () =>
+    preferences.mode === 'voice' &&
+    preferences.agentShortcut &&
+    !preferences.screenReader,
+)
+function agentAvailable() {
+  return preferences.mode === 'voice' && !document.querySelector('dialog[open]')
+}
+function activateAgent() {
+  if (!agentAvailable()) return
+  if (route.name === 'agent') requestAgentVoice()
+  else void router.push('/agent?voice=1')
+}
+const agentShortcut = useAgentShortcut(
+  activateAgent,
+  () => agentAvailable() && canUseAgentKey.value,
+  () =>
+    agentAvailable() &&
+    preferences.tripleTap &&
+    !preferences.screenReader &&
+    route.name !== 'agent',
+)
+useVoiceNavigation(
+  () =>
+    preferences.mode === 'voice' &&
+    !preferences.screenReader &&
+    !document.querySelector('dialog[open]'),
+  () => {
+    const previous = router.options.history.state.back
+    if (
+      typeof previous === 'string' &&
+      previous.startsWith('/') &&
+      !previous.startsWith('//')
+    )
+      router.back()
+    else {
+      showToast('이전 페이지가 없어요.', { title: '페이지 이동' })
+      if (preferences.focusSpeech) speak('이전 페이지가 없어요.')
+    }
+  },
+)
 watch(
   [pageReadMessage, pageReadEvent],
   ([message]) => {
@@ -107,6 +155,7 @@ watchEffect(() => {
 watch(
   () => route.fullPath,
   async () => {
+    agentShortcut.reset()
     stopAudio()
     pageReadMessage.value = ''
     if (toast.value.title !== '이용 모드') clearToast()
@@ -205,11 +254,8 @@ watch(
       to="/agent?voice=1"
       class="agent-fab"
       aria-label="투자 에이전트"
-      ><span class="fab-icon"
-        ><AppIcon
-          v-if="preferences.mode === 'voice'"
-          name="Mic"
-          :size="26" /><ThreeDIcon v-else kind="agent" :size="48" /></span
+      :aria-keyshortcuts="canUseAgentKey ? 'A' : undefined"
+      ><span class="fab-icon"><ThreeDIcon kind="agent" :size="48" /></span
       ><span class="fab-full-label" aria-hidden="true"
         >투자 에이전트</span
       ></RouterLink

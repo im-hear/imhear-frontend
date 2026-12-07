@@ -698,6 +698,10 @@ html[data-large-text='true'] .profile-row-icon {
   gap: 4px;
 }
 .mode-voice-choice > button:not(.mode-help-button) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   flex: 1;
   min-width: 0;
   min-height: 48px;
@@ -708,16 +712,16 @@ html[data-large-text='true'] .profile-row-icon {
   font-size: 1rem;
   padding: 8px 6px;
   color: var(--muted);
-  transition: background 180ms ease;
+  transition: box-shadow 180ms ease;
 }
 .mode-voice-choice > button[aria-pressed='true'] {
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: 0 2px 5px rgb(20 37 61 / 9%);
+  background: var(--brand);
+  color: #fff;
+  border-color: var(--brand);
 }
 :root[data-theme='light'] .mode-voice-choice > button[aria-pressed='true'],
 :root[data-theme='dark'] .mode-voice-choice > button[aria-pressed='true'] {
-  border-color: var(--control-line);
+  border-color: var(--brand);
 }
 .mode-help-button {
   display: inline-flex;
@@ -952,8 +956,8 @@ html[data-large-text='true'] .index-row svg {
   font-size: 1rem;
 }
 .filter-tabs button[aria-pressed='true'] {
-  background: var(--soft);
-  color: var(--ink);
+  background: var(--brand);
+  color: #fff;
   font-weight: 650;
 }
 .underline-tabs {
@@ -966,12 +970,14 @@ html[data-large-text='true'] .index-row svg {
   border-bottom: 2px solid transparent;
   color: var(--muted);
   min-height: 52px;
-  padding: 10px 0 12px;
+  padding: 10px 12px 12px;
+  border-radius: 8px 8px 0 0;
   font-size: 1.0625rem;
 }
 .underline-tabs button[aria-pressed='true'] {
-  border-bottom-color: var(--ink);
-  color: var(--ink);
+  border-bottom-color: var(--brand);
+  background: var(--brand);
+  color: #fff;
   font-weight: 700;
 }
 .index-row {
@@ -1155,8 +1161,12 @@ html[data-large-text='true'] .index-row svg {
   min-height: 84px;
 }
 .theme-options button[aria-pressed='true'] {
-  outline: 2px solid var(--focus);
-  outline-offset: 0;
+  background: var(--brand);
+  color: #fff;
+  border-color: var(--brand);
+}
+.theme-options button[aria-pressed='true'] > span > span {
+  color: #fff;
 }
 .theme-options button > span:nth-child(2) {
   flex: 1;
@@ -1387,7 +1397,8 @@ html[data-large-text='true'] .index-row svg {
   min-height: 42px;
 }
 .mini-segment button[aria-pressed='true'] {
-  background: var(--soft);
+  background: var(--brand);
+  color: #fff;
   font-weight: 650;
 }
 .chart-svg {
@@ -1893,6 +1904,10 @@ th:first-child {
   min-width: 0;
 }
 .setting-choice button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   min-height: 48px;
   padding: 8px 12px;
   border: 1px solid var(--control-line);
@@ -1901,11 +1916,35 @@ th:first-child {
   color: var(--ink);
   overflow-wrap: anywhere;
 }
-.setting-choice button[aria-pressed='true'] {
-  border: 2px solid var(--focus);
+.setting-choice button[aria-pressed='true']:not(:disabled) {
+  border: 1px solid var(--brand);
+  background: var(--brand);
+  color: #fff;
   font-weight: 750;
-  text-decoration: underline;
-  text-underline-offset: 4px;
+}
+.setting-choice button > span,
+.mode-voice-choice > button > span {
+  min-width: 0;
+}
+.choice-check {
+  flex: 0 0 16px;
+  visibility: hidden;
+}
+button[aria-pressed='true'] > .choice-check {
+  visibility: visible;
+}
+:root[data-theme='dark']
+  :is(
+    .mode-voice-choice,
+    .setting-choice,
+    .theme-options,
+    .filter-tabs,
+    .underline-tabs,
+    .mini-segment
+  )
+  button[aria-pressed='true']:not(:disabled) {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
 }
 .font-scale-limits {
   color: var(--muted);
@@ -2267,10 +2306,51 @@ th:first-child {
   font-weight: 600;
   color: var(--ink);
 }
-.account-help summary {
+.account-card-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.account-card-heading h1,
+.account-card-heading h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.account-card-symbol {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: var(--soft);
+  color: var(--ink);
+}
+.account-card-heading .badge {
+  margin-left: auto;
+}
+.account-card-description {
+  color: var(--muted);
+  line-height: 1.65;
+  margin: 18px 0 8px;
+  max-width: 48ch;
+}
+.account-card-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   min-height: 48px;
-  align-content: center;
-  cursor: pointer;
+  font-weight: 650;
+  color: var(--down);
+}
+.account-card-note {
+  margin: 14px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--muted);
 }
 .agent-page {
   height: calc(100dvh - 144px);
@@ -3023,7 +3103,10 @@ html[data-large-text='true'] .agent-promo .three-d {
 }
 
 /* Voice pages use a linear layout; home retains the shared card design. */
-html[data-mode='voice'] .main-content > :not(.home-page) .panel {
+html[data-mode='voice']
+  .main-content
+  > :not(.home-page)
+  .panel:not(.contrast-panel) {
   border-radius: 0;
   box-shadow: none;
   border-bottom: 1px solid var(--line);
@@ -3032,12 +3115,6 @@ html[data-mode='voice'] .main-content > :not(.home-page) .panel {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
-}
-html[data-mode='voice'] .theme-options button {
-  min-height: 56px;
-}
-html[data-mode='voice'] .theme-options button > span {
-  flex: 1;
 }
 html[data-mode='voice'] .quote-grid {
   grid-template-columns: minmax(0, 1fr);
@@ -3049,10 +3126,6 @@ html[data-mode='voice'] .quote-grid > div {
   gap: 8px 16px;
   padding: 8px 0;
   border-bottom: 1px solid var(--line);
-}
-html[data-mode='voice'] .chat-welcome {
-  text-align: left;
-  padding-top: 16px;
 }
 html[data-mode='voice'] .suggested-prompts,
 html[data-mode='voice'] .profile-actions {

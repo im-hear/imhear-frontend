@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, ref } from 'vue'
+import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { createConversation } from '../composables/conversation'
 import { speak, stopAudio, stopAudioWithFeedback } from '../composables/audio'
@@ -9,6 +9,7 @@ import VoiceDialog from '../components/VoiceDialog.vue'
 import BrandMark from '../components/BrandMark.vue'
 import { createTripleTap } from '../composables/tripleTap'
 import { preferences } from '../composables/preferences'
+import { agentVoiceRequest } from '../composables/agentShortcut'
 const route = useRoute()
 const { messages, pending, send, stop, reset } = createConversation()
 const question = ref('')
@@ -16,8 +17,13 @@ const voiceOpen = ref(route.query.voice === '1')
 const voiceAutoStart = ref(voiceOpen.value)
 const tripleTap = createTripleTap(
   openVoice,
-  () => preferences.tripleTap && !voiceOpen.value && !pending.value,
+  () =>
+    preferences.tripleTap &&
+    !preferences.screenReader &&
+    !voiceOpen.value &&
+    !pending.value,
 )
+watch(agentVoiceRequest, openVoice)
 const input = ref<HTMLTextAreaElement>()
 const end = ref<HTMLElement>()
 const suggested = [
@@ -84,9 +90,7 @@ onBeforeUnmount(() => {
     <div class="agent-page-header">
       <div>
         <h1>투자 에이전트</h1>
-        <span v-if="preferences.mode !== 'voice'" class="section-caption"
-          >대화와 도구 실행</span
-        >
+        <span class="section-caption">대화와 도구 실행</span>
       </div>
       <button
         class="button button-secondary button-small"
@@ -97,11 +101,7 @@ onBeforeUnmount(() => {
     </div>
     <div class="conversation">
       <div v-if="!messages.length" class="chat-welcome">
-        <ThreeDIcon
-          v-if="preferences.mode !== 'voice'"
-          kind="agent"
-          :size="148"
-        />
+        <ThreeDIcon kind="agent" :size="148" />
         <h2>무엇이 궁금하세요?</h2>
         <div class="suggested-prompts">
           <button

@@ -4,7 +4,7 @@ const maxHold = 350
 const maxMovement = 16
 const maxDistance = 72
 const controls =
-  'button, a, input, textarea, select, label, summary, [role="button"], [role="link"], [role="switch"], [contenteditable]:not([contenteditable="false"])'
+  'button, a, input, textarea, select, label, summary, svg, canvas, [role="button"], [role="link"], [role="switch"], [role="slider"], [role="tab"], [role="checkbox"], [contenteditable]:not([contenteditable="false"])'
 
 export function createTripleTap(activate: () => void, enabled: () => boolean) {
   let current: { id: number; x: number; y: number; time: number } | undefined
@@ -72,5 +72,9 @@ export function createTripleTap(activate: () => void, enabled: () => boolean) {
     pointers.delete(event.pointerId)
     reset()
   }
-  return { down, move, up, cancel }
+  function clear() {
+    pointers.clear()
+    reset()
+  }
+  return { down, move, up, cancel, clear }
 }

@@ -62,7 +62,7 @@ const themes = [
         ><span class="price-up">상승 +1.26%</span>
       </div>
     </section>
-    <section class="panel">
+    <section class="panel contrast-panel">
       <h2>화면 대비</h2>
       <div class="theme-options" role="group" aria-label="화면 대비">
         <button
@@ -72,7 +72,6 @@ const themes = [
           @click="changeTheme(theme)"
         >
           <span
-            v-if="preferences.mode !== 'voice'"
             class="theme-preview"
             aria-hidden="true"
             :class="`theme-preview--${theme.value}`"
@@ -141,10 +140,24 @@ const themes = [
       <h2>음성 호출</h2>
       <div class="setting-row">
         <div>
+          <strong id="agent-key-label">A 키로 에이전트 호출</strong>
+          <p>
+            음성 모드에서 사용해요. 입력 중이거나 화면읽기를 사용하면 동작하지
+            않아요.
+          </p>
+        </div>
+        <SettingChoice
+          :value="preferences.agentShortcut"
+          labelledby="agent-key-label"
+          @change="updatePreferences({ agentShortcut: $event })"
+        />
+      </div>
+      <div class="setting-row">
+        <div>
           <strong id="triple-tap-label">세 번 터치로 음성 호출</strong>
           <p id="triple-tap-help">
-            에이전트 화면을 빠르게 세 번 터치해요. 음성 대화 버튼도 사용할 수
-            있어요.
+            음성 모드에서는 화면의 빈 곳을 세 번 터치해요. 화면읽기를 사용하면
+            에이전트 버튼을 눌러주세요.
           </p>
         </div>
         <SettingChoice

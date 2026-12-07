@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from './AppIcon.vue'
 withDefaults(
   defineProps<{
     value: boolean
@@ -19,7 +20,11 @@ defineEmits<{ change: [value: boolean] }>()
       :disabled="disabled"
       @click="!value && $emit('change', true)"
     >
-      {{ enabledLabel }}
+      <span>{{ enabledLabel }}</span><AppIcon
+        name="Check"
+        :size="16"
+        class="choice-check"
+      />
     </button>
     <button
       type="button"
@@ -27,7 +32,11 @@ defineEmits<{ change: [value: boolean] }>()
       :disabled="disabled"
       @click="value && $emit('change', false)"
     >
-      {{ disabledLabel }}
+      <span>{{ disabledLabel }}</span><AppIcon
+        name="Check"
+        :size="16"
+        class="choice-check"
+      />
     </button>
   </div>
 </template>

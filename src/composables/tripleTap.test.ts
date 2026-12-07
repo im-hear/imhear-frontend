@@ -61,7 +61,12 @@ describe('triple touch invocation', () => {
     const button = document.createElement('button')
     const icon = document.createElement('span')
     button.append(icon)
-    for (const target of [icon, document.createElement('textarea')]) {
+    for (const target of [
+      icon,
+      document.createElement('textarea'),
+      document.createElementNS('http://www.w3.org/2000/svg', 'svg'),
+      document.createElement('canvas'),
+    ]) {
       tap(0)
       tap(200, { target })
       tap(400)
