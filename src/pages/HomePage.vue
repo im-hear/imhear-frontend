@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { stocks, news } from '../domain/market'
-import AccountConnection from '../components/AccountConnection.vue'
+import AccountConnection from '../components/HomeAccountConnection.vue'
 import ModeSwitch from '../components/ModeSwitch.vue'
 import ThreeDIcon from '../components/ThreeDIcon.vue'
 import StockList from '../components/StockList.vue'
@@ -29,6 +29,9 @@ import AppIcon from '../components/AppIcon.vue'
               >전체 <AppIcon name="ChevronRight" :size="17"
             /></RouterLink>
           </div>
+          <p class="section-caption">
+            Spring 수집 시세 · 종목별 기준 시각 확인
+          </p>
           <StockList :items="stocks.slice(0, 2)" />
         </section>
         <section class="panel market-panel" aria-labelledby="market-title">
@@ -41,6 +44,9 @@ import AppIcon from '../components/AppIcon.vue'
               ><AppIcon name="Search"
             /></RouterLink>
           </div>
+          <p class="section-caption">
+            등록된 국내 종목 · 인기·등락 순위가 아니에요
+          </p>
           <StockList :items="stocks" />
         </section>
       </div>
@@ -78,6 +84,7 @@ import AppIcon from '../components/AppIcon.vue'
               />
             </svg>
           </div>
+          <p class="fine-print">시장 지수도 디자인용 예시예요.</p>
         </section>
         <section class="panel news-panel" aria-labelledby="news-title">
           <div class="section-heading">
@@ -92,7 +99,9 @@ import AppIcon from '../components/AppIcon.vue'
             :to="`/news/${item.id}`"
             class="article-row"
             ><div>
-              <span class="section-caption">{{ item.category }} · 예시</span>
+              <span class="section-caption"
+                >{{ item.category }} · 교육용 예시</span
+              >
               <h3>{{ item.title }}</h3>
               <span class="section-caption">{{ item.minutes }}</span>
             </div>
@@ -100,7 +109,40 @@ import AppIcon from '../components/AppIcon.vue'
               ><ThreeDIcon kind="news" :size="68" /></span
           ></RouterLink>
         </section>
+        <section class="quiet-note">
+          <AppIcon name="CircleHelp" :size="20" />
+          <p>
+            ImHear는 모의투자 서비스예요.<br />실제 자금이나 계좌를 연결하지
+            않아요.
+          </p>
+        </section>
       </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+/* Keep the develop home controls while settings retain the new selection style. */
+.home-page :deep(.mode-voice-choice > button:not(.mode-help-button)) {
+  display: block;
+  transition: background 180ms ease;
+}
+.home-page :deep(.mode-voice-choice > button[aria-pressed='true']) {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: transparent;
+  box-shadow: 0 2px 5px rgb(20 37 61 / 9%);
+}
+:global(:root[data-theme='light'])
+  .home-page
+  :deep(.mode-voice-choice > button[aria-pressed='true']),
+:global(:root[data-theme='dark'])
+  .home-page
+  :deep(.mode-voice-choice > button[aria-pressed='true']) {
+  border-color: var(--control-line);
+  box-shadow: 0 2px 5px rgb(20 37 61 / 9%);
+}
+.home-page :deep(.choice-check) {
+  display: none;
+}
+</style>

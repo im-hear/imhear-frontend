@@ -31,7 +31,7 @@ test('voice keyboard shortcut opens the microphone from another page and reopens
   page,
 }) => {
   await page.goto('/home')
-  await page.getByRole('heading', { name: '내 계좌', exact: true }).focus()
+  await page.locator('#account-connection-title').focus()
   await page.keyboard.press('a')
   await expect(page).toHaveURL(/\/agent\?voice=1$/)
   await expect(
@@ -100,7 +100,7 @@ test('three blank-area touches invoke the agent outside the agent page', async (
   page,
 }) => {
   await page.goto('/home')
-  const blank = page.getByRole('heading', { name: '내 계좌', exact: true })
+  const blank = page.locator('#account-connection-title')
   for (let i = 0; i < 3; i++) {
     await blank.dispatchEvent('pointerdown', {
       pointerType: 'touch',
@@ -127,6 +127,8 @@ test('account is an open card and decorative 3D positions match in both modes', 
   page,
 }) => {
   await page.goto('/home')
+  await expect(page.locator('.account-card')).toHaveCount(0)
+  await page.goto('/assets')
   await expect(page.locator('.account-card')).toBeVisible()
   await expect(page.locator('.account-card details')).toHaveCount(0)
   await expect(page.locator('.account-card')).toContainText('모의계좌 · 미연결')

@@ -269,9 +269,7 @@ test('initial lazy page loading does not replace focus already chosen in the she
   try {
     const home = page.getByRole('link', { name: 'ImHear 홈', exact: true })
     await home.focus()
-    await expect(
-      page.getByRole('heading', { name: '내 계좌', exact: true }),
-    ).toBeVisible()
+    await expect(page.locator('#account-connection-title')).toBeVisible()
     await expect(home).toBeFocused()
   } finally {
     clearTimeout(releaseTimer)

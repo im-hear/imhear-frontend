@@ -37,13 +37,13 @@ test('unconnected account never renders invented balances or holdings', async ({
 }) => {
   for (const path of ['/home', '/assets']) {
     await page.goto(path)
-    await expect(
-      page.getByRole('heading', { name: '내 계좌', exact: true }),
-    ).toBeVisible()
+    await expect(page.locator('#account-connection-title')).toBeVisible()
     await expect(page.locator('main')).not.toContainText('927,700')
     await expect(page.locator('main')).not.toContainText('1,000,000')
     await expect(page.locator('main')).toContainText(
-      '계좌를 연결하면 잔액과 보유 종목을 확인할 수 있어요.',
+      path === '/home'
+        ? '잔액과 보유 종목은 계좌 연결 후 확인할 수 있어요.'
+        : '계좌를 연결하면 잔액과 보유 종목을 확인할 수 있어요.',
     )
   }
 })

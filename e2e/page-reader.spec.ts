@@ -45,10 +45,7 @@ test('page reading uses a floating toast that disappears without stopping narrat
   await speechFixture(page)
   await page.goto('/home')
   await page.clock.install()
-  const heading = page.getByRole('heading', {
-    name: '내 계좌',
-    exact: true,
-  })
+  const heading = page.locator('#account-connection-title')
   const before = await heading.boundingBox()
   await page
     .getByRole('button', { name: '화면 전체 읽기', exact: true })
