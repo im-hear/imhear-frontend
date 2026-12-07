@@ -72,7 +72,7 @@ test('page reading uses a floating toast that disappears without stopping narrat
   await expect(toast).toBeHidden()
 })
 
-test('mode changes announce a toast and always open help on an explicit voice switch', async ({
+test('mode changes announce a toast and only the first voice switch opens help', async ({
   page,
 }) => {
   await speechFixture(page)
@@ -90,7 +90,7 @@ test('mode changes announce a toast and always open help on an explicit voice sw
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: '큰 글씨 모드', exact: true }).click()
   await page.getByRole('button', { name: '음성 모드', exact: true }).click()
-  await expect(help).toBeVisible()
+  await expect(help).toHaveCount(0)
 })
 
 test('header captions stay on one row and help lives inside voice mode, with agent still floating', async ({

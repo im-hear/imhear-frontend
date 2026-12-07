@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router'
 import AppIcon from './components/AppIcon.vue'
 import ThreeDIcon from './components/ThreeDIcon.vue'
 import BrandMark from './components/BrandMark.vue'
-import { preferences } from './composables/preferences'
+import { preferences, updatePreferences } from './composables/preferences'
 import {
   pageReadMessage,
   pageReadEvent,
@@ -24,7 +24,7 @@ import {
   clearToast,
 } from './composables/toast'
 import { openAccessibilityHelpKey } from './composables/accessibilityHelp'
-import { useAssistedNavigation } from './composables/assistedNavigation'
+import { useFocusNarration } from './composables/focusNarration'
 const route = useRoute()
 const helpOpen = ref(false)
 watch(
@@ -42,29 +42,20 @@ watch(
   },
   { flush: 'sync' },
 )
-let guideShown = false
 const voiceContext = computed(
   () => route.name === 'landing' || preferences.mode === 'voice',
-)
-const assisted = computed(
-  () =>
-    voiceContext.value &&
-    preferences.assistedNavigation &&
-    !preferences.screenReader,
 )
 const focusSpeech = computed(
   () =>
     voiceContext.value && preferences.focusSpeech && !preferences.screenReader,
 )
-const assist = useAssistedNavigation(
-  () => assisted.value,
+useFocusNarration(
   (text) => {
     if (focusSpeech.value && speechMode.value !== 'page') speak(text)
   },
   () => focusSpeech.value && speechMode.value !== 'page',
 )
 function openHelp() {
-  guideShown = true
   helpOpen.value = true
 }
 provide(openAccessibilityHelpKey, openHelp)
@@ -82,31 +73,19 @@ watch(
     stopAudio()
     showToast(
       mode === 'voice'
-        ? '음성 모드로 변경했어요. 조작 방법을 안내해드릴게요.'
+        ? '음성 모드로 변경했어요.'
         : '큰 글씨 모드로 변경했어요.',
       { title: '이용 모드', icon: 'AudioLines' },
     )
-    if (mode === 'voice') {
+    if (mode === 'voice' && !preferences.voiceHelpSeen) {
       await nextTick()
-      if (!document.querySelector('dialog[open]')) openHelp()
+      if (!document.querySelector('dialog[open]')) {
+        updatePreferences({ voiceHelpSeen: true })
+        openHelp()
+      }
     }
   },
   { flush: 'sync' },
-)
-watch(
-  [() => route.fullPath, () => route.name, () => preferences.mode],
-  async () => {
-    await nextTick()
-    if (
-      voiceContext.value &&
-      preferences.autoHelp &&
-      !guideShown &&
-      route.query.voice !== '1' &&
-      !document.querySelector('dialog[open]')
-    )
-      openHelp()
-  },
-  { immediate: true, flush: 'post' },
 )
 const navigation = [
   { to: '/home', label: '홈', icon: 'House' },
@@ -218,37 +197,6 @@ watch(
         모바일 화면읽기는 좌우 스와이프와 두 번 탭으로 이용해요. 자세한 방법은
         조작 도움말에서 확인할 수 있어요.
       </p>
-      <section
-        v-if="assisted"
-        class="assist-navigation"
-        role="region"
-        aria-label="스와이프 탐색 영역"
-        data-assist-controls
-        @pointerdown="assist.down"
-        @pointermove="assist.motion"
-        @pointerup="assist.up"
-        @pointercancel="assist.cancel"
-      >
-        <p>
-          이 영역을 좌우로 스와이프하거나, 이전·다음 버튼으로 이동해요. 웹에서는
-          위·아래 방향키도 사용할 수 있어요.
-        </p>
-        <div>
-          <button
-            type="button"
-            class="button button-secondary"
-            @click="assist.move(-1)"
-          >
-            이전 항목</button
-          ><button
-            type="button"
-            class="button button-secondary"
-            @click="assist.move(1)"
-          >
-            다음 항목
-          </button>
-        </div>
-      </section>
       <PwaStatus />
       <RouterView />
     </main>

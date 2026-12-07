@@ -1558,8 +1558,9 @@ th:first-child {
   border-radius: 20px;
   box-shadow: var(--shadow);
   padding: 0;
-  width: min(480px, calc(100vw - 32px));
-  max-height: calc(100dvh - 48px);
+  width: min(640px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 32px);
   overflow: hidden;
   margin: auto;
 }
@@ -1799,6 +1800,22 @@ th:first-child {
   color: var(--ink);
   font: inherit;
   font-weight: 700;
+}
+.guide-keyboard {
+  display: grid;
+  gap: 14px;
+  padding-top: 8px;
+}
+.guide-key-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+}
+.guide-key-row > span {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .settings-page > .panel.font-size-panel {
   padding-left: 16px;
@@ -3005,25 +3022,8 @@ html[data-large-text='true'] .agent-promo .three-d {
   }
 }
 
-/* Voice mode keeps one reading column and text actions across every route. */
-html[data-mode='voice'] .home-grid {
-  display: block;
-  max-width: 760px;
-  margin: 0 auto;
-}
-.voice-home-start {
-  max-width: 760px;
-  margin: 0 auto 24px;
-  padding: 0 24px;
-}
-.voice-home-start h1 {
-  margin-bottom: 20px;
-}
-.voice-home-actions {
-  display: grid;
-  gap: 12px;
-}
-html[data-mode='voice'] .panel {
+/* Voice pages use a linear layout; home retains the shared card design. */
+html[data-mode='voice'] .main-content > :not(.home-page) .panel {
   border-radius: 0;
   box-shadow: none;
   border-bottom: 1px solid var(--line);

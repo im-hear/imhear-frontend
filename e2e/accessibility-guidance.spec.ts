@@ -41,23 +41,23 @@ async function setup(
   )
 }
 
-test('landing offers an automatic spoken guide before choosing a mode', async ({
+test('the first voice choice offers a spoken guide without opening it on landing', async ({
   page,
 }) => {
   await setup(page)
   await page.goto('/')
   const guide = page.getByRole('dialog', { name: '조작 도움말' })
+  await expect(guide).toHaveCount(0)
+  await page
+    .getByRole('link', { name: '음성 모드로 시작', exact: true })
+    .click()
+  await expect(page).toHaveURL(/\/setup$/)
   await expect(guide).toBeVisible()
   await expect(
     guide.getByRole('heading', { name: '조작 도움말', exact: true }),
   ).toBeFocused()
   await expect(guide).toContainText('Shift + Tab')
   await expect(guide).toContainText('스와이프')
-  expect(
-    await page.evaluate(
-      () => JSON.parse(localStorage.getItem('imhear.preferences.v1')!).mode,
-    ),
-  ).toBeUndefined()
   await expect
     .poll(() =>
       page.evaluate(() =>
@@ -70,11 +70,6 @@ test('landing offers an automatic spoken guide before choosing a mode', async ({
   await guide
     .getByRole('button', { name: '음성 안내 중지', exact: true })
     .click()
-  await guide.getByRole('button', { name: '안내를 확인했어요' }).click()
-  await page.getByRole('link', { name: '음성 모드로 시작' }).focus()
-  await page.keyboard.press('Enter')
-  await expect(page).toHaveURL(/\/setup$/)
-  await expect(guide).toBeVisible()
   await guide.getByRole('button', { name: '안내를 확인했어요' }).click()
 })
 
@@ -89,12 +84,19 @@ test('voice help can be reopened and restores focus without changing other prefe
   })
   await page.goto('/home')
   const guide = page.getByRole('dialog', { name: '조작 도움말' })
-  await expect(guide).toBeVisible()
-  await page.keyboard.press('Escape')
+  await expect(guide).toHaveCount(0)
   const trigger = page.getByRole('button', { name: '조작 도움말', exact: true })
   await trigger.click()
-  await guide.getByRole('button', { name: '화면읽기로 이용하기' }).click()
+  await guide.getByRole('button', { name: '안내를 확인했어요' }).click()
   await expect(trigger).toBeFocused()
+  await page
+    .getByRole('navigation', { name: '하단 메뉴' })
+    .getByRole('link', { name: '설정', exact: true })
+    .click()
+  await page
+    .getByRole('group', { name: '안내 방식' })
+    .getByRole('button', { name: '화면읽기', exact: true })
+    .click()
   const prefs = await page.evaluate(() =>
     JSON.parse(localStorage.getItem('imhear.preferences.v1')!),
   )
@@ -106,14 +108,10 @@ test('voice help can be reopened and restores focus without changing other prefe
     .getByRole('navigation', { name: '하단 메뉴' })
     .getByRole('link', { name: '설정', exact: true })
     .click()
-  await expect(
-    page
-      .getByRole('group', { name: '앱 보조 탐색' })
-      .getByRole('button', { name: '보조 탐색', exact: true }),
-  ).toBeDisabled()
+  await expect(page.getByRole('group', { name: '앱 보조 탐색' })).toHaveCount(0)
 })
 
-test('optional arrow navigation preserves native Enter and form and chart controls', async ({
+test('native Tab and Enter navigation preserves form and chart keyboard controls', async ({
   page,
 }) => {
   await setup(page, {
@@ -124,6 +122,10 @@ test('optional arrow navigation preserves native Enter and form and chart contro
   await page.goto('/home')
   await page.getByRole('link', { name: 'ImHear 홈', exact: true }).focus()
   await page.keyboard.press('ArrowDown')
+  await expect(
+    page.getByRole('link', { name: 'ImHear 홈', exact: true }),
+  ).toBeFocused()
+  await page.keyboard.press('Tab')
   await expect(
     page.getByRole('link', { name: '내 프로필', exact: true }),
   ).toBeFocused()
@@ -273,66 +275,29 @@ test('initial lazy page loading does not replace focus already chosen in the she
   }
 })
 
-test('optional swipe navigation ignores vertical scrolling and is inactive with a screen reader', async ({
+test('retired assistance settings never intercept native keys or expose a gesture zone', async ({
   page,
 }) => {
-  await setup(page, {
-    mode: 'voice',
-    assistedNavigation: true,
-    autoHelp: false,
-  })
+  await setup(page, { mode: 'voice', assistedNavigation: true, autoHelp: true })
   await page.goto('/home')
-  const home = page.getByRole('link', { name: 'ImHear 홈', exact: true })
-  const profile = page.getByRole('link', { name: '내 프로필', exact: true })
-  const zone = page
-    .getByRole('region', { name: '스와이프 탐색 영역' })
-    .locator('p')
-  await home.focus()
-  await zone.dispatchEvent('pointerdown', {
-    pointerType: 'touch',
-    pointerId: 1,
-    isPrimary: true,
-    clientX: 90,
-    clientY: 200,
-  })
-  await zone.dispatchEvent('pointerup', {
-    pointerType: 'touch',
-    pointerId: 1,
-    isPrimary: true,
-    clientX: 190,
-    clientY: 200,
-  })
-  await expect(profile).toBeFocused()
-  await zone.dispatchEvent('pointerdown', {
-    pointerType: 'touch',
-    pointerId: 2,
-    isPrimary: true,
-    clientX: 100,
-    clientY: 200,
-  })
-  await zone.dispatchEvent('pointerup', {
-    pointerType: 'touch',
-    pointerId: 2,
-    isPrimary: true,
-    clientX: 110,
-    clientY: 320,
-  })
-  await expect(profile).toBeFocused()
-  await page.getByRole('button', { name: '조작 도움말', exact: true }).click()
-  await page.getByRole('button', { name: '화면읽기로 이용하기' }).click()
   await expect(
     page.getByRole('region', { name: '스와이프 탐색 영역' }),
   ).toHaveCount(0)
+  const home = page.getByRole('link', { name: 'ImHear 홈', exact: true })
   await home.focus()
   await page.keyboard.press('ArrowDown')
   await expect(home).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(
+    page.getByRole('link', { name: '내 프로필', exact: true }),
+  ).toBeFocused()
 })
-
 test('blocked speech has an explicit retry and help reflows in every theme', async ({
   page,
 }) => {
   await setup(page, {}, true)
   await page.goto('/')
+  await page.getByRole('button', { name: '조작 도움말', exact: true }).click()
   const guide = page.getByRole('dialog', { name: '조작 도움말' })
   await expect(guide).toContainText('자동 음성 안내가 차단')
   await expect(

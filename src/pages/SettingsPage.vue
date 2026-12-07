@@ -198,30 +198,6 @@ const themes = [
           @change="changeNarration('focusSpeech', $event)"
         />
       </div>
-      <div class="setting-row">
-        <div>
-          <strong id="assisted-label">앱 보조 탐색</strong>
-          <p>방향키·스와이프 영역·이전/다음 버튼으로 이동해요.</p>
-        </div>
-        <SettingChoice
-          :value="preferences.assistedNavigation"
-          labelledby="assisted-label"
-          :disabled="preferences.screenReader"
-          enabled-label="보조 탐색"
-          disabled-label="기본 조작"
-          @change="updatePreferences({ assistedNavigation: $event })"
-        />
-      </div>
-      <div class="setting-row">
-        <div><strong id="auto-help-label">첫 조작 안내</strong></div>
-        <SettingChoice
-          :value="preferences.autoHelp"
-          labelledby="auto-help-label"
-          enabled-label="매번 안내"
-          disabled-label="필요할 때"
-          @change="updatePreferences({ autoHelp: $event })"
-        />
-      </div>
     </section>
     <PwaInstall v-if="route.name !== 'setup'" />
     <section v-if="route.name !== 'setup'" class="panel">

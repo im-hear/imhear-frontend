@@ -35,7 +35,7 @@ test('viewing settings persist independently through the landing to home flow', 
   page,
 }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: '안내를 확인했어요' }).click()
+  await expect(page.getByRole('dialog', { name: '조작 도움말' })).toHaveCount(0)
   await page.getByRole('link', { name: '음성 모드로 시작' }).click()
   await page.getByRole('button', { name: '안내를 확인했어요' }).click()
   await expect(

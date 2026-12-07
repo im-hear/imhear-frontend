@@ -21,7 +21,13 @@ test('help has direct actions without settings toggles and restores focus', asyn
   await expect(help.locator('details')).toHaveCount(0)
   await expect(
     help.getByRole('button', { name: '화면읽기로 이용하기' }),
-  ).toBeVisible()
+  ).toHaveCount(0)
+  await expect(help.getByRole('link', { name: '음성·탐색 설정' })).toHaveCount(
+    0,
+  )
+  expect((await help.boundingBox())!.width).toBeGreaterThan(350)
+  await page.setViewportSize({ width: 1440, height: 960 })
+  expect((await help.boundingBox())!.width).toBeGreaterThan(600)
   await page.keyboard.press('Escape')
   await expect(trigger).toBeFocused()
 })
@@ -89,7 +95,7 @@ for (const mode of ['large', 'voice']) {
   })
 }
 
-test('voice home is linear and essential routes remain keyboard reachable', async ({
+test('voice home retains the original cards and essential routes remain keyboard reachable', async ({
   page,
 }) => {
   await page.addInitScript(() =>
@@ -100,13 +106,16 @@ test('voice home is linear and essential routes remain keyboard reachable', asyn
   )
   await page.goto('/home')
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'voice')
-  await expect(page.locator('.agent-promo')).toHaveCount(0)
-  await expect(page.locator('.market-overview')).toHaveCount(0)
+  await expect(page.locator('.agent-promo')).toBeVisible()
+  await expect(page.locator('.agent-promo .three-d--agent')).toBeVisible()
+  await expect(page.locator('.market-overview')).toBeVisible()
   await expect(
     page.getByRole('heading', { name: '주요 종목', exact: true }),
-  ).toHaveCount(0)
-  const shortcuts = page.getByRole('navigation', { name: '홈 바로가기' })
-  await shortcuts.getByRole('link', { name: '뉴스·공시', exact: true }).focus()
+  ).toBeVisible()
+  await page
+    .locator('.news-panel')
+    .getByRole('link', { name: '더 보기' })
+    .focus()
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/news$/)
   await expect(

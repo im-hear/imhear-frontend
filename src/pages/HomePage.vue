@@ -5,34 +5,14 @@ import ModeSwitch from '../components/ModeSwitch.vue'
 import ThreeDIcon from '../components/ThreeDIcon.vue'
 import StockList from '../components/StockList.vue'
 import AppIcon from '../components/AppIcon.vue'
-import { preferences } from '../composables/preferences'
 </script>
 <template>
   <div class="home-page page-enter">
     <div class="mobile-mode"><ModeSwitch /></div>
-    <section v-if="preferences.mode === 'voice'" class="voice-home-start">
-      <h1>홈</h1>
-      <nav class="voice-home-actions" aria-label="홈 바로가기">
-        <RouterLink to="/agent?voice=1" class="button button-primary"
-          ><AppIcon name="Mic" />투자 에이전트 시작</RouterLink
-        >
-        <RouterLink to="/search" class="button button-secondary"
-          >종목 찾기</RouterLink
-        >
-        <RouterLink to="/news" class="button button-secondary"
-          >뉴스·공시</RouterLink
-        >
-      </nav>
-    </section>
     <div class="home-grid">
       <div class="home-primary">
-        <AccountConnection
-          :heading="preferences.mode === 'voice' ? 'h2' : 'h1'"
-        />
-        <RouterLink
-          v-if="preferences.mode !== 'voice'"
-          to="/agent"
-          class="agent-promo"
+        <AccountConnection heading="h1" />
+        <RouterLink to="/agent" class="agent-promo"
           ><div>
             <span class="agent-title">나의 투자 에이전트</span
             ><strong>궁금한 종목,<br />편하게 물어보세요</strong
@@ -40,13 +20,9 @@ import { preferences } from '../composables/preferences'
               >대화 시작하기 <AppIcon name="ArrowUpRight" :size="18"
             /></span>
           </div>
-          <ThreeDIcon kind="agent" :size="128"
+          <ThreeDIcon show-in-voice kind="agent" :size="128"
         /></RouterLink>
-        <section
-          v-if="preferences.mode !== 'voice'"
-          class="panel"
-          aria-labelledby="recent-title"
-        >
+        <section class="panel" aria-labelledby="recent-title">
           <div class="section-heading">
             <h2 id="recent-title">주요 종목</h2>
             <RouterLink to="/search" class="subtle-link"
@@ -68,7 +44,7 @@ import { preferences } from '../composables/preferences'
           <StockList :items="stocks" />
         </section>
       </div>
-      <div v-if="preferences.mode !== 'voice'" class="home-secondary">
+      <div class="home-secondary">
         <section class="panel market-overview" aria-labelledby="overview-title">
           <div class="section-heading">
             <h2 id="overview-title">시장 한눈에</h2>
@@ -121,7 +97,7 @@ import { preferences } from '../composables/preferences'
               <span class="section-caption">{{ item.minutes }}</span>
             </div>
             <span class="article-illustration"
-              ><ThreeDIcon kind="news" :size="68" /></span
+              ><ThreeDIcon show-in-voice kind="news" :size="68" /></span
           ></RouterLink>
         </section>
       </div>
