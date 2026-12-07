@@ -50,7 +50,7 @@ test('landing presents two large mode choices on one row without investment-prac
   ).toBe('large')
 })
 
-test('help starts concise and advanced navigation settings remain available', async ({
+test('help starts concise without inline settings toggles', async ({
   page,
 }) => {
   await page.goto('/')
@@ -60,13 +60,6 @@ test('help starts concise and advanced navigation settings remain available', as
   await expect(
     dialog.getByRole('checkbox', { name: '앱 보조 탐색 사용' }),
   ).not.toBeVisible()
-  await dialog.getByText('음성·탐색 설정', { exact: true }).click()
-  await expect(
-    dialog.getByRole('checkbox', { name: '앱 보조 탐색 사용' }),
-  ).toBeVisible()
-  await expect(
-    dialog.getByRole('checkbox', { name: '초점 이동 시 항목 읽기' }),
-  ).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
 })

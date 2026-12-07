@@ -13,15 +13,10 @@ const narration =
 function read() {
   speak(narration)
 }
-function screenReader(event: Event) {
-  updatePreferences({
-    screenReader: (event.target as HTMLInputElement).checked,
-  })
+function useScreenReader() {
+  updatePreferences({ screenReader: true })
   stopAudio()
-}
-function toggleFocusSpeech(event: Event) {
-  updatePreferences({ focusSpeech: (event.target as HTMLInputElement).checked })
-  stopAudio()
+  emit('close')
 }
 onMounted(() => {
   if (!preferences.screenReader) read()
@@ -68,58 +63,17 @@ onBeforeUnmount(stopAudio)
       <p v-if="audioMessage" class="guide-audio-status" role="status">
         {{ audioMessage }}
       </p>
-      <label class="guide-option"
-        ><input
-          type="checkbox"
-          :checked="preferences.screenReader"
-          aria-describedby="guide-reader-help"
-          @change="screenReader"
-        /><span>화면읽기를 사용하고 있어요</span></label
+      <button type="button" class="text-button" @click="useScreenReader">
+        화면읽기로 이용하기
+      </button>
+      <RouterLink
+        to="/settings#voice-controls"
+        class="text-button"
+        @click="emit('close')"
+        >음성·탐색 설정</RouterLink
       >
-      <p id="guide-reader-help" class="fine-print">
-        음성이 겹치지 않도록 앱의 자동 낭독을 꺼요.
-      </p>
-      <details class="guide-settings">
-        <summary>음성·탐색 설정</summary>
-        <label class="guide-option"
-          ><input
-            type="checkbox"
-            :checked="preferences.focusSpeech"
-            :disabled="preferences.screenReader"
-            @change="toggleFocusSpeech"
-          /><span>초점 이동 시 항목 읽기</span></label
-        >
-        <p class="fine-print">
-          선택한 항목 이름을 읽어요. 입력한 비밀번호는 읽지 않아요.
-        </p>
-        <label class="guide-option"
-          ><input
-            type="checkbox"
-            :checked="preferences.assistedNavigation"
-            :disabled="preferences.screenReader"
-            @change="
-              updatePreferences({
-                assistedNavigation: ($event.target as HTMLInputElement).checked,
-              })
-            "
-          /><span>앱 보조 탐색 사용</span></label
-        >
-        <p class="fine-print">
-          키보드 위·아래 방향키, 본문 위 스와이프 영역 또는 이전·다음 버튼으로
-          이동해요.
-        </p>
-      </details>
-      <label class="guide-option"
-        ><input
-          type="checkbox"
-          :checked="preferences.autoHelp"
-          @change="
-            updatePreferences({
-              autoHelp: ($event.target as HTMLInputElement).checked,
-            })
-          "
-        /><span>다음 방문에도 첫 조작 안내 보기</span></label
-      >
+    </div>
+    <template #actions>
       <button
         type="button"
         class="button button-primary full-width"
@@ -127,6 +81,6 @@ onBeforeUnmount(stopAudio)
       >
         안내를 확인했어요
       </button>
-    </div>
+    </template>
   </BaseDialog>
 </template>

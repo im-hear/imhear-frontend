@@ -93,14 +93,7 @@ test('voice help can be reopened and restores focus without changing other prefe
   await page.keyboard.press('Escape')
   const trigger = page.getByRole('button', { name: '조작 도움말', exact: true })
   await trigger.click()
-  await guide
-    .getByRole('checkbox', { name: '화면읽기를 사용하고 있어요' })
-    .check()
-  await guide.getByText('음성·탐색 설정', { exact: true }).click()
-  await expect(
-    guide.getByRole('checkbox', { name: '앱 보조 탐색 사용' }),
-  ).toBeDisabled()
-  await guide.getByRole('button', { name: '안내를 확인했어요' }).click()
+  await guide.getByRole('button', { name: '화면읽기로 이용하기' }).click()
   await expect(trigger).toBeFocused()
   const prefs = await page.evaluate(() =>
     JSON.parse(localStorage.getItem('imhear.preferences.v1')!),
@@ -109,6 +102,15 @@ test('voice help can be reopened and restores focus without changing other prefe
   expect(prefs.speech).toBe(false)
   expect(prefs.sound).toBe(false)
   expect(prefs.screenReader).toBe(true)
+  await page
+    .getByRole('navigation', { name: '하단 메뉴' })
+    .getByRole('link', { name: '설정', exact: true })
+    .click()
+  await expect(
+    page
+      .getByRole('group', { name: '앱 보조 탐색' })
+      .getByRole('button', { name: '보조 탐색', exact: true }),
+  ).toBeDisabled()
 })
 
 test('optional arrow navigation preserves native Enter and form and chart controls', async ({
@@ -317,10 +319,7 @@ test('optional swipe navigation ignores vertical scrolling and is inactive with 
   })
   await expect(profile).toBeFocused()
   await page.getByRole('button', { name: '조작 도움말', exact: true }).click()
-  await page
-    .getByRole('checkbox', { name: '화면읽기를 사용하고 있어요' })
-    .check()
-  await page.getByRole('button', { name: '안내를 확인했어요' }).click()
+  await page.getByRole('button', { name: '화면읽기로 이용하기' }).click()
   await expect(
     page.getByRole('region', { name: '스와이프 탐색 영역' }),
   ).toHaveCount(0)

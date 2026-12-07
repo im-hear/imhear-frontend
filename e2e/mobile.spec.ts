@@ -249,7 +249,9 @@ test('screens have no horizontal page overflow at mobile and desktop widths', as
 
 test('large text reflows and fonts are served locally', async ({ page }) => {
   await page.goto('/settings')
-  await page.getByRole('slider', { name: '화면 글자 크기' }).press('End')
+  await page
+    .getByRole('button', { name: '아주 크게, 200퍼센트', exact: true })
+    .click()
   await page.goto('/home')
   await page.evaluate(() => document.fonts.ready)
   const layout = await page.evaluate(() => ({

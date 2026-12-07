@@ -76,8 +76,18 @@ export function useAssistedNavigation(
             .map((label) => label.textContent)
             .join(' ')
         : ''
+    const groupLabel = (
+      node.closest('[role="group"]')?.getAttribute('aria-labelledby') ?? ''
+    )
+      .split(' ')
+      .map((id) => document.getElementById(id)?.textContent ?? '')
+      .join(' ')
+      .trim()
     const name =
-      labelled || node.getAttribute('aria-label') || labels || node.innerText
+      labelled ||
+      node.getAttribute('aria-label') ||
+      labels ||
+      [groupLabel, node.innerText].filter(Boolean).join(', ')
     const state =
       node.getAttribute('aria-valuetext') ||
       (node instanceof HTMLInputElement &&
@@ -89,7 +99,11 @@ export function useAssistedNavigation(
           ? '켜짐'
           : node.getAttribute('aria-checked') === 'false'
             ? '꺼짐'
-            : '')
+            : node.getAttribute('aria-pressed') === 'true'
+              ? '선택됨'
+              : node.getAttribute('aria-pressed') === 'false'
+                ? '선택 안 됨'
+                : '')
     if (name?.trim())
       announce(
         [name.trim().replace(/\s+/g, ' '), state]

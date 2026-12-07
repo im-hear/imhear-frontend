@@ -41,11 +41,14 @@ test('profile reflects independent viewing settings, reflows and passes theme ac
 }) => {
   await page.goto('/settings')
   await page.getByRole('button', { name: '음성 모드', exact: true }).click()
-  await page
-    .getByRole('checkbox', { name: '다음 방문에도 첫 조작 안내 보기' })
-    .uncheck()
   await page.getByRole('button', { name: '안내를 확인했어요' }).click()
-  await page.getByRole('slider', { name: '화면 글자 크기' }).press('End')
+  await page
+    .getByRole('group', { name: '첫 조작 안내' })
+    .getByRole('button', { name: '필요할 때', exact: true })
+    .click()
+  await page
+    .getByRole('button', { name: '아주 크게, 200퍼센트', exact: true })
+    .click()
   for (const theme of [
     '기본 밝고 차분하게',
     '밝은 고대비 또렷한 글자와 경계',

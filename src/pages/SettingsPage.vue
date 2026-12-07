@@ -1,32 +1,14 @@
 <script setup lang="ts">
 import { useRoute } from 'vue-router'
-import { computed } from 'vue'
 import ModeSwitch from '../components/ModeSwitch.vue'
 import AppIcon from '../components/AppIcon.vue'
-import AudioStopButton from '../components/AudioStopButton.vue'
+import FontSizeControl from '../components/FontSizeControl.vue'
+import SettingChoice from '../components/SettingChoice.vue'
 import PwaInstall from '../components/PwaInstall.vue'
 import { preferences, updatePreferences } from '../composables/preferences'
 import { stopAudio } from '../composables/audio'
 import { showToast } from '../composables/toast'
 const route = useRoute()
-const fontSteps = [
-  { value: 1, label: '기본', percent: '100' },
-  { value: 1.125, label: '조금 크게', percent: '112.5' },
-  { value: 1.25, label: '크게', percent: '125' },
-  { value: 1.5, label: '더 크게', percent: '150' },
-  { value: 2, label: '아주 크게', percent: '200' },
-] as const
-const fontIndex = computed(() =>
-  Math.max(
-    0,
-    fontSteps.findIndex((step) => step.value === preferences.fontScale),
-  ),
-)
-const fontStep = computed(() => fontSteps[fontIndex.value]!)
-function changeFontScale(event: Event) {
-  const step = fontSteps[Number((event.target as HTMLInputElement).value)]
-  if (step) updatePreferences({ fontScale: step.value })
-}
 function toggleAudioSetting(key: 'speech' | 'sound') {
   updatePreferences({ [key]: !preferences[key] })
   stopAudio()
@@ -51,6 +33,10 @@ function toggleVoiceShortcut() {
     { title: '음성 호출', icon: 'Settings' },
   )
 }
+function changeNarration(key: 'screenReader' | 'focusSpeech', value: boolean) {
+  updatePreferences({ [key]: value })
+  stopAudio()
+}
 const themes = [
   { value: 'default', label: '기본', note: '밝고 차분하게' },
   { value: 'light', label: '밝은 고대비', note: '또렷한 글자와 경계' },
@@ -68,45 +54,10 @@ const themes = [
       <h2>이용 모드</h2>
       <ModeSwitch />
     </section>
-    <section class="panel">
+    <section class="panel font-size-panel">
       <h2>글자 크기</h2>
-      <div class="font-scale-control">
-        <label for="font-scale" class="font-scale-label"
-          ><span>화면 글자 크기</span
-          ><output
-            for="font-scale"
-            class="font-scale-current"
-            aria-hidden="true"
-            >{{ fontStep.percent }}%</output
-          ></label
-        >
-        <input
-          id="font-scale"
-          class="font-scale-slider"
-          type="range"
-          min="0"
-          max="4"
-          step="1"
-          :value="fontIndex"
-          :aria-valuetext="`${fontStep.label}, ${fontStep.percent}퍼센트`"
-          aria-describedby="font-scale-help"
-          :style="{ '--range-fill': `${fontIndex * 25}%` }"
-          @input="changeFontScale"
-          @change="
-            showToast(`글자 크기를 ${fontStep.percent}%로 변경했어요.`, {
-              title: '보기 설정',
-              icon: 'Settings',
-            })
-          "
-        />
-        <div class="font-scale-limits" aria-hidden="true">
-          <span>기본 100%</span><span>아주 크게 200%</span>
-        </div>
-        <p id="font-scale-help" class="fine-print">
-          가로 바를 움직이거나 방향키로 5단계를 조절해요.
-        </p>
-      </div>
-      <div class="type-preview">
+      <FontSizeControl />
+      <div v-if="preferences.mode !== 'voice'" class="type-preview">
         <span>지금 보고 있는 가격</span><strong class="numeric">72,300원</strong
         ><span class="price-up">상승 +1.26%</span>
       </div>
@@ -121,6 +72,7 @@ const themes = [
           @click="changeTheme(theme)"
         >
           <span
+            v-if="preferences.mode !== 'voice'"
             class="theme-preview"
             aria-hidden="true"
             :class="`theme-preview--${theme.value}`"
@@ -141,7 +93,14 @@ const themes = [
             페이지 제목을 읽어요. 화면읽기와 음성이 겹치면 꺼주세요.
           </p>
         </div>
+        <SettingChoice
+          v-if="preferences.mode === 'voice'"
+          :value="preferences.speech"
+          labelledby="tts-label"
+          @change="toggleAudioSetting('speech')"
+        />
         <button
+          v-else
           class="switch"
           type="button"
           role="switch"
@@ -158,7 +117,14 @@ const themes = [
           <strong id="sound-label">차트 효과음</strong>
           <p id="sound-help">직접 차트를 탐색할 때 변화를 소리로 알려줘요.</p>
         </div>
+        <SettingChoice
+          v-if="preferences.mode === 'voice'"
+          :value="preferences.sound"
+          labelledby="sound-label"
+          @change="toggleAudioSetting('sound')"
+        />
         <button
+          v-else
           class="switch"
           type="button"
           role="switch"
@@ -170,7 +136,6 @@ const themes = [
           <span />
         </button>
       </div>
-      <AudioStopButton class="full-width" label="재생 중인 소리 모두 중지" />
     </section>
     <section class="panel">
       <h2>음성 호출</h2>
@@ -182,7 +147,14 @@ const themes = [
             있어요.
           </p>
         </div>
+        <SettingChoice
+          v-if="preferences.mode === 'voice'"
+          :value="preferences.tripleTap"
+          labelledby="triple-tap-label"
+          @change="toggleVoiceShortcut"
+        />
         <button
+          v-else
           class="switch"
           type="button"
           role="switch"
@@ -193,6 +165,62 @@ const themes = [
         >
           <span />
         </button>
+      </div>
+    </section>
+    <section
+      id="voice-controls"
+      class="panel"
+      aria-labelledby="voice-controls-title"
+    >
+      <h2 id="voice-controls-title">조작·화면읽기</h2>
+      <div class="setting-row">
+        <div>
+          <strong id="reader-label">안내 방식</strong>
+          <p>화면읽기를 선택하면 앱의 자동 낭독을 꺼요.</p>
+        </div>
+        <SettingChoice
+          :value="preferences.screenReader"
+          labelledby="reader-label"
+          enabled-label="화면읽기"
+          disabled-label="앱 음성"
+          @change="changeNarration('screenReader', $event)"
+        />
+      </div>
+      <div class="setting-row">
+        <div>
+          <strong id="focus-speech-label">초점 이동 시 항목 읽기</strong>
+          <p>선택한 항목 이름을 읽어요. 비밀번호는 읽지 않아요.</p>
+        </div>
+        <SettingChoice
+          :value="preferences.focusSpeech"
+          labelledby="focus-speech-label"
+          :disabled="preferences.screenReader"
+          @change="changeNarration('focusSpeech', $event)"
+        />
+      </div>
+      <div class="setting-row">
+        <div>
+          <strong id="assisted-label">앱 보조 탐색</strong>
+          <p>방향키·스와이프 영역·이전/다음 버튼으로 이동해요.</p>
+        </div>
+        <SettingChoice
+          :value="preferences.assistedNavigation"
+          labelledby="assisted-label"
+          :disabled="preferences.screenReader"
+          enabled-label="보조 탐색"
+          disabled-label="기본 조작"
+          @change="updatePreferences({ assistedNavigation: $event })"
+        />
+      </div>
+      <div class="setting-row">
+        <div><strong id="auto-help-label">첫 조작 안내</strong></div>
+        <SettingChoice
+          :value="preferences.autoHelp"
+          labelledby="auto-help-label"
+          enabled-label="매번 안내"
+          disabled-label="필요할 때"
+          @change="updatePreferences({ autoHelp: $event })"
+        />
       </div>
     </section>
     <PwaInstall v-if="route.name !== 'setup'" />

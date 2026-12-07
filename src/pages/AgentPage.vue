@@ -84,7 +84,9 @@ onBeforeUnmount(() => {
     <div class="agent-page-header">
       <div>
         <h1>투자 에이전트</h1>
-        <span class="section-caption">대화와 도구 실행</span>
+        <span v-if="preferences.mode !== 'voice'" class="section-caption"
+          >대화와 도구 실행</span
+        >
       </div>
       <button
         class="button button-secondary button-small"
@@ -95,7 +97,11 @@ onBeforeUnmount(() => {
     </div>
     <div class="conversation">
       <div v-if="!messages.length" class="chat-welcome">
-        <ThreeDIcon kind="agent" :size="148" />
+        <ThreeDIcon
+          v-if="preferences.mode !== 'voice'"
+          kind="agent"
+          :size="148"
+        />
         <h2>무엇이 궁금하세요?</h2>
         <div class="suggested-prompts">
           <button
@@ -133,8 +139,14 @@ onBeforeUnmount(() => {
             :key="tool.title"
             class="tool-card"
           >
-            <details open>
-              <summary>
+            <component
+              :is="preferences.mode === 'voice' ? 'div' : 'details'"
+              :open="preferences.mode !== 'voice' ? true : undefined"
+            >
+              <component
+                :is="preferences.mode === 'voice' ? 'div' : 'summary'"
+                class="tool-heading"
+              >
                 <AppIcon
                   :name="
                     tool.state === 'running'
@@ -157,12 +169,12 @@ onBeforeUnmount(() => {
                         ? '중지됨'
                         : '연결 필요'
                 }}</span>
-              </summary>
+              </component>
               <p>{{ tool.detail }}</p>
               <span class="section-caption">{{
                 tool.sample ? '검증용 재생 데이터 · 실제 시세 아님' : ''
               }}</span>
-            </details>
+            </component>
           </div>
           <p v-if="message.answer" class="answer-text">{{ message.answer }}</p>
           <RouterLink

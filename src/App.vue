@@ -115,6 +115,7 @@ const navigation = [
   { to: '/settings', label: '설정', icon: 'Settings' },
 ] as const
 watchEffect(() => {
+  document.documentElement.dataset.mode = preferences.mode
   document.documentElement.dataset.theme = preferences.theme
   document.documentElement.dataset.largeText = String(
     preferences.fontScale >= 1.5,
@@ -256,7 +257,11 @@ watch(
       to="/agent?voice=1"
       class="agent-fab"
       aria-label="투자 에이전트"
-      ><span class="fab-icon"><ThreeDIcon kind="agent" :size="48" /></span
+      ><span class="fab-icon"
+        ><AppIcon
+          v-if="preferences.mode === 'voice'"
+          name="Mic"
+          :size="26" /><ThreeDIcon v-else kind="agent" :size="48" /></span
       ><span class="fab-full-label" aria-hidden="true"
         >투자 에이전트</span
       ></RouterLink
