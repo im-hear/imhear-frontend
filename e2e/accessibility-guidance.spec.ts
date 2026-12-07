@@ -96,6 +96,7 @@ test('voice help can be reopened and restores focus without changing other prefe
   await guide
     .getByRole('checkbox', { name: '화면읽기를 사용하고 있어요' })
     .check()
+  await guide.getByText('음성·탐색 설정', { exact: true }).click()
   await expect(
     guide.getByRole('checkbox', { name: '앱 보조 탐색 사용' }),
   ).toBeDisabled()
@@ -261,7 +262,7 @@ test('initial lazy page loading does not replace focus already chosen in the she
     const home = page.getByRole('link', { name: 'ImHear 홈', exact: true })
     await home.focus()
     await expect(
-      page.getByRole('heading', { name: 'KIS 모의계좌 연결 준비 중' }),
+      page.getByRole('heading', { name: '내 계좌', exact: true }),
     ).toBeVisible()
     await expect(home).toBeFocused()
   } finally {

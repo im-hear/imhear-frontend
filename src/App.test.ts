@@ -46,7 +46,7 @@ describe('application bootstrap', () => {
       expect(preferences.theme).toBe('dark')
       expect(voice?.getAttribute('aria-pressed')).toBe('true')
       expect(host.querySelectorAll('main h1')).toHaveLength(1)
-      expect(host.textContent).toContain('KIS 모의계좌 연결 준비 중')
+      expect(host.textContent).toContain('모의계좌 · 미연결')
       expect(host.textContent).not.toContain('1,000,000')
     } finally {
       app.unmount()

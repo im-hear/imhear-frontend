@@ -41,12 +41,11 @@ function adjust(amount: number) {
   <div v-if="route.name === 'orders'" class="page">
     <div class="page-heading">
       <h1>주문·체결 내역</h1>
-      <p>서버에서 확정한 결과를 이곳에서 확인해요.</p>
     </div>
     <section class="panel empty-state">
       <ThreeDIcon kind="wallet" :size="136" />
       <h2>아직 연결된 거래 내역이 없어요</h2>
-      <p>지금은 화면 미리보기예요.<br />주문을 접수하거나 체결하지 않았어요.</p>
+      <p>모의계좌 연결 전이에요.</p>
       <RouterLink to="/search" class="button button-primary"
         >종목 살펴보기</RouterLink
       >
@@ -57,8 +56,8 @@ function adjust(amount: number) {
       ><AppIcon name="ArrowLeft" :size="20" />종목으로 돌아가기</RouterLink
     >
     <div class="page-heading">
-      <h1>{{ stock.name }} 모의 {{ side }}</h1>
-      <p>주문 내용을 확인하는 단계예요.<br />아직 주문이 실행되지 않아요.</p>
+      <h1>{{ stock.name }} {{ side }}</h1>
+      <span class="badge">모의계좌 · 미연결</span>
     </div>
     <section class="panel">
       <div class="section-heading">
@@ -111,12 +110,11 @@ function adjust(amount: number) {
         </div>
         <div>
           <dt>거래 방식</dt>
-          <dd>모의 {{ side }} 초안</dd>
+          <dd>{{ side }} 주문 초안</dd>
         </div>
       </dl>
       <p class="fine-print">
-        수수료·거래 정책은 서버 연결 후 확인해요. 표시 금액은 예시 가격 ×
-        수량이에요.
+        예시 가격으로 계산한 금액이며, 수수료는 포함하지 않았어요.
       </p>
       <button
         type="button"
@@ -130,10 +128,7 @@ function adjust(amount: number) {
       <AppIcon name="ShieldCheck" />
       <div>
         <h2>내 승인이 있어야 진행돼요</h2>
-        <p>
-          현재는 서버 미연결로 주문을 제출할 수 없어요. 실제 잔고나 체결 내역은
-          변경되지 않아요.
-        </p>
+        <p>주문 연결 전이에요. 주문은 전송되지 않아요.</p>
       </div>
     </section>
     <BaseDialog
@@ -164,8 +159,7 @@ function adjust(amount: number) {
         </div>
       </dl>
       <p class="status-notice">
-        예시 시세와 서버 미연결 상태에서는 승인할 수 없어요. 주문은 제출되지
-        않았어요.
+        예시 가격이에요. 주문 연결 전에는 승인할 수 없어요.
       </p>
       <button class="button button-primary full-width" disabled>
         서버 연결 후 승인 가능</button

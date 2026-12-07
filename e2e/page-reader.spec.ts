@@ -46,7 +46,7 @@ test('page reading uses a floating toast that disappears without stopping narrat
   await page.goto('/home')
   await page.clock.install()
   const heading = page.getByRole('heading', {
-    name: 'KIS 모의계좌 연결 준비 중',
+    name: '내 계좌',
     exact: true,
   })
   const before = await heading.boundingBox()
@@ -186,8 +186,8 @@ test('reads a full signup snapshot through the last line without reading entered
       window as unknown as { __pageSpeech: { spoken: string[] } }
     ).__pageSpeech.spoken.join(' '),
   )
-  expect(text).toContain('ImHear와 함께 시작해요')
-  expect(text).toContain('로그인 없이 미리보기')
+  expect(text).toContain('회원가입')
+  expect(text).toContain('로그인 없이 둘러보기')
   expect(text).not.toContain('PrivatePassword!')
   expect(text).not.toContain('private@example.test')
   await expect(

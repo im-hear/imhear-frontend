@@ -216,22 +216,16 @@ function refreshQuote() {
       <AppIcon name="CircleAlert" />
       <div>
         <h2>{{ statusLabel }}</h2>
-        <p v-if="quote?.sample">
-          검증용으로 재생한 데이터이며 실제 시세가 아니에요.
-        </p>
+        <p v-if="quote?.sample">예시 시세예요.</p>
         <p v-else-if="quote?.source === 'kis-rest-price'">
-          실제 KIS 조회 결과예요. 조회 시각은 체결 시각과 다르며, 실시간 시세
-          여부는 확인되지 않았어요.
+          조회한 시세예요. 체결 기준 시각이 없어 실시간 여부는 확인할 수 없어요.
         </p>
         <p v-else-if="quote">
           마지막 확인 {{ date }}
           {{ formatTime(quote.asOf ?? quote.receivedAt) }}. 화면의 가격 기준
           시각을 확인해주세요.
         </p>
-        <p v-else>
-          아직 표시할 최신 시세를 확인하지 못했어요. 예시 가격으로 대신하지
-          않아요.
-        </p>
+        <p v-else>시세를 불러오지 못했어요. 잠시 후 다시 확인해주세요.</p>
       </div>
     </section>
     <section class="panel chart-panel">
@@ -265,11 +259,11 @@ function refreshQuote() {
             period === '1주'
               ? '마지막 시세 기준 최근 7일 · 60분 간격'
               : '마지막 시세 기준 최근 24시간 · 1분 간격'
-          }}. 수집된 구간만 표시하며 완전한 이력은 미확인이에요.
+          }}
+          · 수집된 구간만 표시해요.
         </p>
         <p v-if="chart?.source === 'kis-rest-minute'" class="section-caption">
-          KIS 제공 분봉 · 최근 최대 30개. 현재가와 차트의 기준 시각·거래 구간이
-          다를 수 있어요.
+          분봉과 현재가의 기준 시각이 다를 수 있어요.
         </p>
         <section class="status-notice" aria-labelledby="trend-title">
           <AppIcon name="ChartNoAxesCombined" />
@@ -378,8 +372,8 @@ function refreshQuote() {
     </section>
     <section class="order-entry panel">
       <div>
-        <strong>KIS 모의투자</strong>
-        <p>계좌·주문 연결을 준비하고 있어요. 현재는 시세만 조회할 수 있어요.</p>
+        <strong>모의계좌 · 미연결</strong>
+        <p>계좌 연결 후 주문할 수 있어요.</p>
       </div>
       <div class="button-row">
         <button class="button button-secondary" disabled>모의 매도</button

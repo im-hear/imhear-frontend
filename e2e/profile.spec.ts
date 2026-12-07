@@ -24,7 +24,7 @@ test('header profile opens a guest account page with working destinations', asyn
   ).toHaveAttribute('href', '/signup')
   const main = page.getByRole('main')
   for (const [name, path] of [
-    ['내 모의자산', '/assets'],
+    ['내 자산', '/assets'],
     ['관심 종목', '/watchlist'],
     ['주문·체결 내역', '/orders'],
     ['보기 설정', '/settings'],

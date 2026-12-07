@@ -42,7 +42,7 @@ test('viewing settings persist independently through the landing to home flow', 
     page.getByRole('button', { name: '음성 모드', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: /어두운 고대비/ }).click()
-  await page.getByRole('link', { name: '로그인 없이 미리보기' }).click()
+  await page.getByRole('link', { name: '로그인 없이 둘러보기' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await page.getByRole('button', { name: '큰 글씨 모드', exact: true }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')

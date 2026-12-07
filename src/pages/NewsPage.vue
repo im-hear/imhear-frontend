@@ -17,15 +17,12 @@ const article = computed(() => news.find((item) => item.id === route.params.id))
       <article class="panel article-detail">
         <span class="badge">교육용 예시 · {{ article.category }}</span>
         <h1>{{ article.title }}</h1>
-        <p class="section-caption">ImHear 화면 예시 · {{ article.minutes }}</p>
+        <p class="section-caption">{{ article.minutes }}</p>
         <ThreeDIcon kind="news" :size="168" />
         <p class="article-body">{{ article.summary }}</p>
         <div class="status-notice">
           <AppIcon name="CircleHelp" />
-          <p>
-            실제 발행된 뉴스·공시가 아니에요. 원문과 AI 요약은 데이터 연결 후
-            제공해요.
-          </p>
+          <p>실제 뉴스·공시가 아닌 화면 예시예요.</p>
         </div>
       </article></template
     ><template v-else-if="route.name === 'article'"
@@ -36,7 +33,6 @@ const article = computed(() => news.find((item) => item.id === route.params.id))
     ><template v-else
       ><div class="page-heading">
         <h1>뉴스·공시</h1>
-        <p>종목의 흐름을 이해하는 데 필요한 이야기</p>
       </div>
       <div class="underline-tabs" role="group" aria-label="자료 종류">
         <button
@@ -52,8 +48,8 @@ const article = computed(() => news.find((item) => item.id === route.params.id))
         <div class="news-intro">
           <ThreeDIcon kind="news" :size="100" />
           <div>
-            <h2>오늘은 하나씩 알아가요</h2>
-            <p>쉽게 읽는 투자 기초 · 교육용 예시</p>
+            <h2>투자 기초</h2>
+            <p>예시 콘텐츠</p>
           </div>
         </div>
         <RouterLink
@@ -66,7 +62,6 @@ const article = computed(() => news.find((item) => item.id === route.params.id))
               >{{ item.category }} · {{ item.minutes }}</span
             >
             <h3>{{ item.title }}</h3>
-            <span class="section-caption">화면 예시</span>
           </div>
           <AppIcon name="ChevronRight"
         /></RouterLink>
@@ -74,10 +69,7 @@ const article = computed(() => news.find((item) => item.id === route.params.id))
       <section v-else class="panel empty-state">
         <ThreeDIcon kind="news" :size="144" />
         <h2>{{ tab }} 연결을 준비하고 있어요</h2>
-        <p>
-          출처와 공개 시각이 확인된 자료를 제공할 예정이에요. 아직 수집된 실제
-          자료는 없어요.
-        </p>
+        <p>아직 수집된 자료가 없어요.</p>
         <button class="button button-secondary" @click="tab = '투자 이야기'">
           투자 이야기 살펴보기
         </button>

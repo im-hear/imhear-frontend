@@ -97,10 +97,6 @@ onBeforeUnmount(() => {
       <div v-if="!messages.length" class="chat-welcome">
         <ThreeDIcon kind="agent" :size="148" />
         <h2>무엇이 궁금하세요?</h2>
-        <p>
-          종목 살펴보기부터 모의주문 초안까지.<br />확인한 정보로, 이해하기 쉽게
-          도와드려요.
-        </p>
         <div class="suggested-prompts">
           <button
             v-for="(text, index) in suggested"
