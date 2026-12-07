@@ -90,7 +90,7 @@ test('mode changes announce a toast and only the first voice switch opens help',
   await expect(help).toHaveCount(0)
 })
 
-test('header captions stay on one row and help lives inside voice mode, with agent still floating', async ({
+test('header captions stay on one row and equal mode buttons share a row with help, with agent still floating', async ({
   page,
 }) => {
   await speechFixture(page)
@@ -106,9 +106,21 @@ test('header captions stay on one row and help lives inside voice mode, with age
     ).toBeVisible()
     await expect(
       page
-        .locator('.mode-voice-choice--voice')
+        .locator('.mode-switch')
         .getByRole('button', { name: '조작 도움말', exact: true }),
     ).toBeVisible()
+    const modeButtons = page.locator('.mode-switch button[aria-pressed]')
+    const modeBounds = await modeButtons.evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const { width, top } = button.getBoundingClientRect()
+        return { width, top }
+      }),
+    )
+    expect(modeBounds).toHaveLength(2)
+    expect(Math.abs(modeBounds[0]!.width - modeBounds[1]!.width)).toBeLessThan(
+      1,
+    )
+    expect(modeBounds[0]!.top).toBe(modeBounds[1]!.top)
     await expect(
       header.getByRole('button', { name: '조작 도움말', exact: true }),
     ).toHaveCount(0)
@@ -151,6 +163,36 @@ test('header captions stay on one row and help lives inside voice mode, with age
         () => document.documentElement.scrollWidth <= innerWidth + 1,
       ),
     ).toBe(true)
+  }
+})
+
+test('mode buttons keep equal widths at 200 percent text size on home and settings', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'imhear.preferences.v1',
+      JSON.stringify({ mode: 'large', fontScale: 2, speech: false }),
+    )
+  })
+  for (const route of ['/home', '/settings']) {
+    await page.goto(route)
+    for (const width of [320, 390, 1440]) {
+      await page.setViewportSize({ width, height: 960 })
+      const control = page.getByRole('group', { name: '이용 모드' })
+      const bounds = await control.locator('button').evaluateAll((buttons) =>
+        buttons.map((button) => {
+          const { width, top, right } = button.getBoundingClientRect()
+          return { width, top, right }
+        }),
+      )
+      expect(bounds).toHaveLength(3)
+      expect(Math.abs(bounds[0]!.width - bounds[1]!.width)).toBeLessThan(1)
+      expect(bounds[0]!.top).toBe(bounds[1]!.top)
+      expect(bounds[1]!.top).toBe(bounds[2]!.top)
+      expect(bounds[2]!.width).toBeGreaterThanOrEqual(48)
+      expect(bounds[2]!.right).toBeLessThanOrEqual(width)
+    }
   }
 })
 

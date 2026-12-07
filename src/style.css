@@ -683,17 +683,16 @@ html[data-large-text='true'] .profile-row-icon {
   display: none;
 }
 .mode-switch {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
   gap: 4px;
   padding: 5px;
   border-radius: 14px;
   background: var(--soft);
-  flex-wrap: wrap;
 }
 .mode-voice-choice {
   display: flex;
   align-items: stretch;
-  flex: 1 1 7.5rem;
   min-width: 0;
   gap: 4px;
 }

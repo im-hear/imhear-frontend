@@ -22,8 +22,9 @@ import AppIcon from './AppIcon.vue'
         @click="updatePreferences({ mode: 'voice' })"
       >
         <span>음성 모드</span
-        ><AppIcon name="Check" :size="16" class="choice-check" /></button
-      ><OperationHelpButton />
+        ><AppIcon name="Check" :size="16" class="choice-check" />
+      </button>
     </div>
+    <OperationHelpButton />
   </div>
 </template>
