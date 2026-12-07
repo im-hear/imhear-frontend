@@ -16,6 +16,7 @@ import AccessibilityHelp from './components/AccessibilityHelp.vue'
 import AudioStopButton from './components/AudioStopButton.vue'
 import PageReaderButton from './components/PageReaderButton.vue'
 import AppToast from './components/AppToast.vue'
+import PwaStatus from './components/PwaStatus.vue'
 import {
   toastNotice as toast,
   toastTrigger,
@@ -247,6 +248,7 @@ watch(
           </button>
         </div>
       </section>
+      <PwaStatus />
       <RouterView />
     </main>
     <RouterLink

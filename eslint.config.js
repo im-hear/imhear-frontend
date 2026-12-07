@@ -4,7 +4,15 @@ import ts from 'typescript-eslint'
 import prettier from 'eslint-config-prettier'
 
 export default ts.config(
-  { ignores: ['dist/**', 'coverage/**'] },
+  {
+    ignores: [
+      'dist/**',
+      'coverage/**',
+      'test-results/**',
+      'test-results-pwa/**',
+      'playwright-report/**',
+    ],
+  },
   js.configs.recommended,
   ...ts.configs.recommended,
   ...vue.configs['flat/recommended'],

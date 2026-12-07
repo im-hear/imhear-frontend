@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import ModeSwitch from '../components/ModeSwitch.vue'
 import AppIcon from '../components/AppIcon.vue'
 import AudioStopButton from '../components/AudioStopButton.vue'
+import PwaInstall from '../components/PwaInstall.vue'
 import { preferences, updatePreferences } from '../composables/preferences'
 import { stopAudio } from '../composables/audio'
 import { showToast } from '../composables/toast'
@@ -62,16 +63,10 @@ const themes = [
       <h1>
         {{ route.name === 'setup' ? '나에게 편한 화면으로' : '보기 설정' }}
       </h1>
-      <p>글자, 대비, 소리를 각각 조절해보세요.<br />언제든 바꿀 수 있어요.</p>
     </div>
     <section class="panel">
       <h2>이용 모드</h2>
-      <p class="section-caption">두 모드에서 같은 정보와 기능을 이용해요.</p>
       <ModeSwitch />
-      <p class="setting-help">
-        음성 모드에서도 휴대폰 화면 읽기 기능의 기본 탐색을 그대로 사용할 수
-        있어요.
-      </p>
     </section>
     <section class="panel">
       <h2>글자 크기</h2>
@@ -143,8 +138,7 @@ const themes = [
         <div>
           <strong id="tts-label">페이지 음성 안내</strong>
           <p id="tts-help">
-            이동한 페이지의 제목을 읽어요. 화면 읽기 기능과 겹치면 꺼주세요.
-            직접 누르는 읽기 버튼은 별도로 사용할 수 있어요.
+            페이지 제목을 읽어요. 화면읽기와 음성이 겹치면 꺼주세요.
           </p>
         </div>
         <button
@@ -184,8 +178,8 @@ const themes = [
         <div>
           <strong id="triple-tap-label">세 번 터치로 음성 호출</strong>
           <p id="triple-tap-help">
-            투자 에이전트 화면의 글자나 빈 곳을 빠르게 세 번 터치해요. 화면 읽기
-            기능을 사용할 때는 음성 대화 버튼으로도 시작할 수 있어요.
+            에이전트 화면을 빠르게 세 번 터치해요. 음성 대화 버튼도 사용할 수
+            있어요.
           </p>
         </div>
         <button
@@ -201,9 +195,9 @@ const themes = [
         </button>
       </div>
     </section>
+    <PwaInstall v-if="route.name !== 'setup'" />
     <section v-if="route.name !== 'setup'" class="panel">
       <h2>내 계정</h2>
-      <p class="muted">현재 미리보기로 이용하고 있어요.</p>
       <RouterLink class="setting-link" to="/profile"
         >내 프로필 <AppIcon name="ChevronRight"
       /></RouterLink>
@@ -219,11 +213,9 @@ const themes = [
       <RouterLink to="/login" class="button button-primary full-width"
         >이 설정으로 계속하기 <AppIcon name="ArrowRight" /></RouterLink
       ><RouterLink to="/home" class="text-button"
-        >로그인 없이 미리보기</RouterLink
+        >로그인 없이 둘러보기</RouterLink
       >
     </div>
-    <p class="fine-print">
-      보기 설정은 이 기기에 저장돼요. 계정·비밀번호·대화 내용은 저장하지 않아요.
-    </p>
+    <p class="fine-print">보기 설정은 이 기기에 저장돼요.</p>
   </div>
 </template>
