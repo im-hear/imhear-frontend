@@ -53,11 +53,12 @@ export default defineConfig({
         ],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: '/index.html',
+        // Only this UI query may use the shell; unknown/auth query strings stay network-only.
+        navigateFallbackAllowlist: [/^[^?]*$/, /^\/agent\?voice=1$/],
         navigateFallbackDenylist: [
           /^\/api(?:\/|$)/,
           /^\/(?:oauth2|webauthn)(?:\/|$)/,
           /^\/login\/(?:oauth2|webauthn)(?:\/|$)/,
-          /\?/,
         ],
         ignoreURLParametersMatching: [],
         cleanupOutdatedCaches: true,

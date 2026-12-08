@@ -74,6 +74,64 @@ test('production shell and lazy pages open offline with valid icons', async ({
   await page.screenshot({ path: testInfo.outputPath('pwa-offline.png') })
 })
 
+test('agent voice query keeps the offline shell on reload and direct navigation', async ({
+  page,
+  context,
+}) => {
+  await start(page)
+  await page.goto('/agent?voice=1')
+  await expect(
+    page.getByRole('heading', { name: '투자 에이전트', exact: true }),
+  ).toBeVisible()
+  await context.setOffline(true)
+  await page.reload()
+  await expect(
+    page.getByRole('heading', { name: '투자 에이전트', exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByText('인터넷 연결이 끊겼어요', { exact: true }),
+  ).toBeVisible()
+  const direct = await context.newPage()
+  await direct.goto('/agent?voice=1')
+  await expect(
+    direct.getByRole('heading', { name: '투자 에이전트', exact: true }),
+  ).toBeVisible()
+  await expect(
+    direct.getByText('인터넷 연결이 끊겼어요', { exact: true }),
+  ).toBeVisible()
+  await direct.close()
+})
+
+test('offline fallback excludes private paths and unapproved query combinations', async ({
+  page,
+  context,
+}) => {
+  await start(page)
+  await context.setOffline(true)
+  for (const path of [
+    '/agent?voice=1&token=PWA_TEST_PRIVATE',
+    '/agent?token=PWA_TEST_PRIVATE&voice=1',
+    '/agent?voice=1&code=PWA_TEST_PRIVATE',
+    '/agent?voice=1&unknown=1',
+    '/agent?voice=1&voice=1',
+    '/agent?voice=0',
+    '/agent?%76oice=1',
+    '/profile?voice=1',
+    '/reset-password?token=PWA_TEST_PRIVATE',
+    '/api/v1/account?voice=1',
+    '/oauth2/authorization/google?voice=1',
+    '/login/oauth2/code/google?code=PWA_TEST_PRIVATE',
+    '/webauthn/register?voice=1',
+  ]) {
+    const denied = await context.newPage()
+    try {
+      await expect(denied.goto(path), path).rejects.toThrow()
+    } finally {
+      await denied.close()
+    }
+  }
+})
+
 test('browser installation requirements pass outside incognito mode', async ({
   browserName,
 }, testInfo) => {
