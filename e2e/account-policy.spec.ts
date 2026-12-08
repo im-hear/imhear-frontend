@@ -41,9 +41,11 @@ test('unconnected account never renders invented balances or holdings', async ({
     await expect(page.locator('main')).not.toContainText('927,700')
     await expect(page.locator('main')).not.toContainText('1,000,000')
     await expect(page.locator('main')).toContainText(
-      path === '/home'
-        ? '잔액과 보유 종목은 계좌 연결 후 확인할 수 있어요.'
-        : '계좌를 연결하면 잔액과 보유 종목을 확인할 수 있어요.',
+      '계좌를 연결하면 잔액과 보유 종목을 확인할 수 있어요.',
     )
+    await expect(page.locator('.account-card')).toContainText(
+      '키움 공유 모의계좌',
+    )
+    await expect(page.locator('main')).not.toContainText('KIS 모의계좌')
   }
 })

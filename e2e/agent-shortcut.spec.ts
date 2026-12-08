@@ -126,14 +126,19 @@ test('three blank-area touches invoke the agent outside the agent page', async (
 test('account is an open card and decorative 3D positions match in both modes', async ({
   page,
 }) => {
+  // Compare settled layouts rather than two different page-entry animation frames.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/home')
-  await expect(page.locator('.account-card')).toHaveCount(0)
+  await expect(page.locator('.account-card')).toContainText(
+    '키움 공유 모의계좌',
+  )
   await page.goto('/assets')
   await expect(page.locator('.account-card')).toBeVisible()
   await expect(page.locator('.account-card details')).toHaveCount(0)
   await expect(page.locator('.account-card')).toContainText('모의계좌 · 미연결')
   await page.goto('/agent')
   await expect(page.locator('.chat-welcome .three-d--agent')).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
   const voice = await page
     .locator('.chat-welcome .three-d--agent')
     .boundingBox()
@@ -144,6 +149,7 @@ test('account is an open card and decorative 3D positions match in both modes', 
     .getByRole('link', { name: '홈', exact: true })
     .click()
   await page.locator('.agent-promo').click()
+  await page.evaluate(() => document.fonts.ready)
   const large = await page
     .locator('.chat-welcome .three-d--agent')
     .boundingBox()

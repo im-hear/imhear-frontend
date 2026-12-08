@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { stocks, news } from '../domain/market'
-import AccountConnection from '../components/HomeAccountConnection.vue'
+import AccountConnection from '../components/AccountConnection.vue'
 import ModeSwitch from '../components/ModeSwitch.vue'
 import ThreeDIcon from '../components/ThreeDIcon.vue'
 import StockList from '../components/StockList.vue'

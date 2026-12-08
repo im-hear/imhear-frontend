@@ -48,7 +48,7 @@ describe('application bootstrap', () => {
       expect(host.querySelectorAll('main h1')).toHaveLength(1)
       expect(
         host.querySelector('#account-connection-title')?.textContent,
-      ).toContain('모의계좌')
+      ).toContain('내 계좌')
       expect(host.textContent).not.toContain('1,000,000')
     } finally {
       app.unmount()
