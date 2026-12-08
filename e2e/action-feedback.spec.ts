@@ -98,7 +98,9 @@ test('settings feedback is transient while notification validation stays inline'
   await expect(page.locator('.page-reader-status')).toContainText(
     '어두운 고대비',
   )
-  await page.getByRole('slider', { name: '화면 글자 크기' }).press('End')
+  await page
+    .getByRole('button', { name: '아주 크게, 200퍼센트', exact: true })
+    .click()
   await expect(page.locator('.page-reader-status')).toContainText('200%')
   await page.goto('/notifications')
   await page.getByRole('button', { name: '알림 설정', exact: true }).click()

@@ -16,11 +16,7 @@ const submitted = ref(false)
 const signup = computed(() => route.name === 'signup')
 const recovery = computed(() => route.name === 'recover')
 const title = computed(() =>
-  signup.value
-    ? 'ImHear와 함께 시작해요'
-    : recovery.value
-      ? '비밀번호를 다시 설정해요'
-      : '다시 만나 반가워요',
+  signup.value ? '회원가입' : recovery.value ? '비밀번호 재설정' : '로그인',
 )
 const emailError = computed(() =>
   !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())
@@ -45,8 +41,7 @@ async function submit() {
       ?.focus()
     return
   }
-  message.value =
-    '인증 서버 연결을 준비하고 있어요. 입력 내용은 전송하거나 저장하지 않았어요. 미리보기로 계속 둘러볼 수 있어요.'
+  message.value = '인증 서버 연결 전이에요. 입력 내용은 전송되지 않았어요.'
   password.value = ''
   confirmation.value = ''
   submitted.value = false
@@ -73,7 +68,7 @@ watch(
       <p>
         {{
           signup
-            ? '편한 방법으로 가입하고, 나에게 맞는 투자를 연습해요.'
+            ? '이용할 계정을 만들어주세요.'
             : recovery
               ? '가입한 이메일을 입력해주세요.'
               : '편한 방법으로 로그인하고 이어가세요.'
@@ -83,12 +78,9 @@ watch(
     <aside v-if="signup" class="status-notice" aria-label="모의계좌 이용 안내">
       <AppIcon name="ShieldCheck" />
       <div>
-        <strong>KIS 모의계좌 이용 안내</strong>
+        <strong>키움 모의계좌</strong>
         <p>가입만으로 공유 계좌의 조회·주문 권한이 생기지 않아요.</p>
-        <p>
-          허용된 사용자는 하나의 KIS 모의계좌를 함께 사용해요. 별도 자금을
-          선택하거나 발급받지 않아요.
-        </p>
+        <p>개발 환경에서는 허용된 사용자만 공유 계좌를 이용해요.</p>
       </div>
     </aside>
     <template v-if="!recovery">
@@ -97,7 +89,7 @@ watch(
         {{
           socialLoginEnabled
             ? '카카오·Google로 간편하게 시작할 수 있어요.'
-            : '소셜 로그인 연결 준비 중 · 이메일 화면도 함께 제공해요.'
+            : '로그인 연결 전이에요.'
         }}
       </p>
       <p class="form-divider">
@@ -110,10 +102,7 @@ watch(
     <button
       v-if="!signup && !recovery"
       class="button button-secondary full-width"
-      @click="
-        message =
-          '패스키는 인증 서버와 서비스 도메인 연결 후 사용할 수 있어요. 이메일 로그인 화면도 함께 준비했어요.'
-      "
+      @click="message = '패스키 연결 전이에요.'"
     >
       <AppIcon name="ShieldCheck" />패스키로 로그인
     </button>
@@ -215,7 +204,7 @@ watch(
       >
     </div>
     <RouterLink to="/home" class="text-button full-width"
-      >로그인 없이 미리보기 <AppIcon name="ArrowRight" :size="18"
+      >로그인 없이 둘러보기 <AppIcon name="ArrowRight" :size="18"
     /></RouterLink>
   </div>
 </template>

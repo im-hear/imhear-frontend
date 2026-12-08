@@ -67,7 +67,7 @@ function checkTarget() {
         <div class="setting-row">
           <div>
             <strong id="trade-alert-label">주문·체결 알림</strong>
-            <p>서버에서 확정한 모의주문 결과</p>
+            <p>주문 접수와 체결 결과</p>
           </div>
           <button
             class="switch"
@@ -79,10 +79,7 @@ function checkTarget() {
             <span />
           </button>
         </div>
-        <p class="fine-print">
-          지금은 설정 화면 예시예요. 변경 값이 서버에 저장되거나 실제 알림이
-          발송되지는 않아요.
-        </p>
+        <p class="fine-print">알림 연결 전이에요. 설정은 저장되지 않아요.</p>
       </section>
       <section class="panel">
         <h2>목표 가격 알림</h2>

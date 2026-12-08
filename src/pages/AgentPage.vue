@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, ref } from 'vue'
+import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { createConversation } from '../composables/conversation'
 import { speak, stopAudio, stopAudioWithFeedback } from '../composables/audio'
@@ -9,6 +9,7 @@ import VoiceDialog from '../components/VoiceDialog.vue'
 import BrandMark from '../components/BrandMark.vue'
 import { createTripleTap } from '../composables/tripleTap'
 import { preferences } from '../composables/preferences'
+import { agentVoiceRequest } from '../composables/agentShortcut'
 const route = useRoute()
 const { messages, pending, send, stop, reset } = createConversation()
 const question = ref('')
@@ -16,8 +17,13 @@ const voiceOpen = ref(route.query.voice === '1')
 const voiceAutoStart = ref(voiceOpen.value)
 const tripleTap = createTripleTap(
   openVoice,
-  () => preferences.tripleTap && !voiceOpen.value && !pending.value,
+  () =>
+    preferences.tripleTap &&
+    !preferences.screenReader &&
+    !voiceOpen.value &&
+    !pending.value,
 )
+watch(agentVoiceRequest, openVoice)
 const input = ref<HTMLTextAreaElement>()
 const end = ref<HTMLElement>()
 const suggested = [
@@ -97,10 +103,6 @@ onBeforeUnmount(() => {
       <div v-if="!messages.length" class="chat-welcome">
         <ThreeDIcon kind="agent" :size="148" />
         <h2>무엇이 궁금하세요?</h2>
-        <p>
-          종목 살펴보기부터 모의주문 초안까지.<br />확인한 정보로, 이해하기 쉽게
-          도와드려요.
-        </p>
         <div class="suggested-prompts">
           <button
             v-for="(text, index) in suggested"
@@ -137,8 +139,14 @@ onBeforeUnmount(() => {
             :key="tool.title"
             class="tool-card"
           >
-            <details open>
-              <summary>
+            <component
+              :is="preferences.mode === 'voice' ? 'div' : 'details'"
+              :open="preferences.mode !== 'voice' ? true : undefined"
+            >
+              <component
+                :is="preferences.mode === 'voice' ? 'div' : 'summary'"
+                class="tool-heading"
+              >
                 <AppIcon
                   :name="
                     tool.state === 'running'
@@ -161,12 +169,12 @@ onBeforeUnmount(() => {
                         ? '중지됨'
                         : '연결 필요'
                 }}</span>
-              </summary>
+              </component>
               <p>{{ tool.detail }}</p>
               <span class="section-caption">{{
                 tool.sample ? '검증용 재생 데이터 · 실제 시세 아님' : ''
               }}</span>
-            </details>
+            </component>
           </div>
           <p v-if="message.answer" class="answer-text">{{ message.answer }}</p>
           <RouterLink

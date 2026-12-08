@@ -45,10 +45,7 @@ test('page reading uses a floating toast that disappears without stopping narrat
   await speechFixture(page)
   await page.goto('/home')
   await page.clock.install()
-  const heading = page.getByRole('heading', {
-    name: 'KIS 모의계좌 연결 준비 중',
-    exact: true,
-  })
+  const heading = page.locator('#account-connection-title')
   const before = await heading.boundingBox()
   await page
     .getByRole('button', { name: '화면 전체 읽기', exact: true })
@@ -72,7 +69,7 @@ test('page reading uses a floating toast that disappears without stopping narrat
   await expect(toast).toBeHidden()
 })
 
-test('mode changes announce a toast and always open help on an explicit voice switch', async ({
+test('mode changes announce a toast and only the first voice switch opens help', async ({
   page,
 }) => {
   await speechFixture(page)
@@ -90,10 +87,10 @@ test('mode changes announce a toast and always open help on an explicit voice sw
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: '큰 글씨 모드', exact: true }).click()
   await page.getByRole('button', { name: '음성 모드', exact: true }).click()
-  await expect(help).toBeVisible()
+  await expect(help).toHaveCount(0)
 })
 
-test('header captions stay on one row and help lives inside voice mode, with agent still floating', async ({
+test('header captions stay on one row and equal mode buttons share a row with help, with agent still floating', async ({
   page,
 }) => {
   await speechFixture(page)
@@ -109,9 +106,21 @@ test('header captions stay on one row and help lives inside voice mode, with age
     ).toBeVisible()
     await expect(
       page
-        .locator('.mode-voice-choice--voice')
+        .locator('.mode-switch')
         .getByRole('button', { name: '조작 도움말', exact: true }),
     ).toBeVisible()
+    const modeButtons = page.locator('.mode-switch button[aria-pressed]')
+    const modeBounds = await modeButtons.evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const { width, top } = button.getBoundingClientRect()
+        return { width, top }
+      }),
+    )
+    expect(modeBounds).toHaveLength(2)
+    expect(Math.abs(modeBounds[0]!.width - modeBounds[1]!.width)).toBeLessThan(
+      1,
+    )
+    expect(modeBounds[0]!.top).toBe(modeBounds[1]!.top)
     await expect(
       header.getByRole('button', { name: '조작 도움말', exact: true }),
     ).toHaveCount(0)
@@ -157,6 +166,36 @@ test('header captions stay on one row and help lives inside voice mode, with age
   }
 })
 
+test('mode buttons keep equal widths at 200 percent text size on home and settings', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'imhear.preferences.v1',
+      JSON.stringify({ mode: 'large', fontScale: 2, speech: false }),
+    )
+  })
+  for (const route of ['/home', '/settings']) {
+    await page.goto(route)
+    for (const width of [320, 390, 1440]) {
+      await page.setViewportSize({ width, height: 960 })
+      const control = page.getByRole('group', { name: '이용 모드' })
+      const bounds = await control.locator('button').evaluateAll((buttons) =>
+        buttons.map((button) => {
+          const { width, top, right } = button.getBoundingClientRect()
+          return { width, top, right }
+        }),
+      )
+      expect(bounds).toHaveLength(3)
+      expect(Math.abs(bounds[0]!.width - bounds[1]!.width)).toBeLessThan(1)
+      expect(bounds[0]!.top).toBe(bounds[1]!.top)
+      expect(bounds[1]!.top).toBe(bounds[2]!.top)
+      expect(bounds[2]!.width).toBeGreaterThanOrEqual(48)
+      expect(bounds[2]!.right).toBeLessThanOrEqual(width)
+    }
+  }
+})
+
 test('reads a full signup snapshot through the last line without reading entered credentials', async ({
   page,
 }) => {
@@ -186,8 +225,8 @@ test('reads a full signup snapshot through the last line without reading entered
       window as unknown as { __pageSpeech: { spoken: string[] } }
     ).__pageSpeech.spoken.join(' '),
   )
-  expect(text).toContain('ImHear와 함께 시작해요')
-  expect(text).toContain('로그인 없이 미리보기')
+  expect(text).toContain('회원가입')
+  expect(text).toContain('로그인 없이 둘러보기')
   expect(text).not.toContain('PrivatePassword!')
   expect(text).not.toContain('private@example.test')
   await expect(
