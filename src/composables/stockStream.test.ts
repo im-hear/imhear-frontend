@@ -1,0 +1,147 @@
+import { effectScope, nextTick, ref } from 'vue'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { useStockMarket } from './stockMarket'
+import { speechMode } from './audio'
+import { tick, restQuote } from '../features/market/testing/fixtures'
+import { FakeEventSource } from '../features/market/testing/eventSource'
+const scopes: ReturnType<typeof effectScope>[] = []
+let requests: string[]
+beforeEach(() => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date('2026-12-10T00:00:01Z'))
+  speechMode.value = 'idle'
+  FakeEventSource.instances = []
+  requests = []
+  vi.stubGlobal('EventSource', FakeEventSource)
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      requests.push(url)
+      if (url.includes('/bars/')) {
+        const u = new URL(url, 'http://local')
+        return new Response(
+          JSON.stringify({
+            schemaVersion: 1,
+            dataset: tick.dataset,
+            symbol: u.pathname.split('/').at(-1),
+            source: 'kiwoom-ticks',
+            coverage: 'unknown',
+            sample: false,
+            bars: [],
+            start: u.searchParams.get('start'),
+            end: u.searchParams.get('end'),
+            intervalMinutes: Number(u.searchParams.get('intervalMinutes')),
+          }),
+        )
+      }
+      return new Response(
+        JSON.stringify({ ...restQuote, symbol: url.split('/').at(-1) }),
+      )
+    }),
+  )
+})
+afterEach(() => {
+  scopes.forEach((s) => s.stop())
+  scopes.length = 0
+  speechMode.value = 'idle'
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+async function start() {
+  const scope = effectScope()
+  scopes.push(scope)
+  const symbol = ref('005930'),
+    state = scope.run(() => useStockMarket(symbol))!
+  await vi.advanceTimersByTimeAsync(0)
+  return { scope, symbol, state }
+}
+const last = () => FakeEventSource.instances.at(-1)!
+const update = (seq: number, price = '71000') => ({
+  ...tick,
+  price,
+  orderKey: '20261210000000000000' + String(seq).padStart(16, '0'),
+})
+it('applies newer same-time trades, rejects duplicate/older snapshots and late REST', async () => {
+  const { state } = await start()
+  last().message('snapshot', update(101))
+  last().message('quote.updated', update(103, '73000'))
+  last().message('quote.updated', update(102, '72000'))
+  await state.refresh(true)
+  expect(state.quote.value?.price).toBe('73000')
+  expect(state.quote.value?.orderKey).toBe(update(103).orderKey)
+})
+it('holds only the newest quote while speaking and applies it on idle', async () => {
+  const { state } = await start()
+  speechMode.value = 'brief'
+  await nextTick()
+  last().message('snapshot', update(101))
+  last().message('quote.updated', update(102, '72000'))
+  expect(state.quote.value?.price).toBe('70000')
+  speechMode.value = 'idle'
+  await nextTick()
+  expect(state.quote.value?.price).toBe('72000')
+})
+it('ages price without events and polls bars without polling quotes or synthesizing bars', async () => {
+  const { state } = await start()
+  last().message('snapshot', tick)
+  await vi.advanceTimersByTimeAsync(31000)
+  expect(state.quote.value?.status).toBe('stale')
+  expect(requests.filter((x) => x.includes('/quotes/'))).toHaveLength(1)
+  expect(requests.filter((x) => x.includes('/bars/')).length).toBeGreaterThan(1)
+  expect(state.chart.value?.bars).toEqual([])
+})
+it('closes the old stream and ignores callbacks after symbol change and unmount', async () => {
+  const { scope, symbol, state } = await start(),
+    old = last()
+  symbol.value = '000660'
+  await vi.advanceTimersByTimeAsync(0)
+  expect(old.closed).toBe(true)
+  old.message('quote.updated', update(999, '99999'))
+  expect(state.quote.value?.symbol).toBe('000660')
+  scope.stop()
+  expect(last().closed).toBe(true)
+  const count = FakeEventSource.instances.length
+  await vi.advanceTimersByTimeAsync(60000)
+  expect(FakeEventSource.instances).toHaveLength(count)
+})
+it('shows no-data separately from a storage failure', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () =>
+        new Response(JSON.stringify({ code: 'QUOTE_NOT_FOUND' }), {
+          status: 404,
+        }),
+    ),
+  )
+  const { state } = await start()
+  expect(state.quote.value).toBeNull()
+  expect(state.error.value).toBe('아직 수신한 시세가 없어요.')
+})
+it('keeps the newest stream quote when a pending REST response arrives later', async () => {
+  const { state } = await start()
+  let resolve!: (r: Response) => void
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string) =>
+      url.includes('/quotes/')
+        ? new Promise<Response>((r) => {
+            resolve = r
+          })
+        : Promise.resolve(new Response('{}')),
+    ),
+  )
+  const request = state.refresh(true)
+  last().message('snapshot', update(110, '81000'))
+  resolve(new Response(JSON.stringify(restQuote)))
+  await request
+  expect(state.quote.value?.price).toBe('81000')
+})
+it('rejects a conflicting same-order event without replacing the displayed value', async () => {
+  const { state } = await start()
+  last().message('snapshot', tick)
+  last().message('quote.updated', { ...tick, price: '99999' })
+  expect(state.quote.value?.price).toBe('70000')
+  expect(state.connection.value).toBe('failed')
+  expect(last().closed).toBe(true)
+})

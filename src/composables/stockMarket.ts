@@ -1,129 +1,239 @@
-import { onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
+import { computed, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
 import {
   getQuote,
   getBars,
+  isRestQuote,
   MarketApiError,
-  type MarketQuote,
+  type QuoteView,
   type MarketBars,
 } from '../api/market'
 import { speechMode } from './audio'
+import {
+  watchQuoteStream,
+  type StreamState,
+} from '../features/market/api/quoteStream'
+import { ageQuote, newerQuote } from '../features/market/model/quoteState'
 
 export function useStockMarket(symbol: Ref<string>) {
-  const quote = shallowRef<MarketQuote | null>(null)
+  const displayed = shallowRef<QuoteView | null>(null)
   const chart = shallowRef<MarketBars | null>(null)
-  const period = ref('1일')
-  const loading = ref(true),
+  const now = ref(Date.now())
+  const quote = computed(() => ageQuote(displayed.value, now.value))
+  const period = ref('1일'),
+    loading = ref(true),
     refreshing = ref(false),
     error = ref('')
   const chartLoading = ref(false),
     chartError = ref('')
+  const connection = ref<StreamState | 'idle'>('idle')
+  let latest: QuoteView | null = null,
+    pendingChart: MarketBars | undefined
   let generation = 0,
-    controller: AbortController | undefined
-  let displayedSymbol = ''
-  let deadline: ReturnType<typeof setTimeout> | undefined
-
-  async function refresh(force = false) {
-    if (!force && quote.value && speechMode.value !== 'idle') return
-    if (refreshing.value && !force) return
-    const current = ++generation
-    controller?.abort()
-    clearTimeout(deadline)
-    controller = new AbortController()
-    const signal = controller.signal,
-      code = symbol.value,
-      range = period.value
-    if (code !== displayedSymbol) {
-      quote.value = null
-      chart.value = null
-      displayedSymbol = code
-    }
-    loading.value = !quote.value
-    refreshing.value = true
+    quoteRequest = 0,
+    barRequest = 0,
+    disposed = false
+  let quoteAbort: AbortController | undefined,
+    barAbort: AbortController | undefined
+  let quoteDeadline: ReturnType<typeof setTimeout> | undefined,
+    barDeadline: ReturnType<typeof setTimeout> | undefined
+  let stopStream: (() => void) | undefined
+  function accept(next: QuoteView) {
+    latest = newerQuote(latest, next)
+    if (speechMode.value === 'idle' || !displayed.value)
+      displayed.value = latest
     error.value = ''
+    loading.value = false
+  }
+  function reconnect() {
+    stopStream?.()
+    stopStream = undefined
+    if (disposed || !latest?.source.startsWith('kiwoom-')) {
+      connection.value = 'idle'
+      return
+    }
+    const epoch = generation
+    stopStream = watchQuoteStream(
+      symbol.value,
+      latest.dataset,
+      (next) => {
+        if (epoch !== generation || disposed) return
+        accept(next)
+      },
+      (state) => {
+        if (epoch === generation && !disposed) connection.value = state
+      },
+    )
+  }
+  async function refreshBars(force = false) {
+    if (
+      !latest ||
+      disposed ||
+      (!force && (chartLoading.value || speechMode.value !== 'idle'))
+    )
+      return
+    const epoch = generation,
+      request = ++barRequest,
+      code = symbol.value,
+      range = period.value,
+      snapshot = latest
+    barAbort?.abort()
+    clearTimeout(barDeadline)
+    pendingChart = undefined
+    if (range === '3개월') {
+      chart.value = null
+      chartLoading.value = false
+      return
+    }
+    const anchor = isRestQuote(snapshot)
+      ? 'chartAsOf' in snapshot
+        ? snapshot.chartAsOf
+        : null
+      : snapshot.asOf
+    if (!anchor) {
+      chart.value = null
+      chartLoading.value = false
+      return
+    }
+    const abort = new AbortController()
+    barAbort = abort
+    const active = () =>
+      !disposed && epoch === generation && request === barRequest
+    barDeadline = setTimeout(() => abort.abort(), 10000)
+    chartLoading.value = true
     chartError.value = ''
-    deadline = setTimeout(() => controller?.abort(), 10000)
-    const active = () => current === generation
     try {
-      const result = await getQuote(code, signal)
+      const interval = range === '1주' ? 60 : 1,
+        step = interval * 60000
+      const end = new Date(Math.floor(Date.parse(anchor) / step) * step + step)
+      const start = new Date(
+        end.valueOf() - (range === '1주' ? 7 : 1) * 86400000,
+      )
+      const result = await getBars(
+        code,
+        start.toISOString(),
+        end.toISOString(),
+        interval,
+        abort.signal,
+      )
       if (!active()) return
-      if (!force && quote.value && speechMode.value !== 'idle') return
-      quote.value = result
-      loading.value = false
-      if (range === '3개월') {
-        chart.value = null
-        return
-      }
-      chartLoading.value = true
-      try {
-        const anchor =
-          result.source === 'kis-rest-price' ? result.chartAsOf : result.asOf
-        if (!anchor) {
-          chart.value = null
-          return
-        }
-        const interval = range === '1주' ? 60 : 1
-        const step = interval * 60000
-        const end = new Date(
-          Math.floor(Date.parse(anchor) / step) * step + step,
-        )
-        const start = new Date(
-          end.valueOf() - (range === '1주' ? 7 : 1) * 86400000,
-        )
-        const bars = await getBars(
-          code,
-          start.toISOString(),
-          end.toISOString(),
-          interval,
-          signal,
-        )
-        if (!active()) return
-        if (!force && speechMode.value !== 'idle') return
-        if (bars.dataset !== result.dataset || bars.sample !== result.sample)
-          throw new MarketApiError('INVALID_MARKET_RESPONSE')
-        chart.value = bars
-      } catch {
-        if (active()) {
-          chart.value = null
-          chartError.value = '차트를 불러오지 못했어요. 다시 확인해주세요.'
-        }
-      }
-    } catch (cause) {
+      if (
+        result.dataset !== snapshot.dataset ||
+        result.sample !== snapshot.sample
+      )
+        throw new MarketApiError('INVALID_MARKET_RESPONSE')
+      if (speechMode.value === 'idle') chart.value = result
+      else pendingChart = result
+    } catch {
+      if (active())
+        chartError.value = '차트를 불러오지 못했어요. 다시 확인해주세요.'
+    } finally {
       if (active()) {
+        chartLoading.value = false
+        clearTimeout(barDeadline)
+      }
+    }
+  }
+  async function refresh(force = false) {
+    if (
+      disposed ||
+      (!force &&
+        (refreshing.value || (displayed.value && speechMode.value !== 'idle')))
+    )
+      return
+    const epoch = generation,
+      request = ++quoteRequest,
+      code = symbol.value,
+      acceptedBefore = latest
+    quoteAbort?.abort()
+    clearTimeout(quoteDeadline)
+    const abort = new AbortController()
+    quoteAbort = abort
+    const active = () =>
+      !disposed && epoch === generation && request === quoteRequest
+    loading.value = !displayed.value
+    refreshing.value = true
+    quoteDeadline = setTimeout(() => abort.abort(), 10000)
+    try {
+      const result = await getQuote(code, abort.signal)
+      if (!active()) return
+      accept(result)
+      if (!stopStream) reconnect()
+      await refreshBars(force)
+    } catch (cause) {
+      // A response failure must not hide a quote accepted meanwhile from SSE.
+      if (active() && latest === acceptedBefore)
         error.value =
           cause instanceof MarketApiError && cause.code === 'QUOTE_NOT_FOUND'
             ? '아직 수신한 시세가 없어요.'
             : '시세를 불러오지 못했어요. 다시 확인해주세요.'
-      }
     } finally {
       if (active()) {
         loading.value = false
         refreshing.value = false
-        chartLoading.value = false
-        clearTimeout(deadline)
+        clearTimeout(quoteDeadline)
       }
     }
   }
-  watch(
-    [symbol, period],
-    () => {
-      chart.value = null
-      void refresh(true)
-    },
-    { immediate: true },
-  )
-  const polling = setInterval(() => {
-    if (document.visibilityState === 'visible') void refresh()
-  }, 5000)
-  const visible = () => {
-    if (document.visibilityState === 'visible') void refresh()
-  }
-  document.addEventListener('visibilitychange', visible)
-  onScopeDispose(() => {
+  function reset() {
     generation++
-    controller?.abort()
-    clearTimeout(deadline)
+    stopStream?.()
+    stopStream = undefined
+    quoteAbort?.abort()
+    barAbort?.abort()
+    clearTimeout(quoteDeadline)
+    clearTimeout(barDeadline)
+    displayed.value = null
+    latest = null
+    chart.value = null
+    pendingChart = undefined
+    error.value = ''
+    chartError.value = ''
+    refreshing.value = false
+    chartLoading.value = false
+    connection.value = 'idle'
+    if (/^\d{6}$/.test(symbol.value)) void refresh(true)
+    else {
+      loading.value = false
+      error.value = '종목 코드를 확인해주세요.'
+    }
+  }
+  watch(symbol, reset, { immediate: true, flush: 'sync' })
+  watch(period, () => {
+    chart.value = null
+    pendingChart = undefined
+    void refreshBars(true)
+  })
+  watch(speechMode, (mode) => {
+    if (mode === 'idle') {
+      displayed.value = latest
+      if (pendingChart) {
+        chart.value = pendingChart
+        pendingChart = undefined
+      }
+    }
+  })
+  const clock = setInterval(() => {
+    now.value = Date.now()
+  }, 1000)
+  const poll = () => {
+    if (document.visibilityState !== 'visible') return
+    now.value = Date.now()
+    if (latest?.source.startsWith('kiwoom-')) void refreshBars()
+    else void refresh()
+  }
+  const polling = setInterval(poll, 5000)
+  document.addEventListener('visibilitychange', poll)
+  onScopeDispose(() => {
+    disposed = true
+    generation++
+    stopStream?.()
+    quoteAbort?.abort()
+    barAbort?.abort()
+    clearTimeout(quoteDeadline)
+    clearTimeout(barDeadline)
+    clearInterval(clock)
     clearInterval(polling)
-    document.removeEventListener('visibilitychange', visible)
+    document.removeEventListener('visibilitychange', poll)
   })
   return {
     quote,
@@ -134,6 +244,8 @@ export function useStockMarket(symbol: Ref<string>) {
     error,
     chartLoading,
     chartError,
+    connection,
     refresh,
+    reconnect,
   }
 }

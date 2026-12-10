@@ -1,8 +1,8 @@
 import type { QuoteState, Stock } from './market'
 import { formatTime, formatWon } from './finance'
-import type { MarketQuote } from '../api/market'
+import type { QuoteView } from '../api/market'
 export function marketQuoteNarration(
-  quote: MarketQuote | null,
+  quote: QuoteView | null,
   name: string,
   error = '',
 ): string {
