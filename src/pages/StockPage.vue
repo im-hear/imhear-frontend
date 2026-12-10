@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch, onBeforeUnmount } from 'vue'
+import { isRestQuote, providerName } from '../api/market'
 import { useRoute } from 'vue-router'
 import { findStock } from '../domain/market'
 import { formatWon, formatTime } from '../domain/finance'
@@ -42,6 +43,8 @@ const {
   chartLoading,
   chartError,
   refresh,
+  connection,
+  reconnect,
 } = useStockMarket(symbol)
 const tab = ref('차트')
 const trend = computed(() =>
@@ -61,7 +64,7 @@ async function toggleLiveSound() {
   updatePreferences({ sound: true })
   if (await enableLiveSound())
     showToast(
-      '새로운 유효 체결 시세의 상승·하락을 소리로 알려드려요. 첫 값·보합·지연·KIS REST 조회값에는 소리가 나지 않아요.',
+      '새로운 유효 체결 시세의 상승·하락을 소리로 알려드려요. 첫 값·보합·지연·REST 조회값에는 소리가 나지 않아요.',
       { title: '시세 변화음 켜짐', icon: 'Volume2' },
     )
 }
@@ -76,6 +79,22 @@ watch(
   },
 )
 onBeforeUnmount(stopAudio)
+watch(symbol, stopAudio, { flush: 'sync' })
+const connectionLabel = computed(
+  () =>
+    ({
+      idle: '현재가 조회',
+      connecting: '실시간 시세 연결 중',
+      connected: '실시간 연결됨',
+      reconnecting: '실시간 시세에 다시 연결하고 있어요',
+      failed: '실시간 연결을 복구하지 못했어요',
+    })[connection.value],
+)
+function retryStream() {
+  stopAudio()
+  reconnect()
+  void refresh(true)
+}
 const candles = computed(
   () =>
     chart.value?.bars.map((b) => ({
@@ -103,7 +122,7 @@ const statusLabel = computed(
     (loading.value
       ? '시세를 확인하고 있어요'
       : quote.value?.status === 'unverified'
-        ? 'KIS 조회 시세 · 체결 기준 시각 미제공'
+        ? `${providerName(quote.value.source)} 조회 시세 · 체결 기준 시각 미제공`
         : quote.value?.status === 'stale'
           ? '시세 업데이트가 지연되고 있어요'
           : quote.value?.status === 'future'
@@ -169,9 +188,9 @@ function refreshQuote() {
           {{
             quote.sample
               ? '예시 데이터'
-              : quote.source === 'kis-rest-price'
-                ? 'KIS 현재가 조회 · 조회 시각'
-                : 'KIS 수집 시세'
+              : isRestQuote(quote)
+                ? `${providerName(quote.source)} 현재가 조회 · 조회 시각`
+                : `${providerName(quote.source)} 수집 시세`
           }}
           · {{ date }}
           {{ formatTime(quote.asOf ?? quote.receivedAt) }}
@@ -209,15 +228,37 @@ function refreshQuote() {
       </div>
     </section>
     <section
+      v-if="connection !== 'idle'"
+      class="status-notice"
+      aria-label="시세 연결 상태"
+    >
+      <AppIcon name="RefreshCw" />
+      <div>
+        <p role="status" data-testid="quote-connection">
+          {{ connectionLabel }}
+        </p>
+        <p>
+          연결 상태와 시세 기준 시각은 달라요. 아래 시세 상태를 함께
+          확인해주세요.
+        </p>
+        <button
+          v-if="connection === 'failed'"
+          class="text-button"
+          @click="retryStream"
+        >
+          실시간 다시 연결
+        </button>
+      </div>
+    </section>
+    <section
       v-if="error || loading || quote?.status !== 'fresh'"
       class="status-notice"
-      role="status"
     >
       <AppIcon name="CircleAlert" />
       <div>
-        <h2>{{ statusLabel }}</h2>
+        <h2 aria-live="polite" aria-atomic="true">{{ statusLabel }}</h2>
         <p v-if="quote?.sample">예시 시세예요.</p>
-        <p v-else-if="quote?.source === 'kis-rest-price'">
+        <p v-else-if="quote && isRestQuote(quote)">
           조회한 시세예요. 체결 기준 시각이 없어 실시간 여부는 확인할 수 없어요.
         </p>
         <p v-else-if="quote">
@@ -262,7 +303,10 @@ function refreshQuote() {
           }}
           · 수집된 구간만 표시해요.
         </p>
-        <p v-if="chart?.source === 'kis-rest-minute'" class="section-caption">
+        <p
+          v-if="chart?.source.endsWith('-rest-minute')"
+          class="section-caption"
+        >
           분봉과 현재가의 기준 시각이 다를 수 있어요.
         </p>
         <section class="status-notice" aria-labelledby="trend-title">
@@ -337,9 +381,9 @@ function refreshQuote() {
           <dd>
             {{
               quote
-                ? quote.source === 'kis-rest-price'
-                  ? 'KIS REST 조회 파이프라인'
-                  : 'KIS 체결 수집 파이프라인'
+                ? isRestQuote(quote)
+                  ? `${providerName(quote.source)} REST 조회 파이프라인`
+                  : `${providerName(quote.source)} 체결 수집 파이프라인`
                 : '아직 확인되지 않았어요'
             }}
           </dd>

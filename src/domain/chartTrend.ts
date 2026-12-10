@@ -1,4 +1,4 @@
-import type { MarketBars, MarketQuote } from '../api/market'
+import type { MarketBars, QuoteView } from '../api/market'
 import { formatTime, formatWon } from './finance'
 
 const dateTime = (value: string) =>
@@ -27,12 +27,12 @@ export function chartTrend(
 }
 
 export function livePriceChange(
-  previous: MarketQuote | null,
-  next: MarketQuote,
+  previous: QuoteView | null,
+  next: QuoteView,
   now = Date.now(),
 ): number {
-  const valid = (quote: MarketQuote) =>
-    quote.source === 'kis-ticks' &&
+  const valid = (quote: QuoteView) =>
+    (quote.source === 'kis-ticks' || quote.source === 'kiwoom-ticks') &&
     quote.status === 'fresh' &&
     !quote.sample &&
     quote.asOf !== null &&
@@ -44,7 +44,9 @@ export function livePriceChange(
     !valid(next) ||
     previous.symbol !== next.symbol ||
     previous.dataset !== next.dataset ||
-    Date.parse(next.asOf!) <= Date.parse(previous.asOf!)
+    (previous.orderKey && next.orderKey
+      ? next.orderKey <= previous.orderKey
+      : Date.parse(next.asOf!) <= Date.parse(previous.asOf!))
   )
     return 0
   return Number(next.price) - Number(previous.price)
