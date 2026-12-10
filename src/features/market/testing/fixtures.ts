@@ -1,3 +1,4 @@
+import type { StreamQuote, MarketQuote } from '../../../api/market'
 export const tick = {
   schemaVersion: 1,
   dataset: 'live-kiwoom-paper',
@@ -13,11 +14,11 @@ export const tick = {
   coverage: 'unknown',
   sample: false,
   maxAgeSeconds: 30,
-}
+} satisfies StreamQuote
 export const restQuote = {
   ...tick,
   eventId: tick.sourceEventId,
   policyVersion: 'provisional-v1',
   previousClose: null,
   chartAsOf: null,
-}
+} satisfies MarketQuote

@@ -8,6 +8,17 @@ export function newerQuote(
   if (!current) return next
   if (current.symbol !== next.symbol || current.dataset !== next.dataset)
     throw new MarketApiError('QUOTE_CONTEXT_CHANGED')
+  // Older KIS trades may legitimately omit cumulative volume/orderKey.
+  if (
+    current.source === 'kis-ticks' &&
+    next.source === 'kis-ticks' &&
+    (!current.orderKey || !next.orderKey)
+  ) {
+    return Date.parse(next.asOf!) >= Date.parse(current.asOf!) &&
+      Date.parse(next.receivedAt) >= Date.parse(current.receivedAt)
+      ? next
+      : current
+  }
   if (current.orderKey) {
     if (!next.orderKey || next.orderKey < current.orderKey) return current
     if (next.orderKey === current.orderKey) {

@@ -1,3 +1,4 @@
+import { isRestQuote, providerName } from '../api/market'
 import type { QuoteState, Stock } from './market'
 import { formatTime, formatWon } from './finance'
 import type { QuoteView } from '../api/market'
@@ -8,14 +9,14 @@ export function marketQuoteNarration(
 ): string {
   if (!quote)
     return `${name}. ${error || '시세 확인 중이에요.'} 아직 가격을 확인할 수 없어요.`
-  if (quote.source === 'kis-rest-price') {
+  if (isRestQuote(quote)) {
     const queried = new Intl.DateTimeFormat('ko-KR', {
       timeZone: 'Asia/Seoul',
       year: 'numeric',
       month: 'long',
       day: 'numeric',
     }).format(new Date(quote.receivedAt))
-    return `${name}. ${error ? '갱신에 실패해 마지막 조회 결과를 읽어요. ' : ''}KIS 현재가 조회 결과 ${formatWon(quote.price)}. 체결 기준 시각 미제공. 조회 시각 ${queried} ${formatTime(quote.receivedAt)}. 실시간 체결 시세로 확인된 값은 아니에요.`
+    return `${name}. ${error ? '갱신에 실패해 마지막 조회 결과를 읽어요. ' : ''}${providerName(quote.source)} 현재가 조회 결과 ${formatWon(quote.price)}. 체결 기준 시각 미제공. 조회 시각 ${queried} ${formatTime(quote.receivedAt)}. 실시간 체결 시세로 확인된 값은 아니에요.`
   }
   const state = error
     ? '조회에 실패했어요. 마지막 확인한 시세예요.'

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isRestQuote, providerName } from '../api/market'
 import { computed } from 'vue'
 import { useMarketQuotes } from '../composables/marketQuotes'
 import { marketQuoteNarration } from '../domain/quote'
@@ -27,7 +28,7 @@ function sourceLabel(stock: Stock) {
     quote = entry?.quote
   if (!quote) return entry?.error ? '시세 확인 불가' : '시세 확인 중'
   const stamp = quote.asOf ?? quote.receivedAt
-  return `${entry?.error ? '갱신 실패 · ' : ''}${quote.sample ? '예시 · ' : quote.source === 'kis-rest-price' ? 'KIS 조회 · ' : quote.status === 'stale' ? 'KIS 지연 · ' : quote.status === 'future' ? 'KIS 시각 확인 · ' : 'KIS 체결 · '}${new Date(stamp).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: 'numeric', day: 'numeric' })} ${formatTime(stamp)}`
+  return `${entry?.error ? '갱신 실패 · ' : ''}${quote.sample ? '예시 · ' : isRestQuote(quote) ? `${providerName(quote.source)} 조회 · ` : quote.status === 'stale' ? `${providerName(quote.source)} 지연 · ` : quote.status === 'future' ? `${providerName(quote.source)} 시각 확인 · ` : `${providerName(quote.source)} 체결 · `}${new Date(stamp).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: 'numeric', day: 'numeric' })} ${formatTime(stamp)}`
 }
 </script>
 <template>
@@ -62,7 +63,9 @@ function sourceLabel(stock: Stock) {
         </span>
         <span class="stock-source"
           >{{ sourceLabel(stock) }}
-          <span v-if="quotes[stock.symbol]?.quote?.source === 'kis-rest-price'">
+          <span
+            v-if="quotes[stock.symbol]?.quote?.source.endsWith('-rest-price')"
+          >
             · 체결 시각 미제공</span
           >
         </span>

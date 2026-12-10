@@ -6,10 +6,12 @@ beforeEach(() => {
   vi.useFakeTimers()
   FakeEventSource.instances = []
   vi.stubGlobal('EventSource', FakeEventSource)
+  vi.spyOn(Math, 'random').mockReturnValue(0)
 })
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 const last = () => FakeEventSource.instances.at(-1)!
 it('validates snapshots/updates and stops delivery after disposal', () => {
@@ -40,7 +42,7 @@ it('bounds repeated short-lived reconnects even when each returns a snapshot', a
   for (let i = 0; i < 6; i++) {
     last().message('snapshot', tick)
     last().fail()
-    await vi.advanceTimersByTimeAsync(33000)
+    await vi.advanceTimersByTimeAsync(1000 * 2 ** i)
   }
   expect(FakeEventSource.instances).toHaveLength(6)
   expect(states.at(-1)).toBe('failed')

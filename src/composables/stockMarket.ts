@@ -38,6 +38,7 @@ export function useStockMarket(symbol: Ref<string>) {
     barDeadline: ReturnType<typeof setTimeout> | undefined
   let stopStream: (() => void) | undefined
   function accept(next: QuoteView) {
+    now.value = Date.now()
     latest = newerQuote(latest, next)
     if (speechMode.value === 'idle' || !displayed.value)
       displayed.value = latest
@@ -79,6 +80,7 @@ export function useStockMarket(symbol: Ref<string>) {
     barAbort?.abort()
     clearTimeout(barDeadline)
     pendingChart = undefined
+    chartError.value = ''
     if (range === '3개월') {
       chart.value = null
       chartLoading.value = false
@@ -121,7 +123,7 @@ export function useStockMarket(symbol: Ref<string>) {
         result.sample !== snapshot.sample
       )
         throw new MarketApiError('INVALID_MARKET_RESPONSE')
-      if (speechMode.value === 'idle') chart.value = result
+      if (speechMode.value === 'idle' || !chart.value) chart.value = result
       else pendingChart = result
     } catch {
       if (active())

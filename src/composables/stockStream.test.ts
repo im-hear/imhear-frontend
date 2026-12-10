@@ -145,3 +145,31 @@ it('rejects a conflicting same-order event without replacing the displayed value
   expect(state.connection.value).toBe('failed')
   expect(last().closed).toBe(true)
 })
+it('uses arrival time for subsecond ticks instead of the previous aging timer', async () => {
+  const { state } = await start()
+  vi.setSystemTime(new Date('2026-12-10T00:00:01.400Z'))
+  last().message('snapshot', {
+    ...tick,
+    asOf: '2026-12-10T00:00:01.350Z',
+    orderKey: '202612100000013500000000000000000101',
+  })
+  expect(state.quote.value?.status).toBe('fresh')
+})
+it('clears a failed chart when switching to unsupported history', async () => {
+  const { state } = await start()
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response('{}', { status: 503 })),
+  )
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(state.chartError.value).not.toBe('')
+  state.period.value = '3개월'
+  await nextTick()
+  expect(state.chartError.value).toBe('')
+  expect(state.chartLoading.value).toBe(false)
+})
+it('loads the first chart while an unrelated focus announcement is active', async () => {
+  speechMode.value = 'brief'
+  const { state } = await start()
+  expect(state.chart.value).not.toBeNull()
+})

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { stocks } from './market'
 import { quoteNarration, marketQuoteNarration } from './quote'
+import { restQuote } from '../features/market/testing/fixtures'
 import type { MarketQuote } from '../api/market'
 
 it('announces missing REST trade time rather than reading an epoch date', () => {
@@ -21,6 +22,8 @@ it('announces missing REST trade time rather than reading an epoch date', () => 
 
 it('still discloses retained replay prices after a refresh failure', () => {
   const quote = {
+    ...restQuote,
+    dataset: 'replay-kiwoom-test',
     sample: true,
     status: 'sample',
     price: '120',
