@@ -14,10 +14,10 @@ One pending latest quote/chart during narration; preserve the displayed snapshot
 
 ## Tasks
 
-- [ ] 1. API contracts: RED Kiwoom tick/REST/bar and SSE validation, source/dataset consistency and order errors; implement; run suite; commit.
-- [ ] 2. Stream/state: RED initial/update/reconnect/late REST/symbol switch/narration/stale/disposal cases; implement bounded subscription and separate bar requests; run suite; commit.
-- [ ] 3. UI/proxy: source labels, independent connection state and manual retry, Kiwoom sound/narration, SSE nginx timeout/buffering; browser tests both home paths and live EventSource via local fixture; commit.
-- [ ] 4. Full lint/format/test/build/E2E/PWA checks, performance comparison and final review; document actual results and limits; commit.
+- [x] 1. API contracts: RED Kiwoom tick/REST/bar and SSE validation, source/dataset consistency and order errors; implement; run suite; commit.
+- [x] 2. Stream/state: RED initial/update/reconnect/late REST/symbol switch/narration/stale/disposal cases; implement bounded subscription and separate bar requests; run suite; commit.
+- [x] 3. UI/proxy: source labels, independent connection state and manual retry, Kiwoom sound/narration, SSE nginx timeout/buffering; browser tests both home paths and live EventSource via local fixture; commit.
+- [x] 4. Full lint/format/test/build/E2E/PWA checks, performance comparison and final review; document actual results and limits; commit.
 
 ## Review focus
 
@@ -36,3 +36,7 @@ Baseline commit 1339ced. Measure build gzip sizes before/after with same Node 26
 - BE docs/quote-sse.md at 017ad77; issue #30.
 - https://developer.mozilla.org/en-US/docs/Web/API/EventSource
 - https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events
+
+## Completion
+
+See [runtime contract and verification](../../kiwoom-stock-detail.md). No real provider calls, push, or PR creation performed. Final review defects were reproduced and corrected.
