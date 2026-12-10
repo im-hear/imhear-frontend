@@ -17,7 +17,11 @@
     "test:e2e": "playwright test",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "test:pwa": "playwright test --config playwright.pwa.config.ts"
+    "test:pwa": "playwright test --config playwright.pwa.config.ts",
+    "dev:mock": "vite --host 127.0.0.1 --mode mock",
+    "dev:mock:single": "vite --host 127.0.0.1 --mode mock-single",
+    "dev:mock:empty": "vite --host 127.0.0.1 --mode mock-empty",
+    "dev:mock:gaps": "vite --host 127.0.0.1 --mode mock-gaps"
   },
   "dependencies": {
     "@lucide/vue": "1.87.0",
