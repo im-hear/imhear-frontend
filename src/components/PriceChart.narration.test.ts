@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import PriceChart from './PriceChart.vue'
 
 // Exercise real component + audio coordination; only the browser speech engine is replaced.
-it('offers short and detailed reading, remembers only completed context, and cancels changed data', async () => {
+it('keeps brief reading short after cancellation and failure, and cancels changed data', async () => {
   const { reactive, nextTick } = await import('vue')
   const { vi } = await import('vitest')
   const { speechMode } = await import('../composables/audio')
@@ -53,13 +53,13 @@ it('offers short and detailed reading, remembers only completed context, and can
   }
   try {
     await click('선택 시점 읽기')
-    expect(utterances.at(-1)!.text).toContain('삼성전자')
+    expect(utterances.at(-1)!.text).not.toContain('삼성전자')
     expect(utterances.at(-1)!.text).not.toContain('거래량')
     await click('소리 중지')
     // A cancelled browser utterance may still emit a late end event.
     await finish()
     await click('선택 시점 읽기')
-    expect(utterances.at(-1)!.text).toContain('삼성전자')
+    expect(utterances.at(-1)!.text).not.toContain('삼성전자')
     await finish()
     await click('선택 시점 읽기')
     expect(utterances.at(-1)!.text).not.toContain('삼성전자')
@@ -79,7 +79,7 @@ it('offers short and detailed reading, remembers only completed context, and can
     await nextTick()
     expect(speechMode.value).toBe('idle')
     await click('선택 시점 읽기')
-    expect(utterances.at(-1)!.text).toContain('SK하이닉스')
+    expect(utterances.at(-1)!.text).not.toContain('SK하이닉스')
     utterances.at(-1)!.onerror?.(
       Object.assign(new Event('error'), {
         error: 'not-allowed',
@@ -87,12 +87,12 @@ it('offers short and detailed reading, remembers only completed context, and can
     )
     await nextTick()
     await click('선택 시점 읽기')
-    expect(utterances.at(-1)!.text).toContain('SK하이닉스')
+    expect(utterances.at(-1)!.text).not.toContain('SK하이닉스')
     await finish()
     props.intervalMinutes = 60
     await nextTick()
     await click('선택 시점 읽기')
-    expect(utterances.at(-1)!.text).toContain('60분 구간')
+    expect(utterances.at(-1)!.text).not.toContain('60분 구간')
     app.unmount()
     expect(speechMode.value).toBe('idle')
   } finally {

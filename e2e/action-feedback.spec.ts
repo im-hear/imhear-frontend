@@ -149,7 +149,7 @@ test('selected time reading separates brief and detail and stays usable on narro
   })
   const detail = page.getByRole('button', { name: '상세 읽기', exact: true })
   await brief.click()
-  expect(await spoken()).toContain('삼성전자')
+  expect(await spoken()).not.toContain('삼성전자')
   expect(await spoken()).not.toContain('거래량')
   await finish()
   await brief.click()

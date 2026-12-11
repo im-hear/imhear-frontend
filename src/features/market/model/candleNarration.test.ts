@@ -18,11 +18,11 @@ const input = {
   now: Date.parse('2026-12-11T02:00:00Z'),
 }
 describe('selected candle narration', () => {
-  it('keeps time and provisional close in brief reading, with full context only initially', () => {
+  it('keeps time and provisional close in brief reading, without a stock name or long preamble even initially', () => {
     const first = candleNarration(input, 'brief')
-    expect(first.text).toContain('삼성전자')
-    expect(first.text).toContain('2026년 12월 11일')
-    expect(first.text).toContain('이력 완전성 미확인')
+    expect(first.text).not.toContain('삼성전자')
+    expect(first.text).not.toContain('2026년 12월 11일')
+    expect(first.text).not.toContain('이력 완전성 미확인')
     const repeated = candleNarration(input, 'brief', first.context)
     expect(repeated.text).toContain('오전 10시 20분')
     expect(repeated.text).toContain('잠정 종가 칠만 이천이백 원')
@@ -42,7 +42,7 @@ describe('selected candle narration', () => {
     ])
       expect(text).toContain(part)
   })
-  it('reannounces context on Korean date, symbol, interval and status changes', () => {
+  it('keeps date and status warnings but never expands brief speech with a symbol or interval', () => {
     const previous = candleNarration(input, 'brief').context
     expect(
       candleNarration(
@@ -57,11 +57,11 @@ describe('selected candle narration', () => {
         'brief',
         previous,
       ).text,
-    ).toContain('SK하이닉스')
+    ).not.toContain('SK하이닉스')
     expect(
       candleNarration({ ...input, intervalMinutes: 60 }, 'brief', previous)
         .text,
-    ).toContain('60분 구간')
+    ).not.toContain('60분 구간')
     expect(
       candleNarration(
         { ...input, notice: '현재가 수신 지연.' },
@@ -71,7 +71,7 @@ describe('selected candle narration', () => {
     ).toContain('현재가 수신 지연')
     expect(
       candleNarration({ ...input, sample: true }, 'brief', previous).text,
-    ).toContain('예시 데이터')
+    ).toContain('예시')
   })
   it('distinguishes an ongoing bucket from a past provisional bucket and unknown finality', () => {
     expect(
@@ -88,7 +88,7 @@ describe('selected candle narration', () => {
       ).text,
     ).toContain('확정 여부 미확인')
   })
-  it('keeps a sample marker even after completing the initial explanation', () => {
+  it('keeps a short sample marker on every brief reading', () => {
     const sample = { ...input, sample: true }
     expect(
       candleNarration(sample, 'brief', candleNarration(sample, 'brief').context)
