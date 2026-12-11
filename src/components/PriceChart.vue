@@ -77,11 +77,21 @@ const timeLabelIndices = computed(() => [
 ])
 const candleTime = (value: string) =>
   `${new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' }).format(new Date(value))} ${formatTime(value)}`
-function choose(index: number) {
+let selectedReading:
+  { mode: 'brief' | 'detail'; active: () => boolean } | undefined
+function choose(index: number, continueReading = false) {
+  const mode =
+    continueReading && selectedReading?.active()
+      ? selectedReading.mode
+      : undefined
   stopAudio()
   const next = Math.min(Math.max(0, index), props.candles.length - 1)
   const before = current.value?.close
   selected.value = next
+  if (mode) {
+    readSelected(mode)
+    return
+  }
   if (preferences.sound && before !== undefined && current.value)
     void playTone(current.value.close - before)
 }
@@ -102,13 +112,14 @@ function readSelected(mode: 'brief' | 'detail' = 'brief') {
     completedContext,
   )
   const title = mode === 'detail' ? '상세 읽기' : '선택 시점 읽기'
-  speak(narration.text, {
+  const active = speak(narration.text, {
     title,
     message: `${props.stock.name}의 선택한 시점${mode === 'detail' ? ' 상세 정보' : ''}을 읽고 있어요.`,
     onComplete: () => {
       completedContext = narration.context
     },
   })
+  selectedReading = { mode, active }
 }
 function toggleChartSound() {
   stopAudio()
@@ -331,13 +342,13 @@ watch(
       <button
         class="button button-secondary"
         :disabled="selected <= 0"
-        @click="choose(selected - 1)"
+        @click="choose(selected - 1, true)"
       >
         <AppIcon name="ArrowLeft" :size="17" />이전 봉</button
       ><button
         class="button button-secondary"
         :disabled="selected >= candles.length - 1"
-        @click="choose(selected + 1)"
+        @click="choose(selected + 1, true)"
       >
         다음 봉<AppIcon name="ArrowRight" :size="17" /></button
       ><button class="button button-secondary" @click="readSelected('brief')">

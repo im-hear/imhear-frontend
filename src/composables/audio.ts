@@ -45,6 +45,8 @@ type SpeechFeedback = {
 }
 export function speak(text: string, feedback?: SpeechFeedback) {
   startSpeech([text], 'brief', feedback)
+  const started = sequence
+  return () => started === sequence && speechMode.value === 'brief'
 }
 export function stopAudioWithFeedback() {
   stopAudio()
