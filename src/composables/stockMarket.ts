@@ -7,7 +7,7 @@ import {
   type QuoteView,
   type MarketBars,
 } from '../api/market'
-import { speechMode } from './audio'
+import { speechMode, rangePlaybackActive } from './audio'
 import {
   watchQuoteStream,
   type StreamState,
@@ -17,6 +17,9 @@ import { ageQuote, newerQuote } from '../features/market/model/quoteState'
 export function useStockMarket(symbol: Ref<string>) {
   const displayed = shallowRef<QuoteView | null>(null)
   const chart = shallowRef<MarketBars | null>(null)
+  const holdChart = computed(
+    () => speechMode.value !== 'idle' || rangePlaybackActive.value,
+  )
   const now = ref(Date.now())
   const quote = computed(() => ageQuote(displayed.value, now.value))
   const period = ref('1일'),
@@ -40,7 +43,11 @@ export function useStockMarket(symbol: Ref<string>) {
   function accept(next: QuoteView) {
     now.value = Date.now()
     latest = newerQuote(latest, next)
-    if (speechMode.value === 'idle' || !displayed.value)
+    if (
+      rangePlaybackActive.value ||
+      speechMode.value === 'idle' ||
+      !displayed.value
+    )
       displayed.value = latest
     error.value = ''
     loading.value = false
@@ -69,7 +76,7 @@ export function useStockMarket(symbol: Ref<string>) {
     if (
       !latest ||
       disposed ||
-      (!force && (chartLoading.value || speechMode.value !== 'idle'))
+      (!force && (chartLoading.value || holdChart.value))
     )
       return
     const epoch = generation,
@@ -123,7 +130,7 @@ export function useStockMarket(symbol: Ref<string>) {
         result.sample !== snapshot.sample
       )
         throw new MarketApiError('INVALID_MARKET_RESPONSE')
-      if (speechMode.value === 'idle' || !chart.value) chart.value = result
+      if (!holdChart.value || !chart.value) chart.value = result
       else pendingChart = result
     } catch {
       if (active())
@@ -205,13 +212,12 @@ export function useStockMarket(symbol: Ref<string>) {
     pendingChart = undefined
     void refreshBars(true)
   })
-  watch(speechMode, (mode) => {
-    if (mode === 'idle') {
+  watch([speechMode, rangePlaybackActive], () => {
+    if (speechMode.value === 'idle' || rangePlaybackActive.value)
       displayed.value = latest
-      if (pendingChart) {
-        chart.value = pendingChart
-        pendingChart = undefined
-      }
+    if (!holdChart.value && pendingChart) {
+      chart.value = pendingChart
+      pendingChart = undefined
     }
   })
   const clock = setInterval(() => {
