@@ -338,6 +338,7 @@ function refreshQuote() {
           :stock="stock"
           :candles="candles"
           :sample="chart.sample"
+          :unavailable="chartLoading || !!chartError"
           :notice="
             chartError ||
             (quote?.status === 'stale'

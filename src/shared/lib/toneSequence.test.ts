@@ -67,3 +67,20 @@ it('completion is based on the audio clock, not elapsed wall time', () => {
   expect(done).toHaveBeenCalledOnce()
   expect(vi.getTimerCount()).toBe(0)
 })
+
+it('repeated starts/stops do not retain scheduled nodes or position timers', () => {
+  vi.useFakeTimers()
+  for (let i = 0; i < 100; i++) {
+    const a = audio()
+    const stop = scheduleTones(
+      a.context as unknown as AudioContext,
+      [{ frequency: 440, index: 0, gapBefore: false }],
+      vi.fn(),
+      vi.fn(),
+    )
+    stop()
+    expect(a.tone.disconnect).toHaveBeenCalledOnce()
+    expect(a.gain.disconnect).toHaveBeenCalledOnce()
+  }
+  expect(vi.getTimerCount()).toBe(0)
+})

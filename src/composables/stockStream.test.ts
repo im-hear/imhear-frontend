@@ -1,7 +1,7 @@
 import { effectScope, nextTick, ref } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useStockMarket } from './stockMarket'
-import { speechMode } from './audio'
+import { speechMode, rangePlaybackActive } from './audio'
 import { tick, restQuote } from '../features/market/testing/fixtures'
 import { FakeEventSource } from '../features/market/testing/eventSource'
 const scopes: ReturnType<typeof effectScope>[] = []
@@ -9,6 +9,7 @@ let requests: string[]
 beforeEach(() => {
   vi.useFakeTimers()
   vi.setSystemTime(new Date('2026-12-10T00:00:01Z'))
+  rangePlaybackActive.value = false
   speechMode.value = 'idle'
   FakeEventSource.instances = []
   requests = []
@@ -43,6 +44,7 @@ beforeEach(() => {
 afterEach(() => {
   scopes.forEach((s) => s.stop())
   scopes.length = 0
+  rangePlaybackActive.value = false
   speechMode.value = 'idle'
   vi.useRealTimers()
   vi.unstubAllGlobals()
@@ -172,4 +174,43 @@ it('loads the first chart while an unrelated focus announcement is active', asyn
   speechMode.value = 'brief'
   const { state } = await start()
   expect(state.chart.value).not.toBeNull()
+})
+
+it('keeps SSE quotes live during range introduction while retaining the chart snapshot', async () => {
+  const { state } = await start()
+  const before = state.chart.value
+  rangePlaybackActive.value = true
+  speechMode.value = 'brief'
+  await nextTick()
+  last().message('snapshot', update(104, '74000'))
+  last().message('quote.updated', update(105, '75000'))
+  expect(state.quote.value?.price).toBe('75000')
+  const count = requests.filter((x) => x.includes('/bars/')).length
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(requests.filter((x) => x.includes('/bars/'))).toHaveLength(count)
+  expect(state.chart.value).toBe(before)
+  rangePlaybackActive.value = false
+  speechMode.value = 'idle'
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(requests.filter((x) => x.includes('/bars/')).length).toBeGreaterThan(
+    count,
+  )
+})
+
+it('buffers a completed chart request through intro and tone playback, then applies it once', async () => {
+  const { state } = await start()
+  const before = state.chart.value
+  rangePlaybackActive.value = true
+  speechMode.value = 'brief'
+  await state.refresh(true)
+  expect(state.chart.value).toBe(before)
+  speechMode.value = 'idle'
+  await nextTick()
+  expect(state.chart.value).toBe(before)
+  last().message('snapshot', update(106, '76000'))
+  expect(state.quote.value?.price).toBe('76000')
+  rangePlaybackActive.value = false
+  await nextTick()
+  expect(state.chart.value).not.toBe(before)
+  expect(state.chart.value?.dataset).toBe(before?.dataset)
 })

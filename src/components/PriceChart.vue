@@ -12,6 +12,7 @@ import {
 } from '../composables/audio'
 import { showToast } from '../composables/toast'
 import AppIcon from './AppIcon.vue'
+import ChartSonification from '../features/market/ui/ChartSonification.vue'
 import {
   candleNarration,
   type NarrationContext,
@@ -23,6 +24,7 @@ const props = withDefaults(
     sample?: boolean
     intervalMinutes?: number
     notice?: string
+    unavailable?: boolean
   }>(),
   { sample: true, intervalMinutes: 1, notice: '' },
 )
@@ -114,7 +116,7 @@ function readSelected(mode: 'brief' | 'detail' = 'brief') {
   const title = mode === 'detail' ? '상세 읽기' : '선택 시점 읽기'
   const active = speak(narration.text, {
     title,
-    message: `${props.stock.name}의 선택한 시점${mode === 'detail' ? ' 상세 정보' : ''}을 읽고 있어요.`,
+    message: `${props.stock.name}의 선택한 시점${mode === 'detail' ? ' 상세 정보를' : '을'} 읽고 있어요.`,
     onComplete: () => {
       completedContext = narration.context
     },
@@ -293,6 +295,14 @@ watch(
         }}</span>
       </div>
     </div>
+    <ChartSonification
+      :candles="candles"
+      :interval-minutes="intervalMinutes"
+      :sample="sample"
+      :notice="notice"
+      :unavailable="unavailable"
+      @position="selected = $event"
+    />
     <label class="chart-range-label"
       >선택 봉 탐색<input
         type="range"

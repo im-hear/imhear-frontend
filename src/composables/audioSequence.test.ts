@@ -77,3 +77,29 @@ it('TTS failure releases the snapshot without starting tones', () => {
   expect(end).toHaveBeenCalledWith('failed')
   expect(scheduleTones).not.toHaveBeenCalled()
 })
+
+it('stops an unfinished introduction at its deadline and removes pending work', () => {
+  vi.useFakeTimers()
+  setup()
+  const end = vi.fn()
+  playChartSequence(notes, '구간 안내', { onPosition: vi.fn(), onEnd: end })
+  vi.advanceTimersByTime(60000)
+  expect(end).toHaveBeenCalledWith('failed')
+  expect(rangePlaybackActive.value).toBe(false)
+  expect(scheduleTones).not.toHaveBeenCalled()
+  expect(vi.getTimerCount()).toBe(0)
+})
+it('leaving the foreground cancels playback and ignores late speech completion', async () => {
+  const utterances = setup(),
+    end = vi.fn()
+  playChartSequence(notes, '구간 안내', { onPosition: vi.fn(), onEnd: end })
+  const visibility = vi
+    .spyOn(document, 'visibilityState', 'get')
+    .mockReturnValue('hidden')
+  document.dispatchEvent(new Event('visibilitychange'))
+  utterances[0]!.onend?.(new Event('end') as SpeechSynthesisEvent)
+  await Promise.resolve()
+  expect(end).toHaveBeenCalledWith('stopped')
+  expect(scheduleTones).not.toHaveBeenCalled()
+  visibility.mockRestore()
+})

@@ -103,7 +103,7 @@ export function buildSonification(
     ongoing ? '마지막 봉은 집계 중이에요.' : '',
     future ? '미래 시각의 봉이 포함되어 시각 확인이 필요해요.' : '',
     gapCount
-      ? `수집 봉 사이 시간 간격 ${gapCount}곳은 짧은 무음으로 구분해요.`
+      ? `수집 봉 사이 시간 간격이 ${gapCount}곳 있어요. 그 구간을 지나는 곳은 짧은 무음으로 구분해요.`
       : '',
     input.length > notes.length
       ? `${input.length}개 봉을 ${notes.length}개 음으로 줄였어요.`
