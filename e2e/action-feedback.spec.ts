@@ -14,7 +14,12 @@ test.beforeEach(async ({ page }) => {
     Object.assign(window, { SpeechSynthesisUtterance: Utterance })
     Object.defineProperty(window, 'speechSynthesis', {
       configurable: true,
-      value: { cancel() {}, speak() {} },
+      value: {
+        cancel() {},
+        speak(u: Utterance) {
+          Object.assign(window, { __selectedSpeech: u })
+        },
+      },
     })
   })
 })
@@ -26,8 +31,10 @@ test('explicit stock audio actions notify without reporting unsupported playback
   await page.getByRole('button', { name: '현재가 읽기', exact: true }).click()
   await expect(page.locator('.page-reader-status')).toContainText('삼성전자')
   await expect(page.locator('.page-reader-status')).toContainText('읽고 있어요')
-  await page.getByRole('button', { name: '선택 봉 읽기', exact: true }).click()
-  await expect(page.locator('.page-reader-status')).toContainText('선택한 봉')
+  await page
+    .getByRole('button', { name: '선택 시점 읽기', exact: true })
+    .click()
+  await expect(page.locator('.page-reader-status')).toContainText('선택한 시점')
   await page
     .getByRole('button', { name: '소리 중지', exact: true })
     .last()
@@ -118,4 +125,51 @@ test('settings feedback is transient while notification validation stays inline'
   await expect(page.locator('.page-reader-status')).toContainText(
     '저장하지 않았어요',
   )
+})
+
+test('selected time reading separates brief and detail and stays usable on narrow screens', async ({
+  page,
+}) => {
+  await page.goto('/stocks/005930')
+  const spoken = () =>
+    page.evaluate(
+      () =>
+        (window as unknown as { __selectedSpeech: { text: string } })
+          .__selectedSpeech.text,
+    )
+  const finish = () =>
+    page.evaluate(() =>
+      (
+        window as unknown as { __selectedSpeech: { onend?: () => void } }
+      ).__selectedSpeech.onend?.(),
+    )
+  const brief = page.getByRole('button', {
+    name: '선택 시점 읽기',
+    exact: true,
+  })
+  const detail = page.getByRole('button', { name: '상세 읽기', exact: true })
+  await brief.click()
+  expect(await spoken()).toContain('삼성전자')
+  expect(await spoken()).not.toContain('거래량')
+  await finish()
+  await brief.click()
+  expect(await spoken()).not.toContain('삼성전자')
+  expect(await spoken()).toContain('잠정 종가')
+  await detail.click()
+  expect(await spoken()).toContain('거래량')
+  expect(await spoken()).toContain('시가')
+  await page
+    .getByRole('button', { name: '소리 중지', exact: true })
+    .last()
+    .click()
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    await expect(brief).toBeVisible()
+    await expect(detail).toBeVisible()
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true)
+  }
 })

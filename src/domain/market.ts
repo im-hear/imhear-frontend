@@ -12,6 +12,7 @@ export type Stock = {
   sample: true
 }
 export type Candle = {
+  status?: 'provisional'
   time: string
   open: number
   high: number

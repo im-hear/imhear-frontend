@@ -99,6 +99,7 @@ const candles = computed(
   () =>
     chart.value?.bars.map((b) => ({
       time: b.start,
+      status: b.status,
       open: Number(b.open),
       high: Number(b.high),
       low: Number(b.low),
@@ -337,6 +338,14 @@ function refreshQuote() {
           :stock="stock"
           :candles="candles"
           :sample="chart.sample"
+          :notice="
+            chartError ||
+            (quote?.status === 'stale'
+              ? '현재가 수신 지연.'
+              : quote?.status === 'future'
+                ? '현재가 기준 시각 확인 필요.'
+                : '')
+          "
           :interval-minutes="chart.intervalMinutes"
         />
         <div

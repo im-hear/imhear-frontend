@@ -38,7 +38,11 @@ function stopPlayback() {
   stopRecognition?.()
   audioMessage.value = '음성 재생을 중지했어요.'
 }
-type SpeechFeedback = { title: string; message: string }
+type SpeechFeedback = {
+  title: string
+  message: string
+  onComplete?: () => void
+}
 export function speak(text: string, feedback?: SpeechFeedback) {
   startSpeech([text], 'brief', feedback)
 }
@@ -94,6 +98,7 @@ function startSpeech(
     if (current !== sequence) return
     const text = chunks[index]
     if (text === undefined) {
+      feedback?.onComplete?.()
       speechMode.value = 'idle'
       report(
         mode === 'page'
