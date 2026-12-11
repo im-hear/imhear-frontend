@@ -1,0 +1,79 @@
+import { afterEach, expect, it, vi } from 'vitest'
+import {
+  playChartSequence,
+  rangePlaybackActive,
+  speak,
+  stopAudio,
+} from './audio'
+import { scheduleTones } from '../shared/lib/toneSequence'
+vi.mock('../shared/lib/toneSequence', () => ({
+  scheduleTones: vi.fn(() => vi.fn()),
+}))
+afterEach(() => {
+  stopAudio()
+  vi.unstubAllGlobals()
+  vi.clearAllMocks()
+  vi.useRealTimers()
+})
+function setup(resume = Promise.resolve()) {
+  const utterances: SpeechSynthesisUtterance[] = []
+  vi.stubGlobal(
+    'SpeechSynthesisUtterance',
+    class {
+      constructor(public text: string) {}
+    },
+  )
+  vi.stubGlobal('speechSynthesis', {
+    cancel: vi.fn(),
+    speak: (u: SpeechSynthesisUtterance) => utterances.push(u),
+  })
+  vi.stubGlobal(
+    'AudioContext',
+    class {
+      state = 'running'
+      resume = () => resume
+      addEventListener() {}
+      removeEventListener() {}
+    },
+  )
+  return utterances
+}
+const notes = [{ frequency: 440, index: 0, gapBefore: false }]
+it('waits for narration completion and suppresses late completion after stop', async () => {
+  const utterances = setup(),
+    end = vi.fn()
+  playChartSequence(notes, '구간 안내', { onPosition: vi.fn(), onEnd: end })
+  expect(rangePlaybackActive.value).toBe(true)
+  await Promise.resolve()
+  expect(scheduleTones).not.toHaveBeenCalled()
+  stopAudio()
+  utterances[0]!.onend?.(new Event('end') as SpeechSynthesisEvent)
+  await Promise.resolve()
+  expect(scheduleTones).not.toHaveBeenCalled()
+  expect(end).toHaveBeenCalledWith('stopped')
+  expect(rangePlaybackActive.value).toBe(false)
+})
+it('starts only after intro and another speech cancels scheduled sound', async () => {
+  const utterances = setup(),
+    end = vi.fn()
+  playChartSequence(notes, '구간 안내', { onPosition: vi.fn(), onEnd: end })
+  utterances[0]!.onend?.(new Event('end') as SpeechSynthesisEvent)
+  await Promise.resolve()
+  await Promise.resolve()
+  expect(scheduleTones).toHaveBeenCalledOnce()
+  const cancel = vi.mocked(scheduleTones).mock.results[0]!.value
+  speak('현재가')
+  expect(cancel).toHaveBeenCalledOnce()
+  expect(end).toHaveBeenCalledWith('stopped')
+})
+it('TTS failure releases the snapshot without starting tones', () => {
+  const utterances = setup(),
+    end = vi.fn()
+  playChartSequence(notes, '구간 안내', { onPosition: vi.fn(), onEnd: end })
+  utterances[0]!.onerror?.({
+    error: 'not-allowed',
+  } as SpeechSynthesisErrorEvent)
+  expect(rangePlaybackActive.value).toBe(false)
+  expect(end).toHaveBeenCalledWith('failed')
+  expect(scheduleTones).not.toHaveBeenCalled()
+})
