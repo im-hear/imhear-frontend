@@ -12,14 +12,19 @@ import {
 } from '../composables/audio'
 import { showToast } from '../composables/toast'
 import AppIcon from './AppIcon.vue'
+import {
+  candleNarration,
+  type NarrationContext,
+} from '../features/market/model/candleNarration'
 const props = withDefaults(
   defineProps<{
     candles: Candle[]
     stock: Pick<Stock, 'name' | 'symbol'>
     sample?: boolean
     intervalMinutes?: number
+    notice?: string
   }>(),
-  { sample: true, intervalMinutes: 1 },
+  { sample: true, intervalMinutes: 1, notice: '' },
 )
 const selected = ref(props.candles.length - 1)
 const table = ref(false)
@@ -72,24 +77,49 @@ const timeLabelIndices = computed(() => [
 ])
 const candleTime = (value: string) =>
   `${new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' }).format(new Date(value))} ${formatTime(value)}`
-function choose(index: number) {
+let selectedReading:
+  { mode: 'brief' | 'detail'; active: () => boolean } | undefined
+function choose(index: number, continueReading = false) {
+  const mode =
+    continueReading && selectedReading?.active()
+      ? selectedReading.mode
+      : undefined
   stopAudio()
   const next = Math.min(Math.max(0, index), props.candles.length - 1)
   const before = current.value?.close
   selected.value = next
+  if (mode) {
+    readSelected(mode)
+    return
+  }
   if (preferences.sound && before !== undefined && current.value)
     void playTone(current.value.close - before)
 }
-function readSelected() {
+let completedContext: NarrationContext | undefined
+function readSelected(mode: 'brief' | 'detail' = 'brief') {
   const c = current.value
-  if (c)
-    speak(
-      `${props.stock.name}, ${props.sample ? '예시 데이터.' : '수집된 시세, 잠정 집계이며 완전한 이력은 확인되지 않았어요.'} ${new Date(c.time).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' })} ${formatTime(c.time)}. 시가 ${c.open}원, 고가 ${c.high}원, 저가 ${c.low}원, 종가 ${c.close}원. 거래량 ${c.volume}주.`,
-      {
-        title: '선택 봉 읽기',
-        message: `${props.stock.name}의 선택한 봉을 읽고 있어요.`,
-      },
-    )
+  if (!c) return
+  const narration = candleNarration(
+    {
+      stock: props.stock,
+      candle: { ...c },
+      sample: props.sample,
+      intervalMinutes: props.intervalMinutes,
+      notice: props.notice,
+      now: Date.now(),
+    },
+    mode,
+    completedContext,
+  )
+  const title = mode === 'detail' ? '상세 읽기' : '선택 시점 읽기'
+  const active = speak(narration.text, {
+    title,
+    message: `${props.stock.name}의 선택한 시점${mode === 'detail' ? ' 상세 정보' : ''}을 읽고 있어요.`,
+    onComplete: () => {
+      completedContext = narration.context
+    },
+  })
+  selectedReading = { mode, active }
 }
 function toggleChartSound() {
   stopAudio()
@@ -129,6 +159,14 @@ watch(
   () => props.stock.symbol,
   () => {
     selected.value = props.candles.length - 1
+    completedContext = undefined
+    stopAudio()
+  },
+)
+watch(
+  () => [props.intervalMinutes, props.sample, props.notice],
+  () => {
+    completedContext = undefined
     stopAudio()
   },
 )
@@ -304,17 +342,19 @@ watch(
       <button
         class="button button-secondary"
         :disabled="selected <= 0"
-        @click="choose(selected - 1)"
+        @click="choose(selected - 1, true)"
       >
         <AppIcon name="ArrowLeft" :size="17" />이전 봉</button
       ><button
         class="button button-secondary"
         :disabled="selected >= candles.length - 1"
-        @click="choose(selected + 1)"
+        @click="choose(selected + 1, true)"
       >
         다음 봉<AppIcon name="ArrowRight" :size="17" /></button
-      ><button class="button button-secondary" @click="readSelected">
-        <AppIcon name="Volume2" :size="17" />선택 봉 읽기</button
+      ><button class="button button-secondary" @click="readSelected('brief')">
+        <AppIcon name="Volume2" :size="17" />선택 시점 읽기</button
+      ><button class="button button-secondary" @click="readSelected('detail')">
+        <AppIcon name="Volume2" :size="17" />상세 읽기</button
       ><button
         class="button button-secondary"
         :aria-pressed="preferences.sound"
