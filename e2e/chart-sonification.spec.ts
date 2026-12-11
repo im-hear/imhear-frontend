@@ -8,21 +8,28 @@ test.beforeEach(async ({ page }) => {
     )
     class Utterance {
       constructor(public text: string) {}
-      onend: (() => void) | null = null
     }
-    Object.assign(window, { SpeechSynthesisUtterance: Utterance })
+    Object.assign(window, {
+      SpeechSynthesisUtterance: Utterance,
+      __speechCount: 0,
+    })
     Object.defineProperty(window, 'speechSynthesis', {
       configurable: true,
       value: {
         cancel() {},
         speak(u: Utterance) {
-          Object.assign(window, { __rangeSpeech: u })
+          const w = window as unknown as {
+            __speechCount: number
+            __lastSpeech: string
+          }
+          w.__speechCount++
+          w.__lastSpeech = u.text
         },
       },
     })
   })
 })
-test('range intro, audio-clock position, stop/replay and unsupported interval', async ({
+test('plays real Web Audio immediately without TTS, stops/replays and limits unsupported intervals', async ({
   page,
 }) => {
   await page.goto('/stocks/005930')
@@ -30,23 +37,19 @@ test('range intro, audio-clock position, stop/replay and unsupported interval', 
   await region
     .getByRole('button', { name: '구간 소리 듣기', exact: true })
     .click()
-  await expect(region).toContainText('구간 안내 중')
-  await page.evaluate(() => {
-    const w = window as unknown as {
-      __rangeSpeech: { text: string; onend: () => void }
-    }
-    if (!w.__rangeSpeech.text.includes('상대 가격'))
-      throw new Error('missing interpretation')
-    w.__rangeSpeech.onend()
-  })
-  await expect(region).toContainText('재생 중')
+  await expect(region).toContainText('가격 흐름 재생 중')
   await expect(region).toContainText('재생 위치:')
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { __speechCount: number }).__speechCount,
+    ),
+  ).toBe(0)
   await region
     .getByRole('button', { name: '구간 소리 중지', exact: true })
     .click()
   await expect(region).toContainText('재생을 중지')
   await region.getByRole('button', { name: '다시 듣기', exact: true }).click()
-  await expect(region).toContainText('구간 안내 중')
+  await expect(region).toContainText('가격 흐름 재생 중')
   await page.getByRole('button', { name: '1주', exact: true }).click()
   await expect(region).toContainText('1분봉 차트에서만')
   await expect(
@@ -58,7 +61,7 @@ test('range intro, audio-clock position, stop/replay and unsupported interval', 
     ),
   ).toBe(true)
 })
-test('another read cancels introduction; late completion does not restart it', async ({
+test('description is optional and cancels tones before speaking', async ({
   page,
 }) => {
   await page.goto('/stocks/005930')
@@ -66,20 +69,16 @@ test('another read cancels introduction; late completion does not restart it', a
   await region
     .getByRole('button', { name: '구간 소리 듣기', exact: true })
     .click()
-  await page.evaluate(() =>
-    Object.assign(window, {
-      __oldRangeSpeech: (window as unknown as { __rangeSpeech: unknown })
-        .__rangeSpeech,
-    }),
-  )
-  await page.getByRole('button', { name: '현재가 읽기', exact: true }).click()
+  await expect(region).toContainText('가격 흐름 재생 중')
+  await region
+    .getByRole('button', { name: '구간 설명 읽기', exact: true })
+    .click()
   await expect(region).toContainText('재생을 중지')
-  await page.evaluate(() =>
-    (
-      window as unknown as { __oldRangeSpeech: { onend: () => void } }
-    ).__oldRangeSpeech.onend(),
-  )
-  await expect(region).not.toContainText('가격 흐름 재생 중')
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { __lastSpeech: string }).__lastSpeech,
+    ),
+  ).toContain('상대 가격')
   await expect(
     region.getByRole('button', { name: '다시 듣기', exact: true }),
   ).toBeEnabled()

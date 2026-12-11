@@ -5,6 +5,7 @@ import { playChartSequence, stopAudio } from '../../../composables/audio'
 vi.mock('../../../composables/audio', () => ({
   playChartSequence: vi.fn(),
   stopAudio: vi.fn(),
+  speak: vi.fn(),
 }))
 it('shows the snapshot, emits positions, exposes stop and repeat, and cleans up on unmount', async () => {
   const host = document.createElement('div'),
@@ -31,7 +32,7 @@ it('shows the snapshot, emits positions, exposes stop and repeat, and cleans up 
   await nextTick()
   const [notes, intro, callbacks] = vi.mocked(playChartSequence).mock.calls[0]!
   expect(notes).toHaveLength(2)
-  expect(intro).toContain('예시')
+  expect(intro).toBe('')
   callbacks.onPosition(1)
   await nextTick()
   expect(position).toHaveBeenCalledWith(1)

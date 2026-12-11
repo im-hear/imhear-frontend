@@ -268,6 +268,29 @@ export function playChartSequence(
         return false
       },
     )
+    const beginTones = () => {
+      void ready.then((ok) => {
+        if (!ok || finished || current !== sequence) return
+        try {
+          if (context!.state !== 'running') {
+            finish('failed')
+            return
+          }
+          context!.addEventListener('statechange', interrupted)
+          stopTones = scheduleTones(context!, notes, callbacks.onPosition, () =>
+            finish('complete'),
+          )
+          clearTimeout(deadline)
+          deadline = setTimeout(() => finish('failed'), 15000)
+        } catch {
+          finish('failed')
+        }
+      })
+    }
+    if (!introduction.trim()) {
+      beginTones()
+      return
+    }
     startSpeech(
       [introduction],
       'brief',
@@ -276,26 +299,7 @@ export function playChartSequence(
         message: '구간과 데이터 상태를 안내한 뒤 소리를 재생해요.',
         onError: () => finish('failed'),
         onComplete: () => {
-          void ready.then((ok) => {
-            if (!ok || finished || current !== sequence) return
-            try {
-              if (context!.state !== 'running') {
-                finish('failed')
-                return
-              }
-              context!.addEventListener('statechange', interrupted)
-              stopTones = scheduleTones(
-                context!,
-                notes,
-                callbacks.onPosition,
-                () => finish('complete'),
-              )
-              clearTimeout(deadline)
-              deadline = setTimeout(() => finish('failed'), 15000)
-            } catch {
-              finish('failed')
-            }
-          })
+          beginTones()
         },
       },
       true,

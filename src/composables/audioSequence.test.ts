@@ -103,3 +103,15 @@ it('leaving the foreground cancels playback and ignores late speech completion',
   expect(scheduleTones).not.toHaveBeenCalled()
   visibility.mockRestore()
 })
+
+it('plays tones directly without a speech engine or a TTS completion event', async () => {
+  setup()
+  vi.stubGlobal('speechSynthesis', undefined)
+  const end = vi.fn()
+  playChartSequence(notes, '', { onPosition: vi.fn(), onEnd: end })
+  await Promise.resolve()
+  await Promise.resolve()
+  expect(scheduleTones).toHaveBeenCalledOnce()
+  expect(rangePlaybackActive.value).toBe(true)
+  expect(end).not.toHaveBeenCalled()
+})
