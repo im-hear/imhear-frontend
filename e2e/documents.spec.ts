@@ -1,0 +1,157 @@
+import { expect, test } from './fixtures'
+import AxeBuilder from '@axe-core/playwright'
+import {
+  newsFixture,
+  disclosureFixture,
+  documentPage,
+} from '../src/test-support/documents'
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(
+    () =>
+      !localStorage.getItem('imhear.preferences.v1') &&
+      localStorage.setItem(
+        'imhear.preferences.v1',
+        JSON.stringify({ mode: 'large', autoHelp: false, screenReader: true }),
+      ),
+  )
+})
+test('news shows source passage, safe original links, and date-only disclosures', async ({
+  page,
+}) => {
+  await page.route('**/api/v1/news?**', (r) =>
+    r.fulfill({ json: documentPage([newsFixture()]) }),
+  )
+  await page.route('**/api/v1/disclosures?**', (r) =>
+    r.fulfill({ json: documentPage([disclosureFixture()]) }),
+  )
+  await page.goto('/news?symbol=005930&type=news')
+  const story = page.getByRole('link', { name: /반도체 업황/ })
+  await expect(story).toBeVisible({ timeout: 3000 })
+  await expect(story).toHaveAttribute('href', 'https://example.test/news/a')
+  await expect(story).toHaveAttribute('rel', 'noopener noreferrer')
+  await expect(page.getByText('검색 설명', { exact: true })).toBeVisible()
+  await expect(page.getByText('공급자가 제공한 검색 설명입니다.')).toBeVisible()
+  await page.getByRole('button', { name: '공시', exact: true }).click()
+  await expect(page.getByRole('link', { name: /분기보고서/ })).toBeVisible()
+  await expect(page.locator('.document-feed time')).toHaveText('2026. 12. 14.')
+  await expect(page.locator('.document-feed')).not.toContainText('00:00')
+})
+test('next-page failures preserve items and allow retry without repeating a cursor', async ({
+  page,
+}) => {
+  let fail = true
+  await page.route('**/api/v1/news?**', (r) => {
+    const cursor = new URL(r.request().url()).searchParams.get('cursor')
+    if (!cursor)
+      return r.fulfill({ json: documentPage([newsFixture()], 'one') })
+    if (fail)
+      return r.fulfill({ status: 503, json: { code: 'DOCUMENTS_UNAVAILABLE' } })
+    return r.fulfill({ json: documentPage([newsFixture('b')]) })
+  })
+  await page.goto('/news')
+  await page.getByRole('button', { name: '더 보기', exact: true }).click()
+  await expect(page.locator('.document-feed [role="status"]')).toContainText(
+    '불러오지 못했어요',
+  )
+  await expect(page.locator('.document-list > li')).toHaveCount(1)
+  fail = false
+  await page.getByRole('button', { name: '다시 시도', exact: true }).click()
+  await expect(page.locator('.document-list > li')).toHaveCount(2)
+  await expect(
+    page.getByRole('button', { name: '더 보기', exact: true }),
+  ).toHaveCount(0)
+})
+test('stock tab uses its own symbol and loading/empty/error states are distinct', async ({
+  page,
+}) => {
+  await page.route('**/api/v1/news?**', async (r) => {
+    expect(new URL(r.request().url()).searchParams.get('symbol')).toBe('000660')
+    await r.fulfill({ json: documentPage([], null, '000660') })
+  })
+  await page.goto('/stocks/000660')
+  await page.getByRole('button', { name: '뉴스·공시', exact: true }).click()
+  await expect(page.getByText('수집된 뉴스가 없어요.')).toBeVisible()
+  await page.route('**/api/v1/disclosures?**', (r) =>
+    r.fulfill({ status: 503, json: { code: 'DOCUMENTS_UNAVAILABLE' } }),
+  )
+  await page.getByRole('button', { name: '공시', exact: true }).click()
+  await expect(page.locator('.document-feed [role="status"]')).toContainText(
+    '불러오지 못했어요',
+  )
+  await expect(
+    page.getByRole('button', { name: '다시 시도', exact: true }),
+  ).toBeVisible()
+})
+test('changing a symbol clears stale articles and preserves keyboard form actions', async ({
+  page,
+}) => {
+  await page.route('**/api/v1/news?**', (r) => {
+    const code = new URL(r.request().url()).searchParams.get('symbol')!
+    return r.fulfill({
+      json: documentPage(
+        [newsFixture(code === '005930' ? 'a' : 'b', code)],
+        null,
+        code,
+      ),
+    })
+  })
+  await page.goto('/news')
+  await expect(page.locator('.document-list > li')).toHaveCount(1)
+  await page
+    .getByRole('textbox', { name: '종목 코드', exact: true })
+    .fill('000660')
+  await page
+    .getByRole('textbox', { name: '종목 코드', exact: true })
+    .press('Enter')
+  await expect(page).toHaveURL(/symbol=000660/)
+  await expect(page.locator('.document-list > li')).toHaveCount(1)
+  await expect(page.locator('.document-list a')).toHaveAttribute(
+    'href',
+    'https://example.test/news/b',
+  )
+  await page.goBack()
+  await expect(
+    page.getByRole('textbox', { name: '종목 코드', exact: true }),
+  ).toHaveValue('005930')
+})
+for (const mode of ['large', 'voice'])
+  for (const theme of ['default', 'light', 'dark']) {
+    test(`documents are accessible in ${mode}/${theme} and reflow at 320px`, async ({
+      page,
+    }) => {
+      await page.addInitScript(
+        ({ mode, theme }) =>
+          localStorage.setItem(
+            'imhear.preferences.v1',
+            JSON.stringify({
+              mode,
+              theme,
+              autoHelp: false,
+              screenReader: true,
+            }),
+          ),
+        { mode, theme },
+      )
+      await page.route('**/api/v1/news?**', (r) =>
+        r.fulfill({ json: documentPage([newsFixture()]) }),
+      )
+      await page.goto('/news?symbol=005930&type=news')
+      await expect(page.locator('.document-list > li')).toHaveCount(1)
+      await expect(page.locator('html')).toHaveAttribute('data-mode', mode)
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+      expect(
+        (await new AxeBuilder({ page }).include('main').analyze()).violations,
+      ).toEqual([])
+      await page.setViewportSize({ width: 320, height: 844 })
+      await page.evaluate(() =>
+        document.documentElement.style.setProperty('--font-scale', '2'),
+      )
+      await expect(page.locator('.document-list a')).toBeVisible()
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      ).toBe(true)
+    })
+  }

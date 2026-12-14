@@ -77,13 +77,11 @@ it('rejects mismatched identities, unsafe links, fabricated dates, and invalid p
   ).toThrow()
 })
 it('sends no-store requests and does not expose server error detail', async () => {
-  const fetcher = vi
-    .fn()
-    .mockResolvedValue(
-      new Response(JSON.stringify(documentPage([newsFixture()])), {
-        headers: { 'content-type': 'application/json' },
-      }),
-    )
+  const fetcher = vi.fn().mockResolvedValue(
+    new Response(JSON.stringify(documentPage([newsFixture()])), {
+      headers: { 'content-type': 'application/json' },
+    }),
+  )
   vi.stubGlobal('fetch', fetcher)
   const controller = new AbortController()
   await getDocuments('news', '005930', null, controller.signal)

@@ -20,6 +20,8 @@ import { useStockMarket } from '../composables/stockMarket'
 import { compactMarketQuoteNarration } from '../domain/quote'
 import AppIcon from '../components/AppIcon.vue'
 import PriceChart from '../components/PriceChart.vue'
+import DocumentFeed from '../components/DocumentFeed.vue'
+import type { DocumentKind } from '../api/documents'
 
 const route = useRoute()
 const symbol = computed(() => String(route.params.symbol))
@@ -47,6 +49,7 @@ const {
   reconnect,
 } = useStockMarket(symbol)
 const tab = ref('차트')
+const documentKind = ref<DocumentKind>('news')
 const trend = computed(() =>
   chartTrend(chart.value, stock.value.name, period.value),
 )
@@ -417,11 +420,22 @@ function refreshQuote() {
           <dd>잠정 집계 · 수집 범위 완전성 미확인</dd>
         </div>
       </dl>
-      <div v-else class="empty-state">
-        <p>실제 뉴스·공시 연결을 준비하고 있어요.</p>
-        <RouterLink to="/news" class="text-button"
-          >교육용 이야기 둘러보기 <AppIcon name="ArrowRight" :size="18"
-        /></RouterLink>
+      <div v-else>
+        <div class="filter-tabs" role="group" aria-label="자료 종류">
+          <button
+            :aria-pressed="documentKind === 'news'"
+            @click="documentKind = 'news'"
+          >
+            뉴스
+          </button>
+          <button
+            :aria-pressed="documentKind === 'disclosures'"
+            @click="documentKind = 'disclosures'"
+          >
+            공시
+          </button>
+        </div>
+        <DocumentFeed :symbol="symbol" :kind="documentKind" />
       </div>
     </section>
     <section class="order-entry panel">
