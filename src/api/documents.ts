@@ -213,7 +213,19 @@ export async function getDocuments(
     throw new DocumentApiError('INVALID_DOCUMENT_QUERY')
   const params = new URLSearchParams({ symbol, limit: '20' })
   if (cursor !== null) params.set('cursor', cursor)
-  const response = await fetch('/api/v1/' + kind + '?' + params.toString(), {
+  return parseDocumentPage(
+    await readDocumentJson('/api/v1/' + kind + '?' + params.toString(), signal),
+    kind,
+    symbol,
+    20,
+  )
+}
+
+async function readDocumentJson(
+  url: string,
+  signal?: AbortSignal,
+): Promise<unknown> {
+  const response = await fetch(url, {
     signal,
     cache: 'no-store',
     headers: { Accept: 'application/json' },
@@ -248,5 +260,59 @@ export async function getDocuments(
   } catch {
     throw invalid()
   }
-  return parseDocumentPage(body, kind, symbol, 20)
+  return body
+}
+
+export type CompanyCandidate = { symbol: string; companyName: string }
+export type CompanyMatches = {
+  query: string
+  items: CompanyCandidate[]
+  hasMore: boolean
+}
+export function normalizeCompanyQuery(value: string): string {
+  const query = value.normalize('NFKC').trim()
+  if (
+    !query ||
+    value.length > 100 ||
+    query.length > 100 ||
+    Array.from(query).some(
+      (c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127,
+    )
+  )
+    throw new DocumentApiError('INVALID_COMPANY_QUERY')
+  return query
+}
+export function parseCompanyMatches(
+  value: unknown,
+  query: string,
+): CompanyMatches {
+  const n = object(value)
+  if (
+    n.query !== query ||
+    !Array.isArray(n.items) ||
+    n.items.length > 10 ||
+    typeof n.hasMore !== 'boolean' ||
+    (n.hasMore && n.items.length === 0)
+  )
+    throw invalid()
+  const items = n.items.map((value) => {
+    const item = object(value)
+    const symbol = text(item.symbol, 6)
+    if (!/^[0-9A-Z]{6}$/.test(symbol)) throw invalid()
+    return { symbol, companyName: text(item.companyName, 300) }
+  })
+  if (new Set(items.map((item) => item.symbol)).size !== items.length)
+    throw invalid()
+  return { query, items, hasMore: n.hasMore }
+}
+export async function getCompanies(
+  value: string,
+  signal?: AbortSignal,
+): Promise<CompanyMatches> {
+  const query = normalizeCompanyQuery(value)
+  const params = new URLSearchParams({ query, limit: '10' })
+  return parseCompanyMatches(
+    await readDocumentJson('/api/v1/companies?' + params.toString(), signal),
+    query,
+  )
 }

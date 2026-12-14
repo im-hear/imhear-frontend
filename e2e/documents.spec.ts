@@ -99,10 +99,10 @@ test('changing a symbol clears stale articles and preserves keyboard form action
   await page.goto('/news')
   await expect(page.locator('.document-list > li')).toHaveCount(1)
   await page
-    .getByRole('textbox', { name: '종목 코드', exact: true })
+    .getByRole('searchbox', { name: '회사명 또는 종목 코드', exact: true })
     .fill('000660')
   await page
-    .getByRole('textbox', { name: '종목 코드', exact: true })
+    .getByRole('searchbox', { name: '회사명 또는 종목 코드', exact: true })
     .press('Enter')
   await expect(page).toHaveURL(/symbol=000660/)
   await expect(page.locator('.document-list > li')).toHaveCount(1)
@@ -112,7 +112,7 @@ test('changing a symbol clears stale articles and preserves keyboard form action
   )
   await page.goBack()
   await expect(
-    page.getByRole('textbox', { name: '종목 코드', exact: true }),
+    page.getByRole('searchbox', { name: '회사명 또는 종목 코드', exact: true }),
   ).toHaveValue('005930')
 })
 for (const mode of ['large', 'voice'])
@@ -169,7 +169,10 @@ test('tab and same-symbol Enter lookup keep focus and perform a new request', as
   )
   await page.goto('/news')
   await expect(page.locator('.document-list > li')).toHaveCount(1)
-  const input = page.getByRole('textbox', { name: '종목 코드', exact: true })
+  const input = page.getByRole('searchbox', {
+    name: '회사명 또는 종목 코드',
+    exact: true,
+  })
   await input.focus()
   await input.press('Enter')
   await expect.poll(() => calls).toBe(2)

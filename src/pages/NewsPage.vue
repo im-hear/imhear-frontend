@@ -1,21 +1,18 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { news } from '../domain/market'
 import ThreeDIcon from '../components/ThreeDIcon.vue'
 import AppIcon from '../components/AppIcon.vue'
 import DocumentFeed from '../components/DocumentFeed.vue'
+import CompanySearch from '../components/CompanySearch.vue'
 const route = useRoute(),
   router = useRouter()
 const article = computed(() => news.find((item) => item.id === route.params.id))
 const symbol = computed(() =>
   typeof route.query.symbol === 'string' ? route.query.symbol : '005930',
 )
-const draftSymbol = ref(symbol.value)
 const feed = ref<InstanceType<typeof DocumentFeed> | null>(null)
-watch(symbol, (value) => {
-  draftSymbol.value = value
-})
 const tab = computed(() =>
   route.query.type === 'disclosures'
     ? 'disclosures'
@@ -31,8 +28,8 @@ const choices = [
 function selectTab(type: string) {
   void router.push({ path: '/news', query: { symbol: symbol.value, type } })
 }
-function search() {
-  const code = draftSymbol.value.trim().toUpperCase()
+function selectCompany(company: { symbol: string }) {
+  const code = company.symbol
   if (!/^[0-9A-Z]{6}$/.test(code)) return
   if (code === symbol.value && tab.value !== 'stories')
     void feed.value?.refresh()
@@ -77,26 +74,7 @@ function search() {
         </button>
       </div>
       <template v-if="tab !== 'stories'">
-        <form class="panel document-search" @submit.prevent="search">
-          <label for="document-symbol">종목 코드</label>
-          <input
-            id="document-symbol"
-            v-model="draftSymbol"
-            name="symbol"
-            required
-            minlength="6"
-            maxlength="6"
-            pattern="[0-9A-Za-z]{6}"
-            autocomplete="off"
-            autocapitalize="characters"
-            spellcheck="false"
-            aria-describedby="document-symbol-hint"
-          />
-          <button class="button button-primary" type="submit">조회</button>
-          <p id="document-symbol-hint" class="section-caption">
-            6자리 종목 코드 · 예: 삼성전자 005930
-          </p>
-        </form>
+        <CompanySearch :symbol="symbol" @select="selectCompany" />
         <div class="panel">
           <DocumentFeed ref="feed" :symbol="symbol" :kind="tab" />
         </div>
@@ -127,36 +105,3 @@ function search() {
     </template>
   </div>
 </template>
-<style scoped>
-.document-search {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 12px;
-  align-items: center;
-}
-.document-search label,
-.document-search p {
-  grid-column: 1/-1;
-}
-.document-search label {
-  font-weight: 650;
-}
-.document-search input {
-  min-width: 0;
-  width: 100%;
-  min-height: 54px;
-  padding: 12px;
-  border: 1px solid var(--control-line);
-  border-radius: 12px;
-  background: var(--surface);
-  color: var(--ink);
-  font-size: 1.125rem;
-}
-.document-search .button {
-  min-width: 72px;
-}
-.document-search p {
-  margin: 0;
-  line-height: 1.65;
-}
-</style>
