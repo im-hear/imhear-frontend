@@ -18,11 +18,11 @@
     },
     "performance": {
       "scope": "Local real browser, synthetic API, navigation to 20 rows; sequential; 1 warmup + 5 samples",
-      "p50_ms": 117.78110000000015,
-      "p95_ms": 161.95640000000003,
+      "p50_ms": 201.33509999999933,
+      "p95_ms": 256.03470000000016,
       "target_p95_ms": 1000,
       "nodes20": 287,
-      "nodes100": 1406,
+      "nodes100": 1407,
       "rows100": 100,
       "apiRequests": 10,
       "expectedRequests": 10
