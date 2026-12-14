@@ -11,6 +11,8 @@ export default ts.config(
       'test-results/**',
       'test-results-pwa/**',
       'playwright-report/**',
+      'var/**',
+      '.superpowers/**',
     ],
   },
   js.configs.recommended,

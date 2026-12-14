@@ -48,6 +48,9 @@ it('rejects mismatched identities, unsafe links, fabricated dates, and invalid p
     documentPage([newsFixture('a', '000660')]),
     documentPage([{ ...newsFixture(), originalUrl: 'javascript:alert(1)' }]),
     documentPage([
+      { ...newsFixture(), originalUrl: 'https:example.test/article' },
+    ]),
+    documentPage([
       { ...newsFixture(), originalUrl: 'https://user:secret@example.test' },
     ]),
     documentPage([{ ...newsFixture(), publishedAt: '2026-02-31T01:30:00Z' }]),
@@ -111,4 +114,16 @@ it('sends no-store requests and does not expose server error detail', async () =
   await expect(getDocuments('news', '005930')).rejects.toMatchObject({
     code: 'INVALID_DOCUMENT_RESPONSE',
   })
+})
+
+it('accepts blank optional text from the server without losing a page', () => {
+  const item = {
+    ...newsFixture(),
+    summary: '   ',
+    companyName: '',
+    searchQuery: '',
+  }
+  expect(
+    parseDocumentPage(documentPage([item]), 'news', '005930', 20).items,
+  ).toHaveLength(1)
 })

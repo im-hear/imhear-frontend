@@ -155,3 +155,63 @@ for (const mode of ['large', 'voice'])
       ).toBe(true)
     })
   }
+
+test('tab and same-symbol Enter lookup keep focus and perform a new request', async ({
+  page,
+}) => {
+  let calls = 0
+  await page.route('**/api/v1/news?**', (r) => {
+    calls++
+    return r.fulfill({ json: documentPage([newsFixture()]) })
+  })
+  await page.route('**/api/v1/disclosures?**', (r) =>
+    r.fulfill({ json: documentPage([disclosureFixture()]) }),
+  )
+  await page.goto('/news')
+  await expect(page.locator('.document-list > li')).toHaveCount(1)
+  const input = page.getByRole('textbox', { name: '종목 코드', exact: true })
+  await input.focus()
+  await input.press('Enter')
+  await expect.poll(() => calls).toBe(2)
+  await expect(input).toBeFocused()
+  const filing = page.getByRole('button', { name: '공시', exact: true })
+  await filing.focus()
+  await filing.press('Enter')
+  await expect(page.locator('.document-list a')).toContainText('분기보고서')
+  await expect(filing).toBeFocused()
+})
+test('pagination keeps the same focused action through failure, retry and completion', async ({
+  page,
+}) => {
+  let attempt = 0
+  let release!: () => void
+  await page.route('**/api/v1/news?**', async (r) => {
+    if (!new URL(r.request().url()).searchParams.get('cursor'))
+      return r.fulfill({ json: documentPage([newsFixture()], 'one') })
+    attempt++
+    if (attempt === 2)
+      await new Promise<void>((resolve) => {
+        release = resolve
+      })
+    return attempt === 1
+      ? r.fulfill({ status: 503, json: { code: 'DOCUMENTS_UNAVAILABLE' } })
+      : r.fulfill({ json: documentPage([newsFixture('b')]) })
+  })
+  await page.goto('/news')
+  const more = page.getByRole('button', { name: '더 보기', exact: true })
+  await more.focus()
+  await more.press('Enter')
+  const retry = page.getByRole('button', { name: '다시 시도', exact: true })
+  await expect(retry).toBeVisible()
+  await expect(retry).toBeFocused()
+  await retry.press('Enter')
+  await expect(
+    page.getByRole('button', { name: '불러오는 중', exact: true }),
+  ).toBeFocused()
+  await expect.poll(() => typeof release).toBe('function')
+  release()
+  const top = page.getByRole('button', { name: '목록 처음으로', exact: true })
+  await expect(top).toBeFocused()
+  await top.press('Enter')
+  await expect(page.locator('.document-list a').first()).toBeFocused()
+})

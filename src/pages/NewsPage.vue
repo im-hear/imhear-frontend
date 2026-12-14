@@ -12,6 +12,7 @@ const symbol = computed(() =>
   typeof route.query.symbol === 'string' ? route.query.symbol : '005930',
 )
 const draftSymbol = ref(symbol.value)
+const feed = ref<InstanceType<typeof DocumentFeed> | null>(null)
 watch(symbol, (value) => {
   draftSymbol.value = value
 })
@@ -33,6 +34,8 @@ function selectTab(type: string) {
 function search() {
   const code = draftSymbol.value.trim().toUpperCase()
   if (!/^[0-9A-Z]{6}$/.test(code)) return
+  if (code === symbol.value && tab.value !== 'stories')
+    void feed.value?.refresh()
   void router.push({
     path: '/news',
     query: { symbol: code, type: tab.value === 'stories' ? 'news' : tab.value },
@@ -94,7 +97,9 @@ function search() {
             6자리 종목 코드 · 예: 삼성전자 005930
           </p>
         </form>
-        <div class="panel"><DocumentFeed :symbol="symbol" :kind="tab" /></div>
+        <div class="panel">
+          <DocumentFeed ref="feed" :symbol="symbol" :kind="tab" />
+        </div>
       </template>
       <section v-else class="panel">
         <div class="news-intro">

@@ -51,7 +51,9 @@ function text(value: unknown, max: number): string {
   return value
 }
 function nullableText(value: unknown, max: number): string | null {
-  return value === null ? null : text(value, max)
+  if (value === null) return null
+  if (typeof value !== 'string' || value.length > max) throw invalid()
+  return value
 }
 function hash(value: unknown): string {
   const result = text(value, 64)
@@ -84,6 +86,7 @@ function time(value: unknown): string {
 }
 function url(value: unknown): string {
   const result = text(value, 2048)
+  if (!/^https?:\/\/[^/?#]/i.test(result)) throw invalid()
   let parsed: URL
   try {
     parsed = new URL(result)

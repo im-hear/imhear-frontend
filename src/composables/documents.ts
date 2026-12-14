@@ -13,6 +13,7 @@ export function useDocuments(symbol: Ref<string>, kind: Ref<DocumentKind>) {
     loadingMore = ref(false)
   const nextCursor = ref<string | null>(null),
     online = ref(navigator.onLine)
+  const failedAction = ref<'refresh' | 'more' | null>(null)
   const busy = computed(() => loading.value || loadingMore.value)
   let generation = 0,
     controller: AbortController | undefined,
@@ -25,14 +26,13 @@ export function useDocuments(symbol: Ref<string>, kind: Ref<DocumentKind>) {
     loading.value = false
     loadingMore.value = false
   }
-  function message(error: unknown): string {
-    if (!online.value) return '오프라인이에요. 연결 후 다시 확인해주세요.'
-    if (error instanceof DocumentApiError) {
-      if (error.code === 'INVALID_DOCUMENT_QUERY')
+  function message(failure: unknown): string {
+    if (failure instanceof DocumentApiError) {
+      if (failure.code === 'INVALID_DOCUMENT_QUERY')
         return '종목 코드를 확인해주세요.'
       if (
         ['DOCUMENT_DATA_INVALID', 'INVALID_DOCUMENT_RESPONSE'].includes(
-          error.code,
+          failure.code,
         )
       )
         return '자료 형식을 확인하지 못했어요. 다시 시도해주세요.'
@@ -46,14 +46,16 @@ export function useDocuments(symbol: Ref<string>, kind: Ref<DocumentKind>) {
       code = symbol.value,
       type = kind.value,
       cursor = append ? nextCursor.value : null
+    const intent = append ? 'more' : 'refresh'
     if (!append) {
       items.value = []
       nextCursor.value = null
       seen.clear()
     }
     error.value = ''
+    failedAction.value = null
     if (!online.value) {
-      error.value = message(null)
+      failedAction.value = intent
       return
     }
     const request = new AbortController()
@@ -64,6 +66,7 @@ export function useDocuments(symbol: Ref<string>, kind: Ref<DocumentKind>) {
     deadline = setTimeout(() => {
       if (!active()) return
       stop()
+      failedAction.value = intent
       error.value = '조회 시간이 초과됐어요. 다시 시도해주세요.'
     }, 10000)
     try {
@@ -82,7 +85,10 @@ export function useDocuments(symbol: Ref<string>, kind: Ref<DocumentKind>) {
       nextCursor.value = result.nextCursor
       if (result.nextCursor) seen.add(result.nextCursor)
     } catch (failure) {
-      if (active()) error.value = message(failure)
+      if (active()) {
+        failedAction.value = intent
+        error.value = message(failure)
+      }
     } finally {
       if (active()) {
         clearTimeout(deadline)
@@ -92,10 +98,19 @@ export function useDocuments(symbol: Ref<string>, kind: Ref<DocumentKind>) {
     }
   }
   function connectivity() {
+    const wasOnline = online.value
     online.value = navigator.onLine
     if (!online.value) {
+      // An idle outage is connectivity state, not a failed pagination request.
+      const interrupted = loadingMore.value
+        ? 'more'
+        : loading.value
+          ? 'refresh'
+          : null
       stop()
-      error.value = message(null)
+      if (interrupted) failedAction.value = interrupted
+    } else if (!wasOnline && failedAction.value && !error.value) {
+      error.value = '연결됐어요. 다시 시도해주세요.'
     }
   }
   window.addEventListener('online', connectivity)
@@ -114,7 +129,9 @@ export function useDocuments(symbol: Ref<string>, kind: Ref<DocumentKind>) {
     busy,
     online,
     nextCursor,
+    failedAction,
     refresh: () => load(),
     loadMore: () => load(true),
+    retry: () => load(failedAction.value === 'more'),
   }
 }

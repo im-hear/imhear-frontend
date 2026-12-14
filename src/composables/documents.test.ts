@@ -90,3 +90,47 @@ it('times out even if a late request ignores abort and disposes pending work', a
   expect(state.items.value).toHaveLength(0)
   scope.stop()
 })
+
+it('keeps connectivity separate from an idle loaded page', async () => {
+  const network = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
+  vi.mocked(getDocuments).mockResolvedValue(page('a', 'one'))
+  const scope = effectScope(),
+    state = scope.run(() => useDocuments(ref('005930'), ref('news')))!
+  await turn()
+  network.mockReturnValue(false)
+  window.dispatchEvent(new Event('offline'))
+  expect(state.online.value).toBe(false)
+  expect(state.error.value).toBe('')
+  expect(state.failedAction.value).toBeNull()
+  network.mockReturnValue(true)
+  window.dispatchEvent(new Event('online'))
+  expect(state.online.value).toBe(true)
+  expect(state.error.value).toBe('')
+  expect(getDocuments).toHaveBeenCalledTimes(1)
+  scope.stop()
+})
+it('retries only the interrupted next-page request after reconnecting', async () => {
+  const network = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
+  vi.mocked(getDocuments)
+    .mockResolvedValueOnce(page('a', 'one'))
+    .mockImplementationOnce(() => new Promise(() => {}))
+  const scope = effectScope(),
+    state = scope.run(() => useDocuments(ref('005930'), ref('news')))!
+  await turn()
+  void state.loadMore()
+  network.mockReturnValue(false)
+  window.dispatchEvent(new Event('offline'))
+  network.mockReturnValue(true)
+  window.dispatchEvent(new Event('online'))
+  expect(state.failedAction.value).toBe('more')
+  vi.mocked(getDocuments).mockResolvedValueOnce(page('b'))
+  await state.retry()
+  expect(getDocuments).toHaveBeenLastCalledWith(
+    'news',
+    '005930',
+    'one',
+    expect.any(AbortSignal),
+  )
+  expect(state.items.value).toHaveLength(2)
+  scope.stop()
+})
