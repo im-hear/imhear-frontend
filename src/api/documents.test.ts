@@ -1,0 +1,116 @@
+import { afterEach, expect, it, vi } from 'vitest'
+import { getDocuments, parseDocumentPage } from './documents'
+import {
+  newsFixture,
+  disclosureFixture,
+  documentPage,
+} from '../test-support/documents'
+
+afterEach(() => vi.unstubAllGlobals())
+it('keeps requested-symbol search metadata and date-only disclosure precision', () => {
+  const n = parseDocumentPage(
+    documentPage([newsFixture()]),
+    'news',
+    '005930',
+    20,
+  )
+  expect(n.items[0]).toMatchObject({
+    kind: 'news',
+    summaryType: 'provider-search-snippet',
+    searchQuery: '삼성전자',
+  })
+  const d = parseDocumentPage(
+    documentPage([disclosureFixture()]),
+    'disclosures',
+    '005930',
+    20,
+  )
+  expect(d.items[0]).toMatchObject({
+    kind: 'disclosures',
+    publishedDate: '2026-12-14',
+  })
+})
+it('accepts missing snapshots without substituting text', () => {
+  const n = {
+    ...newsFixture(),
+    summary: null,
+    summaryType: null,
+    searchQuery: null,
+    summaryObservedAt: null,
+    summaryContentHash: null,
+  }
+  expect(
+    parseDocumentPage(documentPage([n]), 'news', '005930', 20).items[0],
+  ).toMatchObject({ summary: null })
+})
+it('rejects mismatched identities, unsafe links, fabricated dates, and invalid page contracts', () => {
+  const bad = [
+    documentPage([newsFixture('a', '000660')]),
+    documentPage([{ ...newsFixture(), originalUrl: 'javascript:alert(1)' }]),
+    documentPage([
+      { ...newsFixture(), originalUrl: 'https://user:secret@example.test' },
+    ]),
+    documentPage([{ ...newsFixture(), publishedAt: '2026-02-31T01:30:00Z' }]),
+    documentPage([{ ...newsFixture(), summaryType: 'ai-summary' }]),
+    { ...documentPage([newsFixture()]), hasNext: true },
+    documentPage([], 'next'),
+    documentPage([newsFixture(), newsFixture()]),
+    documentPage([newsFixture()], null, '000660'),
+  ]
+  for (const value of bad)
+    expect(() => parseDocumentPage(value, 'news', '005930', 20)).toThrow()
+  expect(() =>
+    parseDocumentPage(
+      documentPage([{ ...disclosureFixture(), publishedDate: '2026-02-31' }]),
+      'disclosures',
+      '005930',
+      20,
+    ),
+  ).toThrow()
+  expect(() =>
+    parseDocumentPage(
+      documentPage([{ ...disclosureFixture(), receiptNo: '20261214000002' }]),
+      'disclosures',
+      '005930',
+      20,
+    ),
+  ).toThrow()
+})
+it('sends no-store requests and does not expose server error detail', async () => {
+  const fetcher = vi
+    .fn()
+    .mockResolvedValue(
+      new Response(JSON.stringify(documentPage([newsFixture()])), {
+        headers: { 'content-type': 'application/json' },
+      }),
+    )
+  vi.stubGlobal('fetch', fetcher)
+  const controller = new AbortController()
+  await getDocuments('news', '005930', null, controller.signal)
+  expect(fetcher).toHaveBeenCalledWith('/api/v1/news?symbol=005930&limit=20', {
+    signal: controller.signal,
+    cache: 'no-store',
+    headers: { Accept: 'application/json' },
+  })
+  fetcher.mockResolvedValue(
+    new Response(
+      JSON.stringify({
+        code: 'DOCUMENTS_UNAVAILABLE',
+        detail: 'private-secret',
+      }),
+      { status: 503, headers: { 'content-type': 'application/problem+json' } },
+    ),
+  )
+  await expect(getDocuments('news', '005930')).rejects.toMatchObject({
+    code: 'DOCUMENTS_UNAVAILABLE',
+    message: 'DOCUMENTS_UNAVAILABLE',
+  })
+  fetcher.mockResolvedValue(
+    new Response('<html>not json</html>', {
+      headers: { 'content-type': 'text/html' },
+    }),
+  )
+  await expect(getDocuments('news', '005930')).rejects.toMatchObject({
+    code: 'INVALID_DOCUMENT_RESPONSE',
+  })
+})
