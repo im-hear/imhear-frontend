@@ -14,6 +14,7 @@ let stopRange: (() => void) | undefined
 let context: AudioContext | undefined
 let oscillator: OscillatorNode | undefined
 let sequence = 0
+let interruptedReading: number | undefined
 let stopRecognition: (() => void) | undefined
 
 export function registerRecognitionStop(stop?: () => void) {
@@ -24,6 +25,7 @@ export function stopAudio() {
   stopPlayback()
 }
 function stopPlayback() {
+  interruptedReading = undefined
   sequence++
   stopRange?.()
   if (speechMode.value === 'page') {
@@ -52,7 +54,17 @@ type SpeechFeedback = {
 export function speak(text: string, feedback?: SpeechFeedback) {
   startSpeech([text], 'brief', feedback)
   const started = sequence
-  return () => started === sequence && speechMode.value === 'brief'
+  return () =>
+    (started === sequence && speechMode.value === 'brief') ||
+    started === interruptedReading
+}
+// 버튼 이름을 듣고 나서도 이전 읽기 방식으로 이동할 수 있게 한다.
+// 사용자가 중지하거나 다른 콘텐츠를 재생하면 stopPlayback에서 해제한다.
+export function speakNavigationLabel(text: string) {
+  const reading =
+    interruptedReading ?? (speechMode.value === 'brief' ? sequence : undefined)
+  speak(text)
+  interruptedReading = reading
 }
 export function stopAudioWithFeedback() {
   stopAudio()

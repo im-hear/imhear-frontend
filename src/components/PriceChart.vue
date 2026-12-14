@@ -348,7 +348,7 @@ watch(
         </div>
       </dl>
     </div>
-    <div class="chart-controls">
+    <div class="chart-controls" data-preserve-reading>
       <button
         class="button button-secondary"
         :disabled="selected <= 0"

@@ -10,6 +10,7 @@ import {
   pageReadEvent,
   speechMode,
   speak,
+  speakNavigationLabel,
   stopAudio,
 } from './composables/audio'
 import AccessibilityHelp from './components/AccessibilityHelp.vue'
@@ -98,8 +99,9 @@ const focusSpeech = computed(
     voiceContext.value && preferences.focusSpeech && !preferences.screenReader,
 )
 useFocusNarration(
-  (text) => {
-    if (focusSpeech.value && speechMode.value !== 'page') speak(text)
+  (text, target) => {
+    if (target.closest('[data-preserve-reading]')) speakNavigationLabel(text)
+    else speak(text)
   },
   () => focusSpeech.value && speechMode.value !== 'page',
 )

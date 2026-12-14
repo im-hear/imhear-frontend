@@ -4,7 +4,7 @@ const spokenTargets =
   'a[href],button,input:not([type="hidden"]),select,textarea,summary,h1,h2,h3,h4,h5,h6,[role="button"],[role="link"],[role="switch"],[role="slider"],[role="tab"],[role="radio"]'
 
 export function useFocusNarration(
-  announce: (text: string) => void,
+  announce: (text: string, target: HTMLElement) => void,
   focusEnabled: () => boolean,
 ) {
   function focus(event: Event) {
@@ -65,6 +65,7 @@ export function useFocusNarration(
           .filter(Boolean)
           .join(', ')
           .slice(0, 160),
+        node,
       )
   }
   function selectionChange(event: Event) {

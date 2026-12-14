@@ -131,6 +131,7 @@ export function useStockMarket(symbol: Ref<string>) {
       )
         throw new MarketApiError('INVALID_MARKET_RESPONSE')
       if (!holdChart.value || !chart.value) chart.value = result
+      if (speechMode.value === 'idle' || !chart.value) chart.value = result
       else pendingChart = result
     } catch {
       if (active())
