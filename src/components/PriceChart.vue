@@ -166,7 +166,8 @@ watch(
   },
 )
 watch(
-  () => [props.intervalMinutes, props.sample, props.notice],
+  // 현재가 지연 안내는 다음 읽기에 반영하고 진행 중인 봉 낭독은 유지한다.
+  () => [props.intervalMinutes, props.sample],
   () => {
     completedContext = undefined
     stopAudio()
