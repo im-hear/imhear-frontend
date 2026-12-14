@@ -1,7 +1,33 @@
+import { spokenNumber, speechDateTime } from '../shared/lib/spoken'
 import { isRestQuote, providerName } from '../api/market'
 import type { QuoteState, Stock } from './market'
 import { formatTime, formatWon } from './finance'
 import type { QuoteView } from '../api/market'
+export function compactMarketQuoteNarration(
+  quote: QuoteView | null,
+  name: string,
+  error = '',
+  now = Date.now(),
+): string {
+  if (!quote)
+    return `${name}. ${error || '시세 확인 중이에요.'} 아직 가격을 확인할 수 없어요.`
+  const sample = quote.sample || quote.status === 'sample' ? '예시 시세. ' : ''
+  const failure = error ? '갱신 실패, 마지막 확인 값. ' : ''
+  const price = `${name}, ${spokenNumber(Number(quote.price))} 원.`
+  if (isRestQuote(quote))
+    return `${sample}${failure}${name}, 조회 가격 ${spokenNumber(Number(quote.price))} 원. 체결 기준 시각 미제공.`
+  const warning =
+    quote.status === 'stale'
+      ? '시세 지연. '
+      : quote.status === 'future'
+        ? '시세 시각 확인 필요. '
+        : ''
+  if (!quote.asOf)
+    return `${sample}${failure}${warning}${price} 체결 기준 시각 미제공.`
+  const { day, time } = speechDateTime(quote.asOf)
+  const date = day === speechDateTime(now).day ? '' : day + ' '
+  return `${sample}${failure}${warning}${price} ${date}${time} 기준.`
+}
 export function marketQuoteNarration(
   quote: QuoteView | null,
   name: string,

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { stocks } from './market'
-import { quoteNarration, marketQuoteNarration } from './quote'
+import {
+  quoteNarration,
+  marketQuoteNarration,
+  compactMarketQuoteNarration,
+} from './quote'
 import { restQuote } from '../features/market/testing/fixtures'
 import type { MarketQuote } from '../api/market'
 
@@ -50,4 +54,62 @@ describe('quote narration follows the visible state', () => {
       expect(text).toContain('10:30 KST')
     },
   )
+})
+
+it('reads a compact fresh quote without disconnected-feature commentary', () => {
+  const text = compactMarketQuoteNarration(
+    {
+      ...restQuote,
+      source: 'kiwoom-ticks',
+      sample: false,
+      status: 'fresh',
+      price: '72200',
+      asOf: '2026-12-11T01:20:00Z',
+    },
+    '삼성전자',
+    '',
+    Date.parse('2026-12-11T01:21:00Z'),
+  )
+  expect(text).toContain('삼성전자, 칠만 이천이백 원')
+  expect(text).toContain('오전 10시 20분 기준')
+  expect(text).not.toMatch(/전일|연결|KST|2026|최근 수신/)
+})
+it.each(['stale', 'future'] as const)(
+  'preserves %s warnings and old dates in compact readings',
+  (status) => {
+    const text = compactMarketQuoteNarration(
+      {
+        ...restQuote,
+        source: 'kiwoom-ticks',
+        sample: false,
+        status,
+        price: '72200',
+        asOf: '2026-12-10T01:20:00Z',
+      },
+      '삼성전자',
+      '',
+      Date.parse('2026-12-11T01:21:00Z'),
+    )
+    expect(text).toContain(
+      status === 'stale' ? '시세 지연' : '시세 시각 확인 필요',
+    )
+    expect(text).toContain('2026년 12월 10일')
+  },
+)
+it('retains sample and refresh-failure warnings for REST results without fabricating trade time', () => {
+  const text = compactMarketQuoteNarration(
+    {
+      ...restQuote,
+      source: 'kiwoom-rest-price',
+      sample: true,
+      status: 'unverified',
+      asOf: null,
+    },
+    '삼성전자',
+    '실패',
+  )
+  expect(text).toContain('예시 시세')
+  expect(text).toContain('갱신 실패')
+  expect(text).toContain('체결 기준 시각 미제공')
+  expect(text).not.toContain('가격 기준')
 })

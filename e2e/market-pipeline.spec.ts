@@ -55,11 +55,11 @@ test('mobile detail and speech use the same API snapshot, not the catalogue pric
         (window as unknown as { __spoken: string[] }).__spoken.join(' '),
       ),
     )
-    .toContain('123,456원')
+    .toContain('십이만 삼천사백오십육 원')
   const narration = await page.evaluate(() =>
     (window as unknown as { __spoken: string[] }).__spoken.join(' '),
   )
-  expect(narration).toContain('10:30 KST')
+  expect(narration).toContain('오전 10시 30분')
   expect(narration).not.toContain('72,300')
   await page
     .getByRole('button', { name: '차트 데이터 표', exact: true })

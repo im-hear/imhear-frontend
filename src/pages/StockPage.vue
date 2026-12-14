@@ -17,7 +17,7 @@ import { preferences, updatePreferences } from '../composables/preferences'
 import { showToast } from '../composables/toast'
 import { chartTrend, livePriceChange } from '../domain/chartTrend'
 import { useStockMarket } from '../composables/stockMarket'
-import { marketQuoteNarration } from '../domain/quote'
+import { compactMarketQuoteNarration } from '../domain/quote'
 import AppIcon from '../components/AppIcon.vue'
 import PriceChart from '../components/PriceChart.vue'
 
@@ -99,6 +99,7 @@ const candles = computed(
   () =>
     chart.value?.bars.map((b) => ({
       time: b.start,
+      status: b.status,
       open: Number(b.open),
       high: Number(b.high),
       low: Number(b.low),
@@ -133,7 +134,7 @@ const statusLabel = computed(
 )
 function readQuote() {
   const snapshot = quote.value
-  speak(marketQuoteNarration(snapshot, stock.value.name, error.value), {
+  speak(compactMarketQuoteNarration(snapshot, stock.value.name, error.value), {
     title: '현재가 읽기',
     message: `${stock.value.name}의 시세와 기준 시각을 읽고 있어요.`,
   })
@@ -337,6 +338,14 @@ function refreshQuote() {
           :stock="stock"
           :candles="candles"
           :sample="chart.sample"
+          :notice="
+            chartError ||
+            (quote?.status === 'stale'
+              ? '현재가 수신 지연.'
+              : quote?.status === 'future'
+                ? '현재가 기준 시각 확인 필요.'
+                : '')
+          "
           :interval-minutes="chart.intervalMinutes"
         />
         <div
