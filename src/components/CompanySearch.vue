@@ -2,7 +2,7 @@
 import { computed, ref, useId, watch } from 'vue'
 import { useCompanySearch } from '../composables/companySearch'
 import type { CompanyCandidate } from '../api/documents'
-const props = defineProps<{ symbol: string }>()
+const props = defineProps<{ symbol: string; context: string }>()
 const emit = defineEmits<{
   select: [company: { symbol: string; companyName?: string }]
 }>()
@@ -13,6 +13,17 @@ const input = ref<HTMLInputElement | null>(null),
   chosen = ref<CompanyCandidate | null>(null)
 const id = useId()
 const { results, loading, error, search } = useCompanySearch(query, enabled)
+let submitGeneration = 0
+function cancelAutoSelect() {
+  submitGeneration++
+}
+watch(
+  () => props.context,
+  () => {
+    cancelAutoSelect()
+    enabled.value = false
+  },
+)
 watch(
   () => props.symbol,
   (symbol) => {
@@ -50,6 +61,7 @@ function key(value: string) {
 }
 async function submit() {
   if (composing.value) return
+  const generation = ++submitGeneration
   const submitted = query.value.normalize('NFKC').trim()
   if (/^\d{6}$/.test(submitted)) {
     choose({ symbol: submitted })
@@ -59,6 +71,7 @@ async function submit() {
   const matches = await search()
   if (
     !matches ||
+    generation !== submitGeneration ||
     !enabled.value ||
     query.value.normalize('NFKC').trim() !== submitted
   )
@@ -86,7 +99,11 @@ const status = computed(() => {
 })
 </script>
 <template>
-  <form class="panel company-search" @submit.prevent="submit">
+  <form
+    class="panel company-search"
+    @submit.prevent="submit"
+    @focusout="cancelAutoSelect"
+  >
     <label :for="id + '-query'">회사명 또는 종목 코드</label>
     <input
       :id="id + '-query'"

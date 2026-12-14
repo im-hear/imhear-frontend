@@ -241,3 +241,47 @@ test('a late submitted result cannot choose a company after the query changes', 
     .click()
   await expect(page).toHaveURL(/symbol=000660/)
 })
+
+for (const leave of ['focus', 'tab']) {
+  test(`a submitted lookup cannot take over after leaving its ${leave} context`, async ({
+    page,
+  }) => {
+    let release: (() => void) | undefined
+    let completed: (() => void) | undefined
+    const settled = new Promise<void>((resolve) => {
+      completed = resolve
+    })
+    await page.route('**/api/v1/companies?**', async (r) => {
+      const query = new URL(r.request().url()).searchParams.get('query')!
+      await new Promise<void>((resolve) => {
+        release = resolve
+      })
+      await r
+        .fulfill({ json: { query, items: [companies[0]], hasMore: false } })
+        .catch(() => {})
+      completed?.()
+    })
+    await page.goto('/news?symbol=032830&type=news')
+    const input = page.getByRole('searchbox', {
+      name: '회사명 또는 종목 코드',
+      exact: true,
+    })
+    const search = page.getByRole('button', { name: '검색', exact: true })
+    const disclosure = page.getByRole('button', { name: '공시', exact: true })
+    await input.fill('삼성전자')
+    await input.press('Enter')
+    await expect.poll(() => !!release).toBe(true)
+    if (leave === 'focus') {
+      await input.press('Tab')
+      await expect(search).toBeFocused()
+    } else {
+      await disclosure.click()
+      await expect(page).toHaveURL(/type=disclosures/)
+    }
+    release?.()
+    await settled
+    await page.waitForTimeout(300)
+    await expect(page).toHaveURL(/symbol=032830/)
+    await expect(leave === 'focus' ? search : disclosure).toBeFocused()
+  })
+}

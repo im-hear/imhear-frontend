@@ -74,7 +74,11 @@ function selectCompany(company: { symbol: string }) {
         </button>
       </div>
       <template v-if="tab !== 'stories'">
-        <CompanySearch :symbol="symbol" @select="selectCompany" />
+        <CompanySearch
+          :symbol="symbol"
+          :context="route.fullPath"
+          @select="selectCompany"
+        />
         <div class="panel">
           <DocumentFeed ref="feed" :symbol="symbol" :kind="tab" />
         </div>
