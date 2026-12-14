@@ -1,3 +1,4 @@
+import { isRestQuote, providerName } from '../api/market'
 import { ref } from 'vue'
 import { stocks } from '../domain/market'
 import { marketQuoteNarration } from '../domain/quote'
@@ -113,7 +114,7 @@ export function createConversation() {
       if (current !== generation) return
       tool.state = 'done'
       tool.sample = quote.sample
-      tool.detail = `${symbol} · ${quote.source === 'kis-rest-price' ? 'KIS REST' : 'KIS 체결'} · ${quote.dataset}`
+      tool.detail = `${symbol} · ${`${providerName(quote.source)} ${isRestQuote(quote) ? 'REST' : '체결'}`} · ${quote.dataset}`
       target.answer = `${marketQuoteNarration(quote, name)} AI 투자 판단이 아닌 시세 조회 결과예요.`
     } catch (cause) {
       if (current !== generation) return

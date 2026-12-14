@@ -7,8 +7,10 @@ export type MarketQuote = {
   asOf: string | null
   chartAsOf?: string | null
   receivedAt: string
+  sourceEventId?: string | null
+  orderKey?: string | null
   eventId: string
-  source: 'kis-ticks' | 'kis-rest-price'
+  source: 'kis-ticks' | 'kis-rest-price' | 'kiwoom-ticks' | 'kiwoom-rest-price'
   status: 'fresh' | 'stale' | 'future' | 'sample' | 'unverified'
   coverage: 'unknown'
   sample: boolean
@@ -26,7 +28,8 @@ export type MarketBar = {
   volume: number
   revision: string
   observedMinutes: number
-  source: 'kis-ticks' | 'kis-rest-minute'
+  source:
+    'kis-ticks' | 'kis-rest-minute' | 'kiwoom-ticks' | 'kiwoom-rest-minute'
   status: 'provisional'
   coverage: 'unknown'
 }
@@ -37,11 +40,27 @@ export type MarketBars = {
   start: string
   end: string
   intervalMinutes: number
-  source: 'kis-ticks' | 'kis-rest-minute'
+  source:
+    'kis-ticks' | 'kis-rest-minute' | 'kiwoom-ticks' | 'kiwoom-rest-minute'
   coverage: 'unknown'
   sample: boolean
   bars: MarketBar[]
 }
+export type StreamQuote = Omit<
+  MarketQuote,
+  'eventId' | 'policyVersion' | 'previousClose' | 'chartAsOf'
+> & {
+  source: 'kiwoom-ticks'
+  asOf: string
+  sourceEventId: string
+  orderKey: string
+}
+export type QuoteView = MarketQuote | StreamQuote
+export const isRestQuote = (quote: QuoteView) =>
+  quote.source.endsWith('-rest-price')
+export const providerName = (source: string) =>
+  source.startsWith('kiwoom-') ? '키움' : 'KIS'
+
 export class MarketApiError extends Error {
   constructor(public code: string) {
     super(code)
@@ -68,14 +87,23 @@ function common(value: unknown, symbol: string) {
   if (
     n.schemaVersion !== 1 ||
     n.symbol !== symbol ||
-    !['kis-ticks', 'kis-rest-price', 'kis-rest-minute'].includes(
-      String(n.source),
-    ) ||
+    ![
+      'kis-ticks',
+      'kis-rest-price',
+      'kis-rest-minute',
+      'kiwoom-ticks',
+      'kiwoom-rest-price',
+      'kiwoom-rest-minute',
+    ].includes(String(n.source)) ||
     n.coverage !== 'unknown' ||
     typeof n.dataset !== 'string' ||
-    !/^(live-(paper|real)|replay-[a-z0-9_-]{1,48})$/.test(n.dataset) ||
+    !/^(live-(kiwoom-)?(paper|real)|replay-[a-z0-9_-]{1,48})$/.test(
+      n.dataset,
+    ) ||
     typeof n.sample !== 'boolean' ||
-    n.sample !== n.dataset.startsWith('replay-')
+    n.sample !== n.dataset.startsWith('replay-') ||
+    String(n.source).startsWith('kiwoom-') !==
+      /^(live|replay)-kiwoom-/.test(n.dataset)
   )
     throw invalid()
   return n
@@ -102,16 +130,18 @@ export async function getQuote(
 ): Promise<MarketQuote> {
   if (!/^\d{6}$/.test(symbol)) throw new MarketApiError('INVALID_SYMBOL')
   const n = common(await read(`/api/v1/quotes/${symbol}`, signal), symbol)
-  const validSourceTime =
-    n.source === 'kis-rest-price'
-      ? n.asOf === null &&
-        n.status === 'unverified' &&
-        !n.sample &&
-        (n.chartAsOf === null || time(n.chartAsOf))
-      : n.source === 'kis-ticks' &&
-        time(n.asOf) &&
-        ['fresh', 'stale', 'future', 'sample'].includes(String(n.status))
+  const validSourceTime = ['kis-rest-price', 'kiwoom-rest-price'].includes(
+    String(n.source),
+  )
+    ? n.asOf === null &&
+      n.status === 'unverified' &&
+      !n.sample &&
+      (n.chartAsOf === null || time(n.chartAsOf))
+    : ['kis-ticks', 'kiwoom-ticks'].includes(String(n.source)) &&
+      time(n.asOf) &&
+      ['fresh', 'stale', 'future', 'sample'].includes(String(n.status))
   if (
+    !validOrdering(n) ||
     !price(n.price) ||
     !validSourceTime ||
     !time(n.receivedAt) ||
@@ -151,7 +181,12 @@ export async function getBars(
     Date.parse(n.start) !== Date.parse(start) ||
     Date.parse(n.end) !== Date.parse(end) ||
     n.intervalMinutes !== interval ||
-    !['kis-ticks', 'kis-rest-minute'].includes(String(n.source)) ||
+    ![
+      'kis-ticks',
+      'kis-rest-minute',
+      'kiwoom-ticks',
+      'kiwoom-rest-minute',
+    ].includes(String(n.source)) ||
     !Array.isArray(n.bars) ||
     n.bars.length > 10080
   )
@@ -174,12 +209,15 @@ export async function getBars(
       Number(b.low) > Math.min(Number(b.open), Number(b.close)) ||
       Number(b.high) < Math.max(Number(b.open), Number(b.close)) ||
       !Number.isSafeInteger(b.volume) ||
-      Number(b.volume) < (n.source === 'kis-rest-minute' ? 0 : 1) ||
+      Number(b.volume) < (String(n.source).endsWith('-rest-minute') ? 0 : 1) ||
       !Number.isInteger(b.observedMinutes) ||
       Number(b.observedMinutes) < 1 ||
       Number(b.observedMinutes) > interval ||
       typeof b.revision !== 'string' ||
-      !/^[a-f0-9]{64}$/.test(b.revision) ||
+      !(n.source === 'kiwoom-rest-minute'
+        ? /^(0|[1-9]\d{0,18})$/.test(b.revision) &&
+          BigInt(b.revision) <= 9223372036854775807n
+        : /^[a-f0-9]{64}$/.test(b.revision)) ||
       b.source !== n.source ||
       b.status !== 'provisional' ||
       b.coverage !== 'unknown'
@@ -188,4 +226,46 @@ export async function getBars(
     previous = instant
   }
   return n as MarketBars
+}
+
+function validOrdering(n: Record<string, unknown>): boolean {
+  if (n.source === 'kiwoom-rest-price')
+    return n.sourceEventId === null && n.orderKey === null
+  if (n.source === 'kiwoom-ticks')
+    return (
+      typeof n.sourceEventId === 'string' &&
+      /^[a-f0-9]{64}$/.test(n.sourceEventId) &&
+      typeof n.orderKey === 'string' &&
+      /^\d{36}$/.test(n.orderKey)
+    )
+  return (
+    (n.orderKey == null ||
+      (typeof n.orderKey === 'string' && /^\d{36}$/.test(n.orderKey))) &&
+    (n.sourceEventId == null ||
+      (typeof n.sourceEventId === 'string' &&
+        /^[a-f0-9]{64}$/.test(n.sourceEventId)))
+  )
+}
+
+export function parseStreamQuote(
+  value: unknown,
+  symbol: string,
+  dataset: string,
+): StreamQuote {
+  const n = common(value, symbol)
+  if (
+    n.dataset !== dataset ||
+    n.source !== 'kiwoom-ticks' ||
+    !validOrdering(n) ||
+    !price(n.price) ||
+    n.currency !== 'KRW' ||
+    !time(n.asOf) ||
+    !time(n.receivedAt) ||
+    !['fresh', 'stale', 'future', 'sample'].includes(String(n.status)) ||
+    n.sample !== (n.status === 'sample') ||
+    !Number.isInteger(n.maxAgeSeconds) ||
+    Number(n.maxAgeSeconds) <= 0
+  )
+    throw invalid()
+  return n as StreamQuote
 }
