@@ -65,4 +65,4 @@ Spring `/api/v1/companies?query=삼성&limit=10`에서 후보를 찾고 선택�
 오프라인/실패/결과 없음은 별도 상태입니다. 같은 종목을 선택해도 자료를 새로 조회합니다.
 회사명은 화면의 입력창에 유지하되 URL에는 검증된symbol/type만 두고 검색어·후보·API응답을 영구 캐시하지 않습니다.
 백엔드 #26의 회사 검색 API와 Nginx 프록시를 함께 적용해야 합니다.
-[상세 계약](design/company-search.md), [회사명 검색 검증](verification/2026-12-14-company-search.md)을 확인하세요.
+[상세 계약·기술 스택·구현 기법](design/company-search.md), [회사명 검색 검증](verification/2026-12-14-company-search.md)을 확인하세요.
