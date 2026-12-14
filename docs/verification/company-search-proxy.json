@@ -1,0 +1,22 @@
+{
+  "old_proxy_news_status": 404,
+  "news": {
+    "status": 200,
+    "rows": 2,
+    "contentType": "application/json",
+    "cacheControl": "no-store"
+  },
+  "disclosures": {
+    "status": 200,
+    "rows": 2,
+    "contentType": "application/json",
+    "cacheControl": "no-store"
+  },
+  "companies": {
+    "status": 200,
+    "rows": 10,
+    "contentType": "application/json",
+    "cacheControl": "no-store"
+  },
+  "unknown_api_status": 404
+}
