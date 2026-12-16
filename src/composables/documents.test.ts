@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
 import { useDocuments } from './documents'
-import { getDocuments, type DocumentPage } from '../api/documents'
+import {
+  DocumentApiError,
+  getDocuments,
+  type DocumentPage,
+} from '../api/documents'
 import { newsFixture, documentPage } from '../test-support/documents'
 vi.mock('../api/documents', async (importOriginal) => {
   const real = await importOriginal<typeof import('../api/documents')>()
@@ -132,5 +136,60 @@ it('retries only the interrupted next-page request after reconnecting', async ()
     expect.any(AbortSignal),
   )
   expect(state.items.value).toHaveLength(2)
+  scope.stop()
+})
+
+it('restarts invalid pagination from the first page without an automatic retry', async () => {
+  vi.mocked(getDocuments).mockResolvedValueOnce(page('a', 'one'))
+  const scope = effectScope()
+  const state = scope.run(() => useDocuments(ref('005930'), ref('news')))!
+  await turn()
+  vi.mocked(getDocuments).mockRejectedValueOnce(
+    new DocumentApiError('INVALID_DOCUMENT_QUERY'),
+  )
+  await state.loadMore()
+  expect(state.items.value).toHaveLength(1)
+  expect(state.failedAction.value).toBe('refresh')
+  expect(state.error.value).toContain('처음부터')
+  expect(getDocuments).toHaveBeenCalledTimes(2)
+  vi.mocked(getDocuments).mockResolvedValueOnce(page('b'))
+  await state.retry()
+  expect(getDocuments).toHaveBeenLastCalledWith(
+    'news',
+    '005930',
+    null,
+    expect.any(AbortSignal),
+  )
+  expect(state.items.value[0]?.id).toBe(page('b').items[0]?.id)
+  scope.stop()
+})
+
+it.each([
+  ['INTERNAL_ERROR', '서비스에 문제가'],
+  ['DOCUMENT_DATA_INVALID', '자료를 표시'],
+] as const)(
+  'presents a safe distinct message for %s',
+  async (code, expected) => {
+    vi.mocked(getDocuments).mockRejectedValue(new DocumentApiError(code))
+    const scope = effectScope()
+    const state = scope.run(() => useDocuments(ref('005930'), ref('news')))!
+    await turn()
+    expect(state.error.value).toContain(expected)
+    expect(state.items.value).toHaveLength(0)
+    scope.stop()
+  },
+)
+
+it('does not automatically retry even when the server marks a read as retryable', async () => {
+  vi.useFakeTimers()
+  vi.mocked(getDocuments).mockRejectedValue(
+    new DocumentApiError('DOCUMENTS_UNAVAILABLE', 503, true),
+  )
+  const scope = effectScope()
+  const state = scope.run(() => useDocuments(ref('005930'), ref('news')))!
+  await vi.advanceTimersByTimeAsync(60000)
+  expect(getDocuments).toHaveBeenCalledTimes(1)
+  expect(state.error.value).toContain('불러오지 못했어요')
+  expect(state.loading.value).toBe(false)
   scope.stop()
 })

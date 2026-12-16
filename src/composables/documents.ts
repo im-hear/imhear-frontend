@@ -14,6 +14,7 @@ export function useDocuments(symbol: Ref<string>, kind: Ref<DocumentKind>) {
   const nextCursor = ref<string | null>(null),
     online = ref(navigator.onLine)
   const failedAction = ref<'refresh' | 'more' | null>(null)
+  const restartRequired = ref(false)
   const busy = computed(() => loading.value || loadingMore.value)
   let generation = 0,
     controller: AbortController | undefined,
@@ -28,14 +29,15 @@ export function useDocuments(symbol: Ref<string>, kind: Ref<DocumentKind>) {
   }
   function message(failure: unknown): string {
     if (failure instanceof DocumentApiError) {
-      if (failure.code === 'INVALID_DOCUMENT_QUERY')
-        return '종목 코드를 확인해주세요.'
-      if (
-        ['DOCUMENT_DATA_INVALID', 'INVALID_DOCUMENT_RESPONSE'].includes(
-          failure.code,
-        )
-      )
-        return '자료 형식을 확인하지 못했어요. 다시 시도해주세요.'
+      switch (failure.code) {
+        case 'INVALID_DOCUMENT_QUERY':
+          return '조회 조건을 확인해주세요.'
+        case 'INTERNAL_ERROR':
+          return '서비스에 문제가 생겼어요. 잠시 후 다시 확인해주세요.'
+        case 'DOCUMENT_DATA_INVALID':
+        case 'INVALID_DOCUMENT_RESPONSE':
+          return '자료를 표시하지 못했어요. 잠시 후 다시 확인해주세요.'
+      }
     }
     return '자료를 불러오지 못했어요. 다시 시도해주세요.'
   }
@@ -53,6 +55,7 @@ export function useDocuments(symbol: Ref<string>, kind: Ref<DocumentKind>) {
       seen.clear()
     }
     error.value = ''
+    restartRequired.value = false
     failedAction.value = null
     if (!online.value) {
       failedAction.value = intent
@@ -86,8 +89,16 @@ export function useDocuments(symbol: Ref<string>, kind: Ref<DocumentKind>) {
       if (result.nextCursor) seen.add(result.nextCursor)
     } catch (failure) {
       if (active()) {
-        failedAction.value = intent
-        error.value = message(failure)
+        const invalidCursor =
+          append &&
+          failure instanceof DocumentApiError &&
+          failure.code === 'INVALID_DOCUMENT_QUERY'
+        restartRequired.value = invalidCursor
+        failedAction.value = invalidCursor ? 'refresh' : intent
+        if (invalidCursor) nextCursor.value = null
+        error.value = invalidCursor
+          ? '목록을 처음부터 다시 불러와주세요.'
+          : message(failure)
       }
     } finally {
       if (active()) {
@@ -130,6 +141,7 @@ export function useDocuments(symbol: Ref<string>, kind: Ref<DocumentKind>) {
     online,
     nextCursor,
     failedAction,
+    restartRequired,
     refresh: () => load(),
     loadMore: () => load(true),
     retry: () => load(failedAction.value === 'more'),

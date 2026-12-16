@@ -18,6 +18,8 @@
 6. 기존 PR 템플릿으로 결과와 미검증 범위를 남긴다. 기능 PR은 develop 대상 Squash,
    develop → main 릴리스는 Merge commit을 사용한다. 팀원 Approve 후 병합한다.
 
+뉴스·공시 응답 파서를 변경할 때는 [제공·소비 경계 계약](docs/engineering/documents-boundary-contract.md)을 읽고 서버와 동일 fixture로 공개 파서를 검사한다.
+
 ## 반드시 지킬 경계
 
 - 화면과 낭독은 같은 시세/선택 봉 스냅샷을 사용한다. 비동기 응답이나 자동 갱신이 다른 종목·시각을 섞지 않게 한다.

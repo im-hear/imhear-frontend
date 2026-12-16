@@ -127,3 +127,77 @@ it('accepts blank optional text from the server without losing a page', () => {
     parseDocumentPage(documentPage([item]), 'news', '005930', 20).items,
   ).toHaveLength(1)
 })
+
+it.each([
+  [400, 'INVALID_DOCUMENT_QUERY', false],
+  [503, 'DOCUMENTS_UNAVAILABLE', true],
+  [503, 'DOCUMENT_DATA_INVALID', false],
+  [500, 'INTERNAL_ERROR', false],
+] as const)(
+  'normalizes %s/%s without retaining server details',
+  async (status, code, retryable) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            status,
+            code,
+            retryable,
+            detail: 'private-sql-and-token',
+            traceId: 'untrusted-raw-id',
+          }),
+          { status, headers: { 'content-type': 'application/problem+json' } },
+        ),
+      ),
+    )
+    const failure = await getDocuments('news', '005930').catch(
+      (error: unknown) => error,
+    )
+    expect(failure).toMatchObject({ code, status, retryable, message: code })
+    expect(JSON.stringify(failure)).not.toContain('private-sql-and-token')
+    expect(JSON.stringify(failure)).not.toContain('untrusted-raw-id')
+  },
+)
+
+it.each([
+  [500, { code: 'DOCUMENTS_UNAVAILABLE', retryable: true }, 'INTERNAL_ERROR'],
+  [
+    503,
+    { code: 'DOCUMENTS_UNAVAILABLE', status: 400, retryable: true },
+    'DOCUMENTS_UNAVAILABLE',
+  ],
+  [
+    503,
+    { code: ['DOCUMENTS_UNAVAILABLE'], retryable: true },
+    'DOCUMENTS_UNAVAILABLE',
+  ],
+  [
+    503,
+    { code: 'NEWS_ORIGINAL_URL_INVALID', retryable: true },
+    'DOCUMENTS_UNAVAILABLE',
+  ],
+  [
+    503,
+    { code: 'DOCUMENT_DATA_INVALID', retryable: true },
+    'DOCUMENT_DATA_INVALID',
+  ],
+] as const)(
+  'does not trust mismatched or internal server failure metadata',
+  async (status, body, code) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify(body), {
+          status,
+          headers: { 'content-type': 'application/problem+json' },
+        }),
+      ),
+    )
+    await expect(getDocuments('news', '005930')).rejects.toMatchObject({
+      code,
+      status,
+      retryable: false,
+    })
+  },
+)

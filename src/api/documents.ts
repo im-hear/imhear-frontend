@@ -34,10 +34,31 @@ export type DocumentPage = {
   nextCursor: string | null
   hasNext: boolean
 }
+const serverFailureStatuses = {
+  INVALID_DOCUMENT_QUERY: 400,
+  DOCUMENTS_UNAVAILABLE: 503,
+  DOCUMENT_DATA_INVALID: 503,
+  INTERNAL_ERROR: 500,
+} as const
+type ServerDocumentErrorCode = keyof typeof serverFailureStatuses
+export type DocumentApiErrorCode =
+  | ServerDocumentErrorCode
+  | 'INVALID_COMPANY_QUERY'
+  | 'INVALID_DOCUMENT_RESPONSE'
+
 export class DocumentApiError extends Error {
-  constructor(public code: string) {
+  constructor(
+    public readonly code: DocumentApiErrorCode,
+    public readonly status?: number,
+    public readonly retryable = false,
+  ) {
     super(code)
   }
+}
+function isServerFailureCode(value: unknown): value is ServerDocumentErrorCode {
+  return (
+    typeof value === 'string' && Object.hasOwn(serverFailureStatuses, value)
+  )
 }
 const invalid = () => new DocumentApiError('INVALID_DOCUMENT_RESPONSE')
 function object(value: unknown): Record<string, unknown> {
@@ -97,15 +118,41 @@ function url(value: unknown): string {
     !['https:', 'http:'].includes(parsed.protocol) ||
     parsed.username ||
     parsed.password ||
-    /\s/.test(result) ||
+    !validSourceHost(result, parsed) ||
+    /[\s\\<>"{}|^`]/u.test(result) ||
     Array.from(result).some(
-      (char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127,
+      (char) =>
+        char.charCodeAt(0) < 32 ||
+        (char.charCodeAt(0) >= 127 && char.charCodeAt(0) <= 159),
     )
   )
     throw invalid()
   return result
 }
-function common(n: Record<string, unknown>, symbol: string): CommonDocument {
+// 제공자와 합의한 HTTP(S) 출처 URL 프로필. 브라우저의 자동 호스트 보정을 허용하지 않는다.
+function validSourceHost(raw: string, parsed: URL): boolean {
+  const authority = raw.match(/^https?:\/\/([^/?#]+)/i)?.[1]
+  if (!authority || /[@%\p{Cf}]/u.test(authority) || authority.endsWith(':'))
+    return false
+  if (authority.startsWith('[')) return parsed.hostname.startsWith('[')
+  const rawHost = authority.split(':')[0] ?? ''
+  const host = parsed.hostname
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) return rawHost === host
+  const name = host.replace(/\.$/, '')
+  const labels = name.split('.')
+  return (
+    name.length <= 253 &&
+    /^[a-z]/i.test(labels.at(-1) ?? '') &&
+    labels.every((label) =>
+      /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label),
+    )
+  )
+}
+function common(
+  n: Record<string, unknown>,
+  symbol: string,
+  titleLimit: 1000 | 2000,
+): CommonDocument {
   if (
     n.symbol !== symbol ||
     !Number.isSafeInteger(n.revision) ||
@@ -116,7 +163,7 @@ function common(n: Record<string, unknown>, symbol: string): CommonDocument {
     id: text(n.id, 80),
     symbol,
     companyName: nullableText(n.companyName, 300),
-    title: text(n.title, 2000),
+    title: text(n.title, titleLimit),
     collectedAt: time(n.collectedAt),
     originalUrl: url(n.originalUrl),
     revision: Number(n.revision),
@@ -124,7 +171,7 @@ function common(n: Record<string, unknown>, symbol: string): CommonDocument {
 }
 function news(value: unknown, symbol: string): NewsDocument {
   const n = object(value),
-    base = common(n, symbol),
+    base = common(n, symbol, 2000),
     summary = nullableText(n.summary, 20000)
   if (
     !/^naver-news:[0-9a-f]{64}$/.test(base.id) ||
@@ -150,7 +197,7 @@ function news(value: unknown, symbol: string): NewsDocument {
 }
 function disclosure(value: unknown, symbol: string): DisclosureDocument {
   const n = object(value),
-    base = common(n, symbol),
+    base = common(n, symbol, 1000),
     receiptNo = text(n.receiptNo, 14),
     corpCode = text(n.corpCode, 8)
   if (
@@ -231,21 +278,28 @@ async function readDocumentJson(
     headers: { Accept: 'application/json' },
   })
   if (!response.ok) {
-    let code = 'DOCUMENTS_UNAVAILABLE'
+    let code: ServerDocumentErrorCode =
+      response.status === 400
+        ? 'INVALID_DOCUMENT_QUERY'
+        : response.status === 500
+          ? 'INTERNAL_ERROR'
+          : 'DOCUMENTS_UNAVAILABLE'
+    let retryable = false
     try {
       const failure = object(await response.json())
       if (
-        [
-          'INVALID_DOCUMENT_QUERY',
-          'DOCUMENT_DATA_INVALID',
-          'DOCUMENTS_UNAVAILABLE',
-        ].includes(String(failure.code))
-      )
-        code = String(failure.code)
+        isServerFailureCode(failure.code) &&
+        serverFailureStatuses[failure.code] === response.status &&
+        (failure.status === undefined || failure.status === response.status)
+      ) {
+        code = failure.code
+        retryable =
+          code === 'DOCUMENTS_UNAVAILABLE' && failure.retryable === true
+      }
     } catch {
-      /* Do not expose provider or proxy error bodies. */
+      // 코드·상태만 정규화하고 서버 원문이나 검증하지 않은 추적값은 보관하지 않는다.
     }
-    throw new DocumentApiError(code)
+    throw new DocumentApiError(code, response.status, retryable)
   }
   if (
     !response.headers

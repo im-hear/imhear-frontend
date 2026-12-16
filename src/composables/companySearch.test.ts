@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
-import { getCompanies, type CompanyMatches } from '../api/documents'
+import {
+  DocumentApiError,
+  getCompanies,
+  type CompanyMatches,
+} from '../api/documents'
 import { useCompanySearch } from './companySearch'
 vi.mock('../api/documents', async (importOriginal) => {
   const real = await importOriginal<typeof import('../api/documents')>()
@@ -81,3 +85,22 @@ it('distinguishes zero matches from failures and never displays raw errors', asy
   expect(state.error.value).not.toContain('private-provider-error')
   scope.stop()
 })
+
+it.each([
+  ['INVALID_DOCUMENT_QUERY', '100자'],
+  ['INTERNAL_ERROR', '서비스에 문제가'],
+  ['DOCUMENT_DATA_INVALID', '검색 결과를 표시'],
+] as const)(
+  'handles server %s without suggesting an empty search result',
+  async (code, expected) => {
+    const enabled = ref(false)
+    const scope = effectScope()
+    const state = scope.run(() => useCompanySearch(ref('삼성'), enabled))!
+    vi.mocked(getCompanies).mockRejectedValue(new DocumentApiError(code))
+    enabled.value = true
+    await state.search()
+    expect(state.error.value).toContain(expected)
+    expect(state.results.value).toBeNull()
+    scope.stop()
+  },
+)

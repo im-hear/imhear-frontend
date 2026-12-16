@@ -24,11 +24,18 @@ export function useCompanySearch(query: Ref<string>, enabled: Ref<boolean>) {
   }
   function errorMessage(failure: unknown) {
     if (!navigator.onLine) return '인터넷 연결 후 회사명을 다시 검색해주세요.'
-    if (
-      failure instanceof DocumentApiError &&
-      failure.code === 'INVALID_COMPANY_QUERY'
-    )
-      return '회사명이나 종목 코드를 100자 이내로 입력해주세요.'
+    if (failure instanceof DocumentApiError) {
+      switch (failure.code) {
+        case 'INVALID_COMPANY_QUERY':
+        case 'INVALID_DOCUMENT_QUERY':
+          return '회사명이나 종목 코드를 100자 이내로 입력해주세요.'
+        case 'INTERNAL_ERROR':
+          return '서비스에 문제가 생겼어요. 잠시 후 다시 검색해주세요.'
+        case 'DOCUMENT_DATA_INVALID':
+        case 'INVALID_DOCUMENT_RESPONSE':
+          return '검색 결과를 표시하지 못했어요. 잠시 후 다시 검색해주세요.'
+      }
+    }
     return '회사를 검색하지 못했어요. 다시 검색해주세요.'
   }
   async function search(): Promise<CompanyMatches | undefined> {

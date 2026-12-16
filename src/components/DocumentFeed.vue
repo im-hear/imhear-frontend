@@ -14,6 +14,7 @@ const {
   online,
   nextCursor,
   failedAction,
+  restartRequired,
   refresh,
   loadMore,
   retry,
@@ -43,13 +44,15 @@ function activateAction() {
 const actionLabel = computed(() =>
   busy.value
     ? '불러오는 중'
-    : failedAction.value
-      ? '다시 시도'
-      : nextCursor.value
-        ? '더 보기'
-        : items.value.length
-          ? '목록 처음으로'
-          : '다시 불러오기',
+    : restartRequired.value
+      ? '처음부터 불러오기'
+      : failedAction.value
+        ? '다시 시도'
+        : nextCursor.value
+          ? '더 보기'
+          : items.value.length
+            ? '목록 처음으로'
+            : '다시 불러오기',
 )
 const typeLabel = computed(() => (props.kind === 'news' ? '뉴스' : '공시'))
 const company = computed(
