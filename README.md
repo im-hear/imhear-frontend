@@ -155,7 +155,7 @@ docker compose down
 
 Docker Desktop이 필요합니다. 포트 5173에서 정적 빌드 결과를 확인합니다.
 Nginx는 SPA 새로고침을 지원하고 시세·뉴스·공시 API 경로는 BACKEND_UPSTREAM(기본 host.docker.internal:8080)으로 전달합니다. Docker DNS로 요청 시 해석하므로 백엔드보다 먼저 시작할 수 있습니다. 없는 정적 파일과 미지원 API 경로는 404이며 API 실패를 SPA 문서로 대체하지 않습니다.
-CI는 설치·ESLint·서식·단위 테스트·타입 검사·빌드·Playwright/axe·이미지 빌드를 수행하도록 구성합니다.
+일반 PR은 설치·ESLint·서식·단위·타입/빌드를 검사합니다. 인증·권한·배포 변경에는 실제 Docker 인증 검사를 추가하고, 전체 Playwright/axe·PWA는 main/develop 통합 또는 수동 실행에서 확인합니다.
 이미지 빌드 중 `nginx -t`로 설정을 검사합니다. 배포는 구성하지 않습니다.
 
 ## 협업
@@ -177,4 +177,4 @@ GitHub Actions는 설정만 추가했으며 원격 실행 결과는 아직 없�
 
 ## 결함 재발 방지 CI
 
-[검증 기준과 실행 표](docs/engineering/quality-gates.md)를 따른다. 최종 `check`는 기본 quality와 실제 Docker 인증·다중 탭 auth-regression 검사가 모두 성공해야 한다. 상대 저장소 버전은 `.github/auth-peer-revision`으로 고정한다. 자동 검사의 범위와 실제 기기/브랜치 보호 설정은 구분한다.
+[검증 기준과 실행 표](docs/engineering/quality-gates.md)를 따른다. 최종 `check`는 변경 범위별 필수 검사 결과를 확인한다. 일반 PR은 빠른 기본 검사만, 인증·권한·배포·공통 의존성 변경은 Docker 인증/세션 DOM 15개·다중 탭 2개(현재 최소 17개)까지 실행한다. main/develop 푸시·수동 실행은 전체 화면/PWA 검사도 수행한다. 검증한 dist는 아티팩트로 전달해 Node 빌드 없이 같은 Nginx runtime 이미지로 조립한다. 상대 저장소 버전은 `.github/auth-peer-revision`으로 고정한다. 자동 검사의 범위와 실제 기기/브랜치 보호 설정은 구분한다.

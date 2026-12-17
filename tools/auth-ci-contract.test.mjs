@@ -1,6 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { assertAuthReport, mailpitPort } from './auth-ci-contract.mjs'
+import {
+  assertAuthReport,
+  mailpitPort,
+  reusableImage,
+  assertImageRevision,
+} from './auth-ci-contract.mjs'
 
 const passing = () => ({
   status: 'passed',
@@ -35,4 +40,27 @@ test('mail target cannot be configured to an external SMTP/API endpoint', () => 
   assert.equal(mailpitPort('18036'), '18036')
   for (const value of ['443', '25', 'example.com', '18035/path'])
     assert.throws(() => mailpitPort(value))
+})
+
+test('image reuse rejects option injection and images from another source revision', () => {
+  assert.equal(reusableImage(undefined), undefined)
+  assert.equal(reusableImage('imhear-frontend:ci'), 'imhear-frontend:ci')
+  for (const value of [
+    '--format=unsafe',
+    'image with spaces',
+    '../image',
+    'UPPERCASE',
+  ])
+    assert.throws(() => reusableImage(value))
+  const revision = 'a'.repeat(40)
+  const metadata = {
+    Id: 'sha256:' + 'b'.repeat(64),
+    Config: { Labels: { 'org.opencontainers.image.revision': revision } },
+  }
+  assert.equal(assertImageRevision(metadata, revision), metadata.Id)
+  assert.throws(() => assertImageRevision(metadata, 'c'.repeat(40)))
+  assert.throws(() => assertImageRevision({}, revision))
+  assert.throws(() =>
+    assertImageRevision({ ...metadata, Id: 'unverified' }, revision),
+  )
 })

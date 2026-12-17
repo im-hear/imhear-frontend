@@ -21,3 +21,19 @@ export function mailpitPort(value = '18035') {
     throw new Error('Only isolated Mailpit ports 18035/18036 are allowed')
   return value
 }
+
+export function reusableImage(value) {
+  if (value === undefined || value === '') return undefined
+  if (!/^[a-z0-9][a-z0-9._/:@-]{0,199}$/.test(value))
+    throw new Error('Invalid reusable authentication image reference')
+  return value
+}
+
+export function assertImageRevision(metadata, revision) {
+  if (
+    !/^sha256:[0-9a-f]{64}$/.test(metadata?.Id ?? '') ||
+    metadata?.Config?.Labels?.['org.opencontainers.image.revision'] !== revision
+  )
+    throw new Error('Reusable image must match the tested source revision')
+  return metadata.Id
+}

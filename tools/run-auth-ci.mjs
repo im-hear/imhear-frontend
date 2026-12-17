@@ -4,7 +4,12 @@ import { mkdtemp, readFile, writeFile, rm, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { resolve, join } from 'node:path'
 import { createServer } from 'node:net'
-import { assertAuthReport, mailpitPort } from './auth-ci-contract.mjs'
+import {
+  assertAuthReport,
+  mailpitPort,
+  reusableImage,
+  assertImageRevision,
+} from './auth-ci-contract.mjs'
 
 const frontend = resolve(process.argv[2] ?? '.')
 const backend = resolve(process.argv[3] ?? '../imhear-backend')
@@ -13,12 +18,15 @@ const port = mailpitPort(process.env.AUTH_MAILPIT_PORT)
 const network = prefix + '-net'
 const volume = prefix + '-keys'
 const containers = new Set()
+const ownedImages = new Set()
+let frontendImage, backendImage
 const summary = {
   status: 'failed',
   frontend: '',
   backend: '',
   frontendDirty: false,
   backendDirty: false,
+  images: {},
   suites: [],
 }
 const directory = await mkdtemp(join(tmpdir(), 'imhear-auth-ci-'))
@@ -64,6 +72,34 @@ function run(
   })
 }
 const docker = (args, options) => run('docker', args, options)
+async function prepareImage(kind, directory, revision, provided) {
+  const reference = reusableImage(provided)
+  const name = reference ?? prefix + '-' + kind
+  if (!reference) {
+    ownedImages.add(name)
+    await docker(
+      [
+        'build',
+        '--label',
+        `org.opencontainers.image.revision=${revision}`,
+        '-t',
+        name,
+        directory,
+      ],
+      { timeout: 600000 },
+    )
+  }
+  const metadata = JSON.parse(
+    await docker(['image', 'inspect', '--format', '{{json .}}', name], {
+      quiet: true,
+    }),
+  )
+  summary.images[kind] = {
+    source: reference ? 'verified-artifact' : 'source-build',
+    id: assertImageRevision(metadata, revision),
+  }
+  return metadata.Id
+}
 async function launch(name, args, env = {}) {
   await docker(
     [
@@ -123,12 +159,18 @@ try {
   summary.backendDirty = Boolean(
     await run('git', ['status', '--porcelain'], { cwd: backend, quiet: true }),
   )
-  await docker(['build', '-t', prefix + '-frontend', frontend], {
-    timeout: 600000,
-  })
-  await docker(['build', '-t', prefix + '-backend', backend], {
-    timeout: 600000,
-  })
+  frontendImage = await prepareImage(
+    'frontend',
+    frontend,
+    summary.frontend,
+    process.env.AUTH_CI_FRONTEND_IMAGE,
+  )
+  backendImage = await prepareImage(
+    'backend',
+    backend,
+    summary.backend,
+    process.env.AUTH_CI_BACKEND_IMAGE,
+  )
   await docker(
     ['network', 'create', '--label', `imhear.auth-ci=${prefix}`, network],
     { quiet: true },
@@ -256,7 +298,7 @@ try {
   const envFile = join(directory, 'backend.env')
   let nginxStarted = false
   for (const [suite, config, minimum] of [
-    ['docker', 'playwright.auth-docker.config.ts', 12],
+    ['docker', 'playwright.auth-docker.config.ts', 15],
     ['binding', 'playwright.auth-binding.config.ts', 2],
   ]) {
     const namespace = `${prefix}:${suite}`
@@ -280,7 +322,7 @@ try {
       envFile,
       '--mount',
       `type=volume,src=${volume},dst=/keys,readonly`,
-      prefix + '-backend',
+      backendImage,
     ])
     if (!nginxStarted) {
       await launch(frontendName, [
@@ -288,7 +330,7 @@ try {
         '127.0.0.1:5173:80',
         '-e',
         'BACKEND_UPSTREAM=host.docker.internal:8081',
-        prefix + '-frontend',
+        frontendImage,
       ])
       nginxStarted = true
     }
@@ -357,7 +399,7 @@ try {
     } catch {
       process.exitCode = 1
     }
-  for (const image of [prefix + '-frontend', prefix + '-backend']) {
+  for (const image of ownedImages) {
     try {
       await docker(['image', 'rm', image], { quiet: true })
     } catch {

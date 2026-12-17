@@ -29,27 +29,40 @@ PR에는 대상 커밋/서로 맞춘 버전, 실제 실행 명령·환경·통�
 
 ## CI의 강제 범위
 
-양쪽 저장소의 CI는 `quality`와 `auth-regression`을 실행하고 최종 **`check`**가 두 결과 모두 success인지 확인한다. 하위 작업 실패·취소·skip도 최종 check 실패다. 경로 필터·continue-on-error·조건부 통과로 필수 인증 검사를 우회하지 않는다. 검사 도구의 실패/누락 판정도 자체 테스트한다.
+PR마다 `scope`가 Git 병합 결과와 기준 커밋을 비교하고 분류기 자체 검사를 실행한다. `.github/ci_scope.py`의 설명 문서만 바뀌면 `docs`, 일반 시세·뉴스·공시 등 지정한 안전 경로는 `fast`, 인증·권한·배포·공통 의존성 또는 알 수 없는 경로는 `full`이다. `fast`는 market/documents 기능의 TS·Vue, 명시한 시세·뉴스 화면/차트/목록·읽기 composable/API/값 객체, 비인증 단위 테스트, 공개 정적 이미지·폰트 및 명시한 일반 E2E 네 파일에 한정한다. App/router·공통 transport/UI/style·인증/프로필·의존성·CI/Docker/PWA 설정은 `full`을 유지한다. 정확한 파일 목록은 분류기 코드가 기준이다. 이름 변경은 이전·이후 경로를 모두 검사한다. 비교 오류·빈 결과·main/develop 푸시·수동 실행은 `full`이다.
+
+| 범위                        | quality                                | auth-regression                       |
+| --------------------------- | -------------------------------------- | ------------------------------------- |
+| docs PR                     | npm 설치·서식                          | 계획한 생략                           |
+| fast PR                     | audit·lint·서식·단위/CI 도구·타입/빌드 | 계획한 생략                           |
+| full PR                     | fast와 같은 빠른 기본 검사             | 실제 Docker 인증·두 이메일/두 탭 필수 |
+| main/develop 푸시·수동 실행 | 전체 기본 검사 + 일반 E2E·PWA          | 실제 인증 통합 필수                   |
+
+일반 PR에는 Playwright 설치·전체 E2E·PWA·Docker 빌드를 실행하지 않는다. 인증 변경 PR에서는 실제 인증 UI/접근성·세션 DOM 개인정보 회귀 15개와 다중 탭 2개(현재 최소 17개)를 수행하되 무관한 전체 화면 E2E는 통합 시점에 수행한다. 최종 **`check`**는 scope 성공·quality 성공과 `full`의 auth 성공을 요구한다. docs/fast에 한해 계획한 auth 생략만 허용하며 취소·누락·예상 밖 생략은 실패한다. 같은 PR의 이전 실행은 새 푸시가 취소한다.
+
+quality는 `npm run build`로 dist를 한 번 만들고 `full`에서만 같은 실행의 `verified-frontend-dist` 아티팩트를 1일 보관한다. auth-regression은 quality 성공 후 이를 받아 `Dockerfile --target ci-runtime`으로 Nginx 이미지만 조립한다. 기본 production 빌드와 동일한 runtime-base·프록시·nginx -t를 사용하며 Node 빌드를 반복하지 않는다. runner에는 검증한 현재 이미지 이름을 전달하고 peer backend만 한 번 빌드한다. dist에는 공개 정적 파일만 포함하며 .env·키·개인 데이터는 아티팩트에 넣지 않는다.
+
+CI 경량화는 로컬 검증을 생략하는 이유가 아니다. 개발자는 변경 동작·실패 시나리오·관련 접근성을 로컬에서 검사하고 명령과 미검증 범위를 PR에 남긴다. 일반 PR 시간은 약 2분을 목표로 하며 실제 Actions 시간과 실행 범위를 비교해 판단한다. 아직 측정하지 않은 절감률을 성과로 쓰지 않는다.
 
 상대 저장소는 `.github/auth-peer-revision`의 검토한 40자리 SHA를 checkout한다. PR 코드와 해당 peer의 조합이 검증 대상이다. 새 계약은 양쪽 PR과 배포 순서를 적고 pin을 함께 갱신한다. 임의로 최신 develop을 받아 통과 조합이 바뀌게 하지 않는다. 현재는 BE #35와 FE #43의 동시 배포가 필요하며, pin은 병합/배포 완료의 증거가 아니다.
 
-`tools/run-auth-ci.mjs`는 frontend가 소유한다. 실제 두 Dockerfile을 빌드하고 내부 Docker 네트워크의 MySQL·Redis·Mailpit·Spring과 Nginx를 사용한다. 매 실행마다 새 비밀번호·RSA 키를 만들고 DB/키 볼륨·컨테이너를 정리한다. 기존 로컬 서버·DB를 종료/삭제하지 않고 포트 충돌 시 실패한다. 일반 로컬 SMTP/.env/실계좌/유료 API를 사용하지 않는다. 두 검사 묶음은 새 인증 제한 namespace로 분리하며 운영 제한을 완화하지 않는다.
+`tools/run-auth-ci.mjs`는 frontend가 소유한다. CI는 현재 저장소의 검증 산출물 이미지와 한 번 빌드한 peer 이미지를 사용하고 내부 Docker 네트워크의 MySQL·Redis·Mailpit·Spring과 Nginx를 사용한다. 매 실행마다 새 비밀번호·RSA 키를 만들고 DB/키 볼륨·컨테이너를 정리한다. 기존 로컬 서버·DB를 종료/삭제하지 않고 포트 충돌 시 실패한다. 일반 로컬 SMTP/.env/실계좌/유료 API를 사용하지 않는다. 두 검사 묶음은 새 인증 제한 namespace로 분리하며 운영 제한을 완화하지 않는다. 이미지 환경변수가 없는 로컬 기본 실행은 양쪽 Dockerfile을 소스에서 빌드한다.
 
-인증 Playwright는 only·재시도·실패 trace를 허용하지 않고, 등록 테스트 수 및 실제 성공 수를 대조해 skip/expected failure/누락을 거부한다. 아티팩트에는 SHA·개수·시간·상태만 담은 `var/auth-ci/summary.json`만 올린다. 메일·복구 코드·쿠키·개인키·네트워크 trace·DOM 스냅샷을 업로드하지 않는다.
+인증 Playwright는 only·재시도·실패 trace를 허용하지 않고, 등록 테스트 수 및 실제 성공 수를 대조해 skip/expected failure/누락을 거부한다. 실제 인증 결과 아티팩트에는 SHA·개수·시간·상태만 담은 `var/auth-ci/summary.json`만 올린다. 메일·복구 코드·쿠키·개인키·네트워크 trace·DOM 스냅샷을 업로드하지 않는다.
 
 워크플로 실패와 GitHub의 병합 차단 설정은 별개다. develop/main의 브랜치 보호 또는 ruleset에 **check**를 필수로 유지해야 한다. 연결 도구의 administration 권한 부족(403)으로 이번 작업에서는 보호 설정을 조회/수정하지 못했다. CI 통과를 보안 무결성이나 모든 예외 처리의 보장으로 표현하지 않는다.
 
 ## 반복 결함 → 실행 검사
 
-| 결함                                                                    | 실행 검사                                                                        | CI 경로                                  |
-| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------- |
-| 갱신 뒤 늦은 회원/보안 정보가 로그아웃·새 로그인 상태를 덮음            | `src/features/auth/model/session.test.ts`, `e2e/auth-session.spec.ts`            | quality의 `npm test`, `npm run test:e2e` |
-| 확정 refresh 401 뒤 개인정보 유지, 실패한 서버 로그아웃을 성공으로 표시 | 위 테스트의 만료·로그아웃 실패·재시도/DOM 확인                                   | quality                                  |
-| 다른 탭의 CSRF 변경 후 오래된 헤더 사용                                 | `src/features/auth/api/auth.test.ts`, 실제 다중 탭 재설정                        | quality + auth-regression                |
-| Docker 인증 404·민감 응답 캐시                                          | `e2e-docker/auth-proxy.spec.ts`의 실제 Nginx HTTP                                | auth-regression                          |
-| 공유 쿠키가 다른 이메일의 최종 가입/재설정을 선택                       | `e2e-auth-binding/multitab.spec.ts`의 공유 context 두 페이지                     | auth-regression                          |
-| 확인 응답 계약 변경 후 접근성 fixture가 오래됨                          | `e2e/accessibility-guidance.spec.ts`, `e2e/page-reader.spec.ts`와 실제 가입/복구 | quality + auth-regression                |
-| 필수 인증 테스트가 skip·누락돼도 성공 처리                              | `tools/auth-ci-contract.test.mjs`                                                | 두 job의 `npm run test:ci-tools`         |
+| 결함                                                                    | 실행 검사                                                                        | CI 경로                                       |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------- | --------------------------------------------- |
+| 갱신 뒤 늦은 회원/보안 정보가 로그아웃·새 로그인 상태를 덮음            | `src/features/auth/model/session.test.ts`, `e2e/auth-session.spec.ts`            | quality의 `npm test` + full의 auth-regression |
+| 확정 refresh 401 뒤 개인정보 유지, 실패한 서버 로그아웃을 성공으로 표시 | 위 테스트의 만료·로그아웃 실패·재시도/DOM 확인                                   | quality + full의 auth-regression              |
+| 다른 탭의 CSRF 변경 후 오래된 헤더 사용                                 | `src/features/auth/api/auth.test.ts`, 실제 다중 탭 재설정                        | quality + auth-regression                     |
+| Docker 인증 404·민감 응답 캐시                                          | `e2e-docker/auth-proxy.spec.ts`의 실제 Nginx HTTP                                | auth-regression                               |
+| 공유 쿠키가 다른 이메일의 최종 가입/재설정을 선택                       | `e2e-auth-binding/multitab.spec.ts`의 공유 context 두 페이지                     | auth-regression                               |
+| 확인 응답 계약 변경 후 접근성 fixture가 오래됨                          | `e2e/accessibility-guidance.spec.ts`, `e2e/page-reader.spec.ts`와 실제 가입/복구 | quality + auth-regression                     |
+| 필수 인증 테스트가 skip·누락돼도 성공 처리                              | `tools/auth-ci-contract.test.mjs`                                                | 두 job의 `npm run test:ci-tools`              |
 
 ## 로컬 실행
 
