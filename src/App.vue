@@ -156,12 +156,16 @@ watchEffect(() => {
 })
 watch(
   () => route.fullPath,
-  async () => {
+  async (_path, previousPath) => {
+    const inPlaceNews =
+      route.name === 'news' && previousPath?.split(/[?#]/)[0] === '/news'
     agentShortcut.reset()
     stopAudio()
     pageReadMessage.value = ''
     if (toast.value.title !== '이용 모드') clearToast()
     document.title = `${String(route.meta.title ?? 'ImHear')} · ImHear`
+    // Filtering stops old narration but keeps focus on the invoking control.
+    if (inPlaceNews) return
     await nextTick()
     const heading = document.querySelector<HTMLElement>('main h1')
     heading?.setAttribute('tabindex', '-1')

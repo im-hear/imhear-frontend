@@ -1,0 +1,62 @@
+{
+  "before": {
+    "label": "before",
+    "commit": "82b10d43e5ba1ea9abc072cca6206a6b88f529e7",
+    "browser": "159.0.4402.55",
+    "node": "v26.13.1",
+    "viewport": "390x844",
+    "mode": "Vite development; synthetic API; no CPU/network throttling",
+    "ui": {
+      "warmup": 1,
+      "samples": 5,
+      "p50": 372.5633000000007,
+      "p95": 422.4396999999999,
+      "max": 422.4396999999999,
+      "requests": 6,
+      "rows": 20,
+      "targetP95Ms": 1000,
+      "source": "82b10d4 plus previously paused source-URL guards; before error-feedback changes"
+    },
+    "parser": {
+      "source": "committed HEAD",
+      "warmup": 100,
+      "samples": 500,
+      "p50": 0.2999999988824129,
+      "p95": 0.5,
+      "max": 2.5
+    },
+    "dom": 285
+  },
+  "after": {
+    "label": "after",
+    "commit": "82b10d43e5ba1ea9abc072cca6206a6b88f529e7",
+    "browser": "159.0.4402.55",
+    "node": "v26.13.1",
+    "viewport": "390x844",
+    "mode": "Vite development; synthetic API; no CPU/network throttling",
+    "ui": {
+      "warmup": 1,
+      "samples": 5,
+      "p50": 375.9466999999995,
+      "p95": 390.8639999999996,
+      "max": 390.8639999999996,
+      "requests": 6,
+      "rows": 20,
+      "targetP95Ms": 1000,
+      "source": "working tree with boundary guards and error recovery"
+    },
+    "parser": {
+      "source": "working tree",
+      "warmup": 100,
+      "samples": 500,
+      "p50": 0.30000000074505806,
+      "p95": 0.6000000014901161,
+      "max": 2.399999998509884
+    },
+    "dom": 285,
+    "screenshots": [
+      "docs/verification/images/2026-12-16/document-recovery-large-390.png",
+      "docs/verification/images/2026-12-16/document-recovery-voice-390.png"
+    ]
+  }
+}

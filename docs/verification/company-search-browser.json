@@ -1,0 +1,106 @@
+{
+  "real": {
+    "large": {
+      "companyCandidates": 10,
+      "companyHasMore": true,
+      "lookedUp": [
+        {
+          "query": "엘지데이콤",
+          "symbol": "015940"
+        },
+        {
+          "query": "에스케이렌터카",
+          "symbol": "068400"
+        },
+        {
+          "query": "에스케이씨에스",
+          "symbol": "224020"
+        },
+        {
+          "query": "SK 하이닉스",
+          "symbol": "000660"
+        },
+        {
+          "query": "네이버",
+          "symbol": "035420"
+        },
+        {
+          "query": "LG에너지솔루션",
+          "symbol": "373220"
+        },
+        {
+          "query": "삼성 전자",
+          "symbol": "005930"
+        }
+      ],
+      "newsCount": 20,
+      "disclosureCount": 7,
+      "secondSymbol": "000660",
+      "runtimeErrors": [],
+      "horizontalOverflow": false
+    },
+    "voice": {
+      "companyCandidates": 10,
+      "companyHasMore": true,
+      "lookedUp": [
+        {
+          "query": "엘지데이콤",
+          "symbol": "015940"
+        },
+        {
+          "query": "에스케이렌터카",
+          "symbol": "068400"
+        },
+        {
+          "query": "에스케이씨에스",
+          "symbol": "224020"
+        },
+        {
+          "query": "SK 하이닉스",
+          "symbol": "000660"
+        },
+        {
+          "query": "네이버",
+          "symbol": "035420"
+        },
+        {
+          "query": "LG에너지솔루션",
+          "symbol": "373220"
+        },
+        {
+          "query": "삼성 전자",
+          "symbol": "005930"
+        }
+      ],
+      "newsCount": 20,
+      "disclosureCount": 7,
+      "secondSymbol": "000660",
+      "runtimeErrors": [],
+      "horizontalOverflow": false
+    }
+  },
+  "performance": {
+    "scope": "Local real browser, synthetic API, navigation to 20 rows; sequential; 1 warmup + 5 samples",
+    "p50_ms": 132.27189999999973,
+    "p95_ms": 250.09410000000025,
+    "target_p95_ms": 1000,
+    "nodes20": 287,
+    "nodes100": 1407,
+    "rows100": 100,
+    "apiRequests": 10,
+    "expectedRequests": 10
+  },
+  "companyUI": {
+    "scope": "Real browser+Nginx/Spring/PostgreSQL; input through debounce to candidate list; 1 warmup+5 sequential samples",
+    "p50_ms": 814.8418000000001,
+    "p95_ms": 827.2885999999999,
+    "target_p95_ms": 1000,
+    "companyRequests": 6,
+    "expectedRequests": 6
+  },
+  "companyPerformance": {
+    "scope": "Real local Nginx/Spring/PostgreSQL HTTP; 1 warmup+5 sequential samples; no concurrent load",
+    "p50_ms": 24.62970000000132,
+    "p95_ms": 25.09219999999914
+  }
+}
