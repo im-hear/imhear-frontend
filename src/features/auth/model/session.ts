@@ -78,6 +78,20 @@ export function createAuthSession() {
         if (accessToken) state.member = await api.me(accessToken)
       }
     },
+    async regenerateCodes() {
+      if (!accessToken) await this.restore()
+      if (!accessToken) throw new AppError('AUTHENTICATION_REQUIRED', 401)
+      const current = accessToken
+      const options = await api.recoveryCodeOptions(current)
+      const credential = await authenticatePasskey(options)
+      const result = await api.renewCodes(
+        current,
+        options.ceremonyId,
+        credential,
+      )
+      accept(result.tokens)
+      return result.recoveryCodes
+    },
     async logout() {
       await api.logout()
       clear()

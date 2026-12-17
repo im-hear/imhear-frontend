@@ -127,11 +127,7 @@ watch(
         : '큰 글씨 모드로 변경했어요.',
       { title: '이용 모드', icon: 'AudioLines' },
     )
-    if (
-      mode === 'voice' &&
-      route.name !== 'landing' &&
-      !preferences.voiceHelpSeen
-    ) {
+    if (mode === 'voice' && !preferences.voiceHelpSeen) {
       await nextTick()
       if (!document.querySelector('dialog[open]')) {
         updatePreferences({ voiceHelpSeen: true })

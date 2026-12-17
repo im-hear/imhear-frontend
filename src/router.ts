@@ -107,6 +107,12 @@ export const routes = [
     meta: { title: '이메일 확인', onboarding: true },
   },
   {
+    path: '/security',
+    name: 'account-security',
+    component: () => import('./pages/AccountSecurityPage.vue'),
+    meta: { title: '로그인·복구 관리' },
+  },
+  {
     path: '/agent',
     name: 'agent',
     component: () => import('./pages/AgentPage.vue'),

@@ -10,8 +10,7 @@ import { useAuthSession } from '../model/session'
 import { registerPasskey } from '../model/webauthn'
 import { authMessage } from '../model/messages'
 import { AppError } from '../../../shared/api/http'
-import { preferences } from '../../../composables/preferences'
-import { speak } from '../../../composables/audio'
+import { announceAuth as announce } from '../model/announce'
 export function useEnrollment(recovery: Ref<boolean>) {
   const auth = useAuthSession()
   const phase = ref<'email' | 'sent' | 'consent' | 'recovery' | 'codes'>(
@@ -51,14 +50,6 @@ export function useEnrollment(recovery: Ref<boolean>) {
               ? '계정 복구'
               : '회원가입',
   )
-  function announce(text: string) {
-    if (
-      preferences.mode === 'voice' &&
-      !preferences.screenReader &&
-      preferences.focusSpeech
-    )
-      speak(text)
-  }
   async function focusHeading() {
     await nextTick()
     heading.value?.focus({ preventScroll: true })
@@ -89,6 +80,7 @@ export function useEnrollment(recovery: Ref<boolean>) {
     if (emailError.value) {
       await nextTick()
       emailField.value?.focus()
+      announce(emailError.value)
       return
     }
     await attempt(async () => {
@@ -117,6 +109,7 @@ export function useEnrollment(recovery: Ref<boolean>) {
       error.value = '저장한 복구 코드를 입력해 주세요.'
       await nextTick()
       codeField.value?.focus()
+      announce(error.value)
       return
     }
     await attempt(async () => {
@@ -129,7 +122,6 @@ export function useEnrollment(recovery: Ref<boolean>) {
               privacyAccepted: privacy.value,
               investmentProfileConsent: investment.value,
             })
-      announce('기기 인증 화면에서 패스키를 등록해 주세요.')
       const credential = await registerPasskey(options)
       const result = await auth.api.enroll(options.ceremonyId, credential)
       auth.accept(result.tokens)
@@ -141,31 +133,6 @@ export function useEnrollment(recovery: Ref<boolean>) {
       )
       await focusHeading()
     })
-  }
-  async function copyCodes() {
-    try {
-      await navigator.clipboard.writeText(recoveryCodes.value.join('\n'))
-      announce('복구 코드를 복사했어요.')
-    } catch {
-      error.value =
-        '자동 복사가 어려워요. 복구 코드 입력란에서 전체 선택 후 복사해 주세요.'
-    }
-  }
-  function downloadCodes() {
-    const url = URL.createObjectURL(
-      new Blob(
-        [
-          "I'm Hear 계정 복구 코드\n한 번 사용한 코드는 다시 사용할 수 없습니다.\n\n" +
-            recoveryCodes.value.join('\n'),
-        ],
-        { type: 'text/plain;charset=utf-8' },
-      ),
-    )
-    const link = document.createElement('a')
-    link.href = url
-    link.download = 'imhear-recovery-codes.txt'
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
   onMounted(async () => {
     try {
@@ -209,7 +176,5 @@ export function useEnrollment(recovery: Ref<boolean>) {
     sendEmail,
     resume,
     enroll,
-    copyCodes,
-    downloadCodes,
   }
 }

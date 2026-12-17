@@ -117,6 +117,7 @@ test('offline fallback excludes private paths and unapproved query combinations'
     '/agent?voice=0',
     '/agent?%76oice=1',
     '/profile?voice=1',
+    '/auth/confirm#token=PWA_TEST_PRIVATE',
     '/reset-password?token=PWA_TEST_PRIVATE',
     '/api/v1/account?voice=1',
     '/oauth2/authorization/google?voice=1',
@@ -179,6 +180,7 @@ test('private GETs, token URLs and failed writes are never cached or replayed', 
       '/api/v1/auth/session',
       '/oauth2/authorization/google',
       '/webauthn/register',
+      '/auth/confirm#token=PWA_TEST_PRIVATE',
       '/reset-password?token=PWA_TEST_PRIVATE',
     ]
     const reads = await Promise.all(
@@ -229,7 +231,7 @@ test('new worker waits for explicit update without losing current input', async 
   page,
 }) => {
   await start(page)
-  await page.goto('/login')
+  await page.goto('/signup')
   await page.getByLabel('이메일', { exact: true }).fill('draft@example.test')
   await page.request.post('/__pwa-test__/upgrade')
   await page.evaluate(async () => {

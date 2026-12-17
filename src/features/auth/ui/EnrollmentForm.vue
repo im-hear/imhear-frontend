@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { toRef } from 'vue'
+import RecoveryCodes from './RecoveryCodes.vue'
 import { useRouter } from 'vue-router'
 import AppIcon from '../../../components/AppIcon.vue'
 import { useEnrollment } from '../composables/useEnrollment'
@@ -25,8 +26,6 @@ const {
   sendEmail,
   resume,
   enroll,
-  copyCodes,
-  downloadCodes,
 } = useEnrollment(toRef(props, 'recovery'))
 </script>
 <template>
@@ -123,6 +122,7 @@ const {
       :aria-busy="busy"
       @submit.prevent="enroll"
     >
+      <p class="auth-email-address">확인한 이메일: {{ email }}</p>
       <details class="auth-policy">
         <summary>이용약관·개인정보 안내 보기</summary>
         <div class="auth-policy-copy">
@@ -222,37 +222,11 @@ const {
         주세요. 이메일만으로 복구할 수는 없어요.
       </p>
     </form>
-    <section v-else class="auth-recovery-codes" aria-label="복구 코드 보관">
-      <p>
-        기기를 잃었을 때 필요한 코드예요.<br />안전한 곳에 저장하고 다른
-        사람에게 공유하지 마세요.
-      </p>
-      <label for="issued-recovery-codes" class="form-field"
-        ><span>복구 코드 8개</span
-        ><textarea
-          id="issued-recovery-codes"
-          readonly
-          autocomplete="off"
-          spellcheck="false"
-          rows="8"
-          :value="recoveryCodes.join('\n')"
-          data-read-exclude
-        />
-      </label>
-      <div class="auth-code-actions">
-        <button class="button button-secondary" @click="copyCodes">
-          복사하기</button
-        ><button class="button button-secondary" @click="downloadCodes">
-          파일로 저장
-        </button>
-      </div>
-      <button
-        class="button button-primary full-width"
-        @click="router.replace('/home')"
-      >
-        완료
-      </button>
-    </section>
+    <RecoveryCodes
+      v-else
+      :codes="recoveryCodes"
+      @done="router.replace('/home')"
+    />
     <div v-if="phase !== 'codes'" class="auth-links">
       <RouterLink to="/login">패스키로 로그인</RouterLink
       ><RouterLink :to="recovery ? '/signup' : '/recover'">{{

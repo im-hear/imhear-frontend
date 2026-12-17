@@ -42,7 +42,7 @@ test('landing presents two large mode choices on one row without investment-prac
     .getByRole('link', { name: '큰 글씨 모드로 시작', exact: true })
     .focus()
   await page.keyboard.press('Enter')
-  await expect(page).toHaveURL(/\/setup$/)
+  await expect(page).toHaveURL(/\/login$/)
   expect(
     await page.evaluate(
       () => JSON.parse(localStorage.getItem('imhear.preferences.v1')!).mode,

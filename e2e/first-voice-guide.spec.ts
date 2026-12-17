@@ -20,11 +20,12 @@ test('first voice selection shows help once per device while manual help remains
   await page
     .getByRole('link', { name: '음성 모드로 시작', exact: true })
     .click()
-  await expect(page).toHaveURL(/\/setup$/)
+  await expect(page).toHaveURL(/\/login$/)
   await expect(help).toBeVisible()
   await help
     .getByRole('button', { name: '안내를 확인했어요', exact: true })
     .click()
+  await page.goto('/settings')
   await page.getByRole('button', { name: '큰 글씨 모드', exact: true }).click()
   await page.getByRole('button', { name: '음성 모드', exact: true }).click()
   await expect(help).toHaveCount(0)

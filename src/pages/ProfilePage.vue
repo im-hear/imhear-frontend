@@ -101,6 +101,12 @@ const investmentLinks = [
         {{ busy ? '로그아웃하고 있어요' : '로그아웃' }}
       </button>
     </section>
+    <RouterLink
+      v-if="member"
+      to="/security"
+      class="button button-secondary full-width"
+      >로그인·복구 관리</RouterLink
+    >
     <section
       class="panel profile-links"
       aria-labelledby="profile-investment-title"

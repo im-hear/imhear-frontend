@@ -5,6 +5,7 @@ import AppIcon from '../components/AppIcon.vue'
 import { emailProofKey } from '../features/auth/model/emailLink'
 import { useAuthSession } from '../features/auth/model/session'
 import { authMessage } from '../features/auth/model/messages'
+import { announceAuth } from '../features/auth/model/announce'
 const proof = inject(emailProofKey, {}),
   auth = useAuthSession(),
   router = useRouter()
@@ -21,6 +22,7 @@ async function confirm() {
     await router.replace(flow.purpose === 'RECOVER' ? '/recover' : '/signup')
   } catch (cause) {
     error.value = authMessage(cause)
+    announceAuth(error.value)
   } finally {
     busy.value = false
   }

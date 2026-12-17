@@ -58,7 +58,11 @@ test('choosing a mode opens login directly and ordinary signup has only email', 
   await page.goto('/')
   await page.getByRole('link', { name: '음성 모드로 시작' }).click()
   await expect(page).toHaveURL(/\/login$/)
-  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: '안내를 확인했어요' })
+    .click()
+  await expect(page.getByRole('dialog')).not.toBeVisible()
   await expect(
     page.getByRole('heading', { name: '로그인', exact: true }),
   ).toBeVisible()
@@ -117,6 +121,7 @@ test('real signup login and recovery use a virtual WebAuthn device and Spring', 
   context,
   request,
 }) => {
+  test.setTimeout(90000)
   const health = await request.get('http://127.0.0.1:8081/actuator/health')
   expect(health.status()).toBe(200)
   const cdp = await context.newCDPSession(page)
@@ -145,9 +150,7 @@ test('real signup login and recovery use a virtual WebAuthn device and Spring', 
   await expect(
     page.getByRole('heading', { name: '복구 코드를 저장해 주세요' }),
   ).toBeVisible()
-  const codes = (await page.getByLabel('복구 코드 8개').inputValue()).split(
-    '\n',
-  )
+  let codes = (await page.getByLabel('복구 코드 8개').inputValue()).split('\n')
   expect(codes).toHaveLength(8)
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(
     codes[0],
@@ -167,7 +170,43 @@ test('real signup login and recovery use a virtual WebAuthn device and Spring', 
     .click()
   const signedIn = await signedInResponse
   expect(signedIn.status()).toBe(200)
-  const oldAccess = (await signedIn.json()).accessToken as string
+  let oldAccess = (await signedIn.json()).accessToken as string
+  if (process.env.AUTH_PERFORMANCE === '1') {
+    const elapsed: number[] = []
+    for (let index = 0; index < 14; index++) {
+      await page.goto('/login')
+      const response = page.waitForResponse((value) =>
+        value.url().endsWith('/api/v1/auth/passkeys/login'),
+      )
+      await page
+        .getByRole('button', { name: '패스키로 로그인', exact: true })
+        .click()
+      const result = await response
+      expect(result.status()).toBe(200)
+      oldAccess = (await result.json()).accessToken as string
+      await result.finished()
+      const timing = result.request().timing()
+      if (index >= 2) elapsed.push(timing.responseEnd - timing.requestStart)
+      await expect(page).toHaveURL(/\/home$/)
+    }
+    elapsed.sort((a, b) => a - b)
+    const p50 = elapsed[Math.ceil(elapsed.length * 0.5) - 1]!
+    const p95 = elapsed[Math.ceil(elapsed.length * 0.95) - 1]!
+    console.log(
+      JSON.stringify({
+        scenario: 'passkey-login-post-local',
+        warmup: 2,
+        samples: elapsed.length,
+        concurrency: 1,
+        p50Ms: p50,
+        p95Ms: p95,
+        errors: 0,
+      }),
+    )
+    expect(p95, 'local proposed budget, excludes OS user time').toBeLessThan(
+      500,
+    )
+  }
   await expect(page).toHaveURL(/\/home$/)
   expect(
     (
@@ -176,6 +215,31 @@ test('real signup login and recovery use a virtual WebAuthn device and Spring', 
       })
     ).status(),
   ).toBe(200)
+  await page.goto('/security')
+  const renewed = page.waitForResponse((response) =>
+    response.url().endsWith('/api/v1/members/security/recovery-codes/confirm'),
+  )
+  await page
+    .getByRole('button', { name: '복구 코드 새로 발급', exact: true })
+    .click()
+  expect((await renewed).status()).toBe(200)
+  await expect(
+    page.getByRole('heading', { name: '새 복구 코드를 저장해 주세요' }),
+  ).toBeVisible()
+  const nextCodes = (await page.getByLabel('복구 코드 8개').inputValue()).split(
+    '\n',
+  )
+  expect(nextCodes).toHaveLength(8)
+  expect(nextCodes[0]).not.toBe(codes[0])
+  codes = nextCodes
+  expect(
+    (
+      await request.get('http://127.0.0.1:8081/api/v1/members/me', {
+        headers: { Authorization: 'Bearer ' + oldAccess },
+      })
+    ).status(),
+  ).toBe(401)
+  await page.getByRole('button', { name: '완료', exact: true }).click()
   await page.goto('/recover')
   await page.getByLabel('이메일', { exact: true }).fill(email)
   await page

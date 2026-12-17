@@ -214,8 +214,8 @@ const themes = [
       <RouterLink class="setting-link" to="/profile"
         >내 프로필 <AppIcon name="ChevronRight"
       /></RouterLink>
-      <RouterLink class="setting-link" to="/login"
-        >로그인·패스키 <AppIcon name="ChevronRight" /></RouterLink
+      <RouterLink class="setting-link" to="/security"
+        >로그인·복구 관리 <AppIcon name="ChevronRight" /></RouterLink
       ><RouterLink class="setting-link" to="/notifications"
         >알림 설정 <AppIcon name="ChevronRight" /></RouterLink
       ><RouterLink class="setting-link" to="/"

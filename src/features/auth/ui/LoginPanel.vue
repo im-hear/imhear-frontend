@@ -5,13 +5,15 @@ import AppIcon from '../../../components/AppIcon.vue'
 import SocialLoginButtons from '../../../components/SocialLoginButtons.vue'
 import { useAuthSession } from '../model/session'
 import { authMessage } from '../model/messages'
-import { preferences } from '../../../composables/preferences'
-import { speak } from '../../../composables/audio'
+import { announceAuth } from '../model/announce'
 const auth = useAuthSession(),
   router = useRouter()
 const busy = ref(false),
   error = ref('')
-const socialEnabled = import.meta.env.VITE_SOCIAL_LOGIN_ENABLED === 'true'
+function unavailable(message: string) {
+  error.value = message
+  announceAuth(message)
+}
 async function login() {
   if (busy.value) return
   busy.value = true
@@ -21,12 +23,7 @@ async function login() {
     await router.replace('/home')
   } catch (cause) {
     error.value = authMessage(cause)
-    if (
-      preferences.mode === 'voice' &&
-      preferences.focusSpeech &&
-      !preferences.screenReader
-    )
-      speak(error.value)
+    announceAuth(error.value)
   } finally {
     busy.value = false
   }
@@ -52,7 +49,7 @@ async function login() {
     <RouterLink to="/signup" class="button button-secondary full-width"
       >이메일로 회원가입<AppIcon name="ArrowRight" :size="20"
     /></RouterLink>
-    <SocialLoginButtons v-if="socialEnabled" @unavailable="error = $event" />
+    <SocialLoginButtons @unavailable="unavailable" />
     <div class="auth-links">
       <RouterLink to="/recover"
         >기기를 잃었거나 패스키를 사용할 수 없나요?</RouterLink

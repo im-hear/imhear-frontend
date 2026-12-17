@@ -16,7 +16,9 @@ export function parseMember(value: unknown): Member {
   if (
     !data ||
     typeof data.id !== 'string' ||
-    !/^[a-f0-9-]{36}$/i.test(data.id) ||
+    !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(
+      data.id,
+    ) ||
     typeof data.email !== 'string' ||
     data.email.length > 254 ||
     typeof data.displayName !== 'string' ||
@@ -103,6 +105,35 @@ export function createAuthApi() {
       throw new AppError('INVALID_RESPONSE')
     return { purpose: data.purpose as Flow['purpose'], email: data.email }
   }
+  async function privatePost(path: string, body: unknown, accessToken: string) {
+    return request('/api/v1/members/security/recovery-codes' + path, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-TOKEN': await csrfToken(),
+        Authorization: 'Bearer ' + accessToken,
+      },
+      body: JSON.stringify(body),
+    })
+  }
+  function enrollment(value: unknown) {
+    const data = record(value)
+    if (
+      !data ||
+      !Array.isArray(data.recoveryCodes) ||
+      data.recoveryCodes.length !== 8 ||
+      !data.recoveryCodes.every(
+        (code) =>
+          typeof code === 'string' &&
+          /^[a-f0-9]{4}(?:-[a-f0-9]{4}){7}$/.test(code),
+      )
+    )
+      throw new AppError('INVALID_RESPONSE')
+    return {
+      tokens: parseTokens(data.authentication),
+      recoveryCodes: data.recoveryCodes as string[],
+    }
+  }
   return {
     clearCsrf() {
       csrf = undefined
@@ -131,25 +162,36 @@ export function createAuthApi() {
       return ceremony('/passkeys/login/options')
     },
     async enroll(ceremonyId: string, credential: unknown) {
-      const data = record(
-        await post('/passkeys/register', { ceremonyId, credential }),
-      )
+      const value = await post('/passkeys/register', { ceremonyId, credential })
       csrf = undefined
+      return enrollment(value)
+    },
+    async recoveryCodeOptions(accessToken: string) {
+      const value = record(await privatePost('/options', {}, accessToken))
       if (
-        !data ||
-        !Array.isArray(data.recoveryCodes) ||
-        data.recoveryCodes.length !== 8 ||
-        !data.recoveryCodes.every(
-          (value) =>
-            typeof value === 'string' &&
-            /^[a-f0-9]{4}(?:-[a-f0-9]{4}){7}$/.test(value),
-        )
+        !value ||
+        typeof value.ceremonyId !== 'string' ||
+        !/^[A-Za-z0-9_-]{43}$/.test(value.ceremonyId) ||
+        !record(value.publicKey)
       )
         throw new AppError('INVALID_RESPONSE')
       return {
-        tokens: parseTokens(data.authentication),
-        recoveryCodes: data.recoveryCodes as string[],
+        ceremonyId: value.ceremonyId,
+        publicKey: value.publicKey as Record<string, unknown>,
       }
+    },
+    async renewCodes(
+      accessToken: string,
+      ceremonyId: string,
+      credential: unknown,
+    ) {
+      const value = await privatePost(
+        '/confirm',
+        { ceremonyId, credential },
+        accessToken,
+      )
+      csrf = undefined
+      return enrollment(value)
     },
     async login(ceremonyId: string, credential: unknown) {
       const data = await post('/passkeys/login', { ceremonyId, credential })

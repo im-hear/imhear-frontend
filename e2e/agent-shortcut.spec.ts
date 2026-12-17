@@ -55,10 +55,10 @@ test('voice keyboard shortcut opens the microphone from another page and reopens
 })
 
 test('shortcut leaves text entry and open dialogs alone', async ({ page }) => {
-  await page.goto('/login')
+  await page.goto('/signup')
   await page.getByLabel('이메일', { exact: true }).focus()
   await page.keyboard.press('a')
-  await expect(page).toHaveURL(/\/login$/)
+  await expect(page).toHaveURL(/\/signup$/)
   await page.goto('/home')
   await page.getByRole('button', { name: '조작 도움말', exact: true }).click()
   await page.keyboard.press('a')

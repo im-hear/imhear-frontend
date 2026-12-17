@@ -4,7 +4,7 @@ import AxeBuilder from '@axe-core/playwright'
 test('Google logo renders its brand colors instead of a black fallback', async ({
   page,
 }) => {
-  for (const route of ['/login', '/signup']) {
+  for (const route of ['/login']) {
     await page.goto(route)
     const logo = page
       .getByRole('button', { name: 'Google로 계속하기' })
@@ -37,7 +37,7 @@ test('Google logo renders its brand colors instead of a black fallback', async (
   }
 })
 
-test('social sign-in is visible on login and signup and never fabricates success', async ({
+test('social sign-in stays on login while ordinary signup stays focused', async ({
   page,
 }) => {
   const externalRequests: string[] = []
@@ -48,53 +48,56 @@ test('social sign-in is visible on login and signup and never fabricates success
       externalRequests.push(request.url())
     }
   })
-  for (const path of ['/login', '/signup']) {
+  for (const path of ['/login']) {
     await page.goto(path)
     await page
       .getByRole('button', { name: '카카오 로그인', exact: true })
       .click()
-    await expect(page.locator('.auth-page').getByRole('status')).toContainText(
+    await expect(page.locator('.auth-page').getByRole('alert')).toContainText(
       '카카오 로그인 연결을 준비하고 있어요',
     )
     await page
       .getByRole('button', { name: 'Google로 계속하기', exact: true })
       .click()
-    await expect(page.locator('.auth-page').getByRole('status')).toContainText(
+    await expect(page.locator('.auth-page').getByRole('alert')).toContainText(
       'Google 로그인 연결을 준비하고 있어요',
     )
-    await expect(page.getByLabel('이메일', { exact: true })).toBeVisible()
+    await expect(
+      page.getByRole('link', { name: '이메일로 회원가입' }),
+    ).toBeVisible()
     await expect(page).toHaveURL(new RegExp(`${path}$`))
   }
+  await page.goto('/signup')
+  await expect(page.getByRole('button', { name: /카카오|Google/ })).toHaveCount(
+    0,
+  )
   expect(externalRequests).toEqual([])
 })
 
-test('declining profile consent never renders or sends financial survey answers', async ({
+test('declining profile consent never asks for financial survey answers', async ({
   page,
 }) => {
   const writes: string[] = []
   page.on('request', (request) => {
     if (request.method() !== 'GET') writes.push(request.url())
   })
+  await page.route('**/api/v1/auth/passkeys/flow', (route) =>
+    route.fulfill({
+      json: { purpose: 'SIGNUP', email: 'profile@example.test' },
+    }),
+  )
   await page.goto('/signup')
-  const consent = page.getByRole('group', { name: '[선택] 투자성향 분석·활용' })
-  await expect(consent.getByRole('radio', { checked: true })).toHaveCount(0)
-  await consent
-    .getByRole('radio', { name: '동의하지 않을게요', exact: true })
-    .check()
-  await expect(
-    page.getByText('투자성향을 묻거나 추정하지 않아요.', { exact: true }),
-  ).toBeVisible()
+  const consent = page.getByLabel(/투자성향 정보 제공에 동의/)
+  await expect(consent).not.toBeChecked()
   await expect(
     page.getByRole('textbox', { name: /자산|소득|손실|투자 기간/ }),
   ).toHaveCount(0)
-  await consent.getByRole('radio', { name: '동의해요', exact: true }).check()
+  await consent.check()
   await expect(
-    page.getByText('기능 준비 중으로, 지금은 설문을 받지 않아요.', {
-      exact: true,
-    }),
-  ).toBeVisible()
+    page.getByRole('textbox', { name: /자산|소득|손실|투자 기간/ }),
+  ).toHaveCount(0)
   await page.reload()
-  await expect(consent.getByRole('radio', { checked: true })).toHaveCount(0)
+  await expect(consent).not.toBeChecked()
   expect(writes).toEqual([])
 })
 
@@ -117,11 +120,9 @@ test('auth UI reflows and remains accessible across themes and text enlargement'
         () => document.documentElement.scrollWidth <= window.innerWidth + 1,
       ),
     ).toBe(true)
-    for (const name of ['카카오 로그인', 'Google로 계속하기']) {
-      const box = await page
-        .getByRole('button', { name, exact: true })
-        .boundingBox()
-      expect(box?.height).toBeGreaterThanOrEqual(48)
-    }
+    const box = await page
+      .getByRole('button', { name: '이메일 확인하기', exact: true })
+      .boundingBox()
+    expect(box?.height).toBeGreaterThanOrEqual(48)
   }
 })

@@ -1,3 +1,4 @@
+import { stopAudio } from '../../../composables/audio'
 import { AppError, record } from '../../../shared/api/http'
 import type { Ceremony } from '../api/auth'
 function decode(value: unknown): ArrayBuffer {
@@ -76,6 +77,7 @@ export async function registerPasskey(options: Ceremony): Promise<unknown> {
   if (!user || !rp || rp.id !== location.hostname)
     throw new AppError('PASSKEY_ORIGIN_MISMATCH')
   try {
+    stopAudio()
     return serialize(
       await navigator.credentials.create({
         publicKey: {
@@ -94,11 +96,23 @@ export async function authenticatePasskey(options: Ceremony): Promise<unknown> {
   if (options.publicKey.rpId !== location.hostname)
     throw new AppError('PASSKEY_ORIGIN_MISMATCH')
   try {
+    stopAudio()
     return serialize(
       await navigator.credentials.get({
         publicKey: {
           ...options.publicKey,
           challenge: decode(options.publicKey.challenge),
+          allowCredentials: Array.isArray(options.publicKey.allowCredentials)
+            ? options.publicKey.allowCredentials.map((value) => {
+                const descriptor = record(value)
+                if (!descriptor || descriptor.type !== 'public-key')
+                  throw new AppError('INVALID_RESPONSE')
+                return {
+                  type: 'public-key' as const,
+                  id: decode(descriptor.id),
+                }
+              })
+            : [],
         } as PublicKeyCredentialRequestOptions,
       }),
     )

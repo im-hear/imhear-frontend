@@ -3155,6 +3155,9 @@ html[data-mode='voice'] .profile-actions {
 .auth-portal .button + .button {
   margin-top: 0.75rem;
 }
+.auth-portal .social-login {
+  margin-top: 1rem;
+}
 .auth-portal form > .button {
   margin-top: 1.5rem;
 }
