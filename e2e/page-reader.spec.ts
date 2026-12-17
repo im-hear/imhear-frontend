@@ -196,16 +196,22 @@ test('mode buttons keep equal widths at 200 percent text size on home and settin
   }
 })
 
-test('reads a full signup snapshot through the last line without reading entered credentials', async ({
+test('reads a full recovery snapshot through the last line without reading entered credentials', async ({
   page,
 }) => {
   await speechFixture(page)
-  await page.goto('/signup')
-  await page.getByLabel('이메일', { exact: true }).fill('private@example.test')
-  await page.getByLabel('비밀번호', { exact: true }).fill('PrivatePassword!')
-  await page
-    .getByLabel('비밀번호 확인', { exact: true })
-    .fill('PrivatePassword!')
+  await page.route('**/api/v1/auth/passkeys/flow', (route) =>
+    route.fulfill({
+      json: {
+        purpose: 'RECOVER',
+        email: 'private@example.test',
+        alreadyRegistered: true,
+        verificationId: 'A'.repeat(43),
+      },
+    }),
+  )
+  await page.goto('/recover/passkey')
+  await page.getByLabel('복구 코드', { exact: true }).fill('PrivatePassword!')
   await page
     .getByRole('button', { name: '화면 전체 읽기', exact: true })
     .click()
@@ -225,7 +231,7 @@ test('reads a full signup snapshot through the last line without reading entered
       window as unknown as { __pageSpeech: { spoken: string[] } }
     ).__pageSpeech.spoken.join(' '),
   )
-  expect(text).toContain('회원가입')
+  expect(text).toContain('간편인증 복구')
   expect(text).toContain('로그인 없이 둘러보기')
   expect(text).not.toContain('PrivatePassword!')
   expect(text).not.toContain('private@example.test')

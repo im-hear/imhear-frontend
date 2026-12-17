@@ -21,7 +21,12 @@
     "dev:mock": "vite --host 127.0.0.1 --mode mock",
     "dev:mock:single": "vite --host 127.0.0.1 --mode mock-single",
     "dev:mock:empty": "vite --host 127.0.0.1 --mode mock-empty",
-    "dev:mock:gaps": "vite --host 127.0.0.1 --mode mock-gaps"
+    "dev:mock:gaps": "vite --host 127.0.0.1 --mode mock-gaps",
+    "test:auth": "playwright test --config playwright.auth.config.ts",
+    "test:auth:docker": "playwright test --config playwright.auth-docker.config.ts",
+    "test:auth:binding": "playwright test --config playwright.auth-binding.config.ts",
+    "test:ci-tools": "node --test tools/auth-ci-contract.test.mjs",
+    "test:auth:ci": "node tools/run-auth-ci.mjs"
   },
   "dependencies": {
     "@lucide/vue": "1.87.0",

@@ -80,9 +80,7 @@ export const routes = [
   },
   {
     path: '/setup',
-    name: 'setup',
-    component: () => import('./pages/SettingsPage.vue'),
-    meta: { title: '나에게 맞는 보기 설정', onboarding: true },
+    redirect: '/settings',
   },
   {
     path: '/login',
@@ -100,7 +98,25 @@ export const routes = [
     path: '/recover',
     name: 'recover',
     component: () => import('./pages/AuthPage.vue'),
-    meta: { title: '비밀번호 재설정', onboarding: true },
+    meta: { title: '계정 복구', onboarding: true },
+  },
+  {
+    path: '/recover/passkey',
+    name: 'passkey-recovery',
+    component: () => import('./pages/AuthPage.vue'),
+    meta: { title: '간편인증 복구', onboarding: true },
+  },
+  {
+    path: '/auth/confirm',
+    name: 'email-confirm',
+    component: () => import('./pages/EmailConfirmPage.vue'),
+    meta: { title: '이메일 확인', onboarding: true },
+  },
+  {
+    path: '/security',
+    name: 'account-security',
+    component: () => import('./pages/AccountSecurityPage.vue'),
+    meta: { title: '로그인·복구 관리' },
   },
   {
     path: '/agent',

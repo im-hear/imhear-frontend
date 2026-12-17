@@ -51,7 +51,7 @@ test('the first voice choice offers a spoken guide without opening it on landing
   await page
     .getByRole('link', { name: '음성 모드로 시작', exact: true })
     .click()
-  await expect(page).toHaveURL(/\/setup$/)
+  await expect(page).toHaveURL(/\/login$/)
   await expect(guide).toBeVisible()
   await expect(
     guide.getByRole('heading', { name: '조작 도움말', exact: true }),
@@ -135,7 +135,7 @@ test('native Tab and Enter navigation preserves form and chart keyboard controls
   ).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/profile$/)
-  await page.goto('/login')
+  await page.goto('/signup')
   const email = page.getByLabel('이메일', { exact: true })
   await email.focus()
   await page.keyboard.press('ArrowDown')
@@ -148,7 +148,7 @@ test('native Tab and Enter navigation preserves form and chart keyboard controls
   await expect(slider).toHaveValue('22')
 })
 
-test('voice mode reads focus names without arrow assistance and never reads password values', async ({
+test('voice mode reads focus names without arrow assistance and never reads recovery code values', async ({
   page,
 }) => {
   await setup(page, {
@@ -167,9 +167,19 @@ test('voice mode reads focus names without arrow assistance and never reads pass
       ),
     )
     .toContain('내 프로필')
-  await page.goto('/login')
+  await page.route('**/api/v1/auth/passkeys/flow', (route) =>
+    route.fulfill({
+      json: {
+        purpose: 'RECOVER',
+        email: 'private@example.test',
+        alreadyRegistered: true,
+        verificationId: 'A'.repeat(43),
+      },
+    }),
+  )
+  await page.goto('/recover/passkey')
   await page
-    .getByLabel('비밀번호', { exact: true })
+    .getByLabel('복구 코드', { exact: true })
     .fill('Private-test-password!')
   await expect
     .poll(() =>
@@ -179,7 +189,7 @@ test('voice mode reads focus names without arrow assistance and never reads pass
         ).__guidance.spoken.at(-1),
       ),
     )
-    .toContain('비밀번호')
+    .toContain('복구 코드')
   expect(
     await page.evaluate(() =>
       (

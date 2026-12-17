@@ -74,6 +74,7 @@ export default defineConfig(({ command, mode }) => {
           ],
           navigateFallbackDenylist: [
             /^\/api(?:\/|$)/,
+            /^\/auth\/confirm(?:\/|$)/,
             /^\/(?:oauth2|webauthn)(?:\/|$)/,
             /^\/login\/(?:oauth2|webauthn)(?:\/|$)/,
           ],

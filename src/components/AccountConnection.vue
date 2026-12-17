@@ -17,10 +17,10 @@ defineProps<{ heading?: 'h1' | 'h2' }>()
       <span class="badge">모의계좌 · 미연결</span>
     </div>
     <p class="account-card-description">
-      계좌를 연결하면 잔액과 보유 종목을 확인할 수 있어요.
+      계좌 이용 전 간편인증을 등록해 주세요.
     </p>
-    <RouterLink to="/profile" class="account-card-action"
-      >계정 관리<AppIcon name="ChevronRight" :size="18"
+    <RouterLink to="/security" class="account-card-action"
+      >간편인증 설정<AppIcon name="ChevronRight" :size="18"
     /></RouterLink>
     <p class="account-card-note">
       키움 공유 모의계좌 · 허용된 계정만 이용할 수 있어요.

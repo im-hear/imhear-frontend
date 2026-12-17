@@ -8,7 +8,9 @@ playwright-report/
 test-results/
 test-results-pwa/
 *.tsbuildinfo
-
 var/
-
 .superpowers/
+.auth-peer/
+
+test-results-auth-docker/
+test-results-auth-binding/

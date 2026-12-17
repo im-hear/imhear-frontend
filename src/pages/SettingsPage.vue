@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { useRoute } from 'vue-router'
 import ModeSwitch from '../components/ModeSwitch.vue'
 import AppIcon from '../components/AppIcon.vue'
 import FontSizeControl from '../components/FontSizeControl.vue'
@@ -8,7 +7,6 @@ import PwaInstall from '../components/PwaInstall.vue'
 import { preferences, updatePreferences } from '../composables/preferences'
 import { stopAudio } from '../composables/audio'
 import { showToast } from '../composables/toast'
-const route = useRoute()
 function toggleAudioSetting(key: 'speech' | 'sound') {
   updatePreferences({ [key]: !preferences[key] })
   stopAudio()
@@ -46,9 +44,7 @@ const themes = [
 <template>
   <div class="page settings-page page-enter">
     <div class="page-heading">
-      <h1>
-        {{ route.name === 'setup' ? '나에게 편한 화면으로' : '보기 설정' }}
-      </h1>
+      <h1>보기 설정</h1>
     </div>
     <section class="panel">
       <h2>이용 모드</h2>
@@ -212,27 +208,20 @@ const themes = [
         />
       </div>
     </section>
-    <PwaInstall v-if="route.name !== 'setup'" />
-    <section v-if="route.name !== 'setup'" class="panel">
+    <PwaInstall />
+    <section class="panel">
       <h2>내 계정</h2>
       <RouterLink class="setting-link" to="/profile"
         >내 프로필 <AppIcon name="ChevronRight"
       /></RouterLink>
-      <RouterLink class="setting-link" to="/login"
-        >로그인·패스키 <AppIcon name="ChevronRight" /></RouterLink
+      <RouterLink class="setting-link" to="/security"
+        >로그인·복구 관리 <AppIcon name="ChevronRight" /></RouterLink
       ><RouterLink class="setting-link" to="/notifications"
         >알림 설정 <AppIcon name="ChevronRight" /></RouterLink
       ><RouterLink class="setting-link" to="/"
         >시작 화면 보기 <AppIcon name="ChevronRight"
       /></RouterLink>
     </section>
-    <div v-if="route.name === 'setup'" class="setup-actions">
-      <RouterLink to="/login" class="button button-primary full-width"
-        >이 설정으로 계속하기 <AppIcon name="ArrowRight" /></RouterLink
-      ><RouterLink to="/home" class="text-button"
-        >로그인 없이 둘러보기</RouterLink
-      >
-    </div>
     <p class="fine-print">보기 설정은 이 기기에 저장돼요.</p>
   </div>
 </template>

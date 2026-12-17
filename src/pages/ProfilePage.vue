@@ -1,9 +1,38 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { useAuthSession } from '../features/auth/model/session'
+import { authMessage } from '../features/auth/model/messages'
 import AppIcon from '../components/AppIcon.vue'
 import ThreeDIcon from '../components/ThreeDIcon.vue'
 import { preferences } from '../composables/preferences'
 
+const auth = useAuthSession()
+const member = computed(() => auth.state.member)
+const error = ref(''),
+  busy = ref(false),
+  logoutFailed = ref(false)
+onMounted(async () => {
+  try {
+    await auth.restore()
+    await auth.loadMember()
+  } catch (cause) {
+    error.value = authMessage(cause)
+  }
+})
+async function logout() {
+  if (busy.value) return
+  busy.value = true
+  error.value = ''
+  logoutFailed.value = false
+  try {
+    await auth.logout()
+  } catch (cause) {
+    logoutFailed.value = true
+    error.value = authMessage(cause)
+  } finally {
+    busy.value = false
+  }
+}
 const viewingSummary = computed(
   () =>
     `${preferences.mode === 'voice' ? '음성 모드' : '큰 글씨 모드'} · 글자 ${Math.round(preferences.fontScale * 100)}%`,
@@ -47,13 +76,18 @@ const investmentLinks = [
       <div class="profile-identity">
         <ThreeDIcon kind="profile" :size="112" />
         <div>
-          <p class="section-caption">아직 로그인하지 않았어요</p>
+          <p class="section-caption">
+            {{ member ? '로그인했어요' : '아직 로그인하지 않았어요' }}
+          </p>
           <h2 id="profile-account-title">
-            로그인하고<br />내 계좌를 확인하세요
+            <template v-if="member">{{ member.displayName }}님</template
+            ><template v-else>로그인하고<br />내 계좌를 확인하세요</template>
           </h2>
         </div>
       </div>
-      <div class="profile-actions">
+      <p v-if="member" data-read-exclude>{{ member.email }}</p>
+      <p v-if="error" class="error-text" role="alert">{{ error }}</p>
+      <div v-if="!member" class="profile-actions">
         <RouterLink to="/login" class="button button-primary"
           >로그인하기</RouterLink
         >
@@ -61,7 +95,27 @@ const investmentLinks = [
           >회원가입</RouterLink
         >
       </div>
+      <button
+        v-if="member || logoutFailed"
+        class="button button-secondary full-width"
+        :disabled="busy"
+        @click="logout"
+      >
+        {{
+          busy
+            ? '로그아웃하고 있어요'
+            : logoutFailed
+              ? '로그아웃 다시 시도'
+              : '로그아웃'
+        }}
+      </button>
     </section>
+    <RouterLink
+      v-if="member"
+      to="/security"
+      class="button button-secondary full-width"
+      >로그인·복구 관리</RouterLink
+    >
     <section
       class="panel profile-links"
       aria-labelledby="profile-investment-title"

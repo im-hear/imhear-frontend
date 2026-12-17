@@ -5,6 +5,10 @@ test-results
 test-results-pwa
 playwright-report
 package-lock.json
+.auth-peer
+var
+test-results-auth-docker
+test-results-auth-binding
 AGENTS.md
 .github/ISSUE_TEMPLATE/
 .github/pull_request_template.md

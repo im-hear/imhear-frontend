@@ -9,7 +9,7 @@ import OperationHelpButton from '../components/OperationHelpButton.vue'
       <h1>어떤 화면으로<br />시작할까요?</h1>
       <div class="landing-choices" role="group" aria-label="이용 모드 선택">
         <RouterLink
-          to="/setup"
+          to="/login"
           class="landing-mode-card"
           aria-label="큰 글씨 모드로 시작"
           @click="updatePreferences({ mode: 'large' })"
@@ -24,7 +24,7 @@ import OperationHelpButton from '../components/OperationHelpButton.vue'
           ><AppIcon name="ArrowRight" :size="22" />
         </RouterLink>
         <RouterLink
-          to="/setup"
+          to="/login"
           class="landing-mode-card"
           aria-label="음성 모드로 시작"
           @click="updatePreferences({ mode: 'voice' })"
