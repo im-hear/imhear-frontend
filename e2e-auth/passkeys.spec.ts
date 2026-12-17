@@ -6,6 +6,15 @@ import {
   type CDPSession,
 } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
+const runtimeErrors = new WeakMap<Page, string[]>()
+test.beforeEach(async ({ page }) => {
+  const errors: string[] = []
+  runtimeErrors.set(page, errors)
+  page.on('pageerror', (error) => errors.push(error.name))
+})
+test.afterEach(async ({ page }) => {
+  expect(runtimeErrors.get(page)).toEqual([])
+})
 async function virtualDevice(cdp: CDPSession) {
   await cdp.send('WebAuthn.enable')
   return (
@@ -24,6 +33,7 @@ async function virtualDevice(cdp: CDPSession) {
 async function mailProof(
   request: APIRequestContext,
   email: string,
+  action = '가입을 위한 이메일 확인',
 ): Promise<string> {
   const index = await (
     await request.get('http://127.0.0.1:18035/api/v1/messages')
@@ -35,7 +45,19 @@ async function mailProof(
   const detail = await (
     await request.get('http://127.0.0.1:18035/api/v1/message/' + row.ID)
   ).json()
-  expect(detail.HTML).toContain('cid:imhear-logo')
+  expect(detail.Subject).toContain(action)
+  expect(
+    detail.HTML.includes('cid:imhear-logo'),
+    'branded email embeds its logo',
+  ).toBe(true)
+  expect(
+    detail.HTML.includes(action),
+    'HTML email matches the requested purpose',
+  ).toBe(true)
+  expect(
+    detail.Text.includes(action),
+    'plain text email matches the requested purpose',
+  ).toBe(true)
   const match = /\/auth\/confirm#token=([A-Za-z0-9_-]{43})/.exec(detail.Text)
   if (!match?.[1])
     throw new Error('Verification proof missing from test mailbox')
@@ -45,12 +67,26 @@ async function confirmEmail(
   page: Page,
   request: APIRequestContext,
   email: string,
+  action = '가입을 위한 이메일 확인',
 ) {
-  const token = await mailProof(request, email)
+  const token = await mailProof(request, email, action)
   await page.goto('/auth/confirm#token=' + token)
   await expect(page).toHaveURL('http://localhost:5173/auth/confirm')
   await expect(page.locator('body')).not.toContainText(token)
+  const confirmation = page.waitForResponse((r) =>
+    r.url().endsWith('/api/v1/auth/passkeys/email/confirm'),
+  )
   await page.getByRole('button', { name: '이메일 확인', exact: true }).click()
+  const response = await confirmation
+  expect(response.status()).toBe(200)
+  const flow = await response.json()
+  const destination =
+    flow.purpose === 'RECOVER'
+      ? '/recover/passkey'
+      : flow.purpose === 'PASSWORD_RESET'
+        ? '/recover'
+        : '/signup'
+  await expect(page).toHaveURL('http://localhost:5173' + destination)
 }
 test('choosing a mode opens login directly and ordinary signup has only email', async ({
   page,
@@ -134,10 +170,27 @@ test('password signup and optional passkey handle cancellation, password reset a
   await expect(
     page.getByRole('heading', { name: '메일을 확인해 주세요' }),
   ).toBeVisible()
-  await confirmEmail(page, request, email)
+  await page
+    .getByRole('button', { name: '확인 후 계속', exact: true })
+    .press('Enter')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.locator('.auth-notice[role="status"]')).toContainText(
+    '아직 이메일 확인을 기다리고 있어요',
+  )
+  const emailTab = await context.newPage()
+  await confirmEmail(emailTab, request, email)
+  await page.bringToFront()
+  // Headless contexts do not consistently emit native window focus when switching pages.
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await emailTab.close()
   await expect(
     page.getByRole('heading', { name: '비밀번호를 정해 주세요' }),
   ).toBeVisible()
+  await page.getByLabel('비밀번호', { exact: true }).fill('1234567')
+  await page
+    .getByRole('button', { name: '가입 완료', exact: true })
+    .press('Enter')
+  await expect(page.getByLabel('비밀번호', { exact: true })).toBeFocused()
   await page.getByLabel('비밀번호', { exact: true }).fill('12345678')
   await page.getByLabel(/서비스 이용 안내에 동의/).check()
   await page.getByLabel(/개인정보 처리 안내에 동의/).check()
@@ -156,8 +209,27 @@ test('password signup and optional passkey handle cancellation, password reset a
   await page.getByRole('link', { name: '시작하기', exact: true }).click()
   await expect(page).toHaveURL(/\/home$/)
   await page.goto('/profile')
+  await page.reload()
+  await expect(
+    page.getByRole('button', { name: '로그아웃', exact: true }),
+  ).toBeVisible()
   await page.getByRole('button', { name: '로그아웃', exact: true }).click()
-  await page.goto('/login')
+  await page.goto('/signup')
+  await page.getByLabel('이메일', { exact: true }).fill(email)
+  await page
+    .getByRole('button', { name: '이메일 확인하기', exact: true })
+    .click()
+  await expect(
+    page.getByRole('heading', { name: '메일을 확인해 주세요' }),
+  ).toBeVisible()
+  await confirmEmail(page, request, email)
+  await expect(
+    page.getByRole('heading', { name: '이미 가입한 이메일이에요' }),
+  ).toBeFocused()
+  await expect(
+    page.getByRole('button', { name: '가입 완료', exact: true }),
+  ).toHaveCount(0)
+  await page.getByRole('link', { name: '로그인하기', exact: true }).click()
   await page.getByLabel('이메일', { exact: true }).fill(email)
   await page.getByLabel('비밀번호', { exact: true }).fill('12345678')
   const signedInResponse = page.waitForResponse((r) =>
@@ -235,7 +307,7 @@ test('password signup and optional passkey handle cancellation, password reset a
   await expect(
     page.getByRole('heading', { name: '메일을 확인해 주세요' }),
   ).toBeVisible()
-  await confirmEmail(page, request, email)
+  await confirmEmail(page, request, email, '비밀번호 재설정을 위한 이메일 확인')
   await page.getByLabel('새 비밀번호', { exact: true }).fill('new-password-123')
   const reset = page.waitForResponse((r) =>
     r.url().endsWith('/api/v1/auth/password/reset'),
@@ -271,7 +343,7 @@ test('password signup and optional passkey handle cancellation, password reset a
   await expect(
     page.getByRole('heading', { name: '메일을 확인해 주세요' }),
   ).toBeVisible()
-  await confirmEmail(page, request, email)
+  await confirmEmail(page, request, email, '간편인증 복구를 위한 이메일 확인')
   await page.getByLabel('복구 코드', { exact: true }).fill(codes[0]!)
   await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId })
   authenticatorId = await virtualDevice(cdp)
@@ -305,4 +377,80 @@ test('password signup and optional passkey handle cancellation, password reset a
   await expect(page.getByRole('alert')).toContainText(
     '패스키를 확인하지 못했어요',
   )
+})
+
+test('an unregistered password-reset email offers signup without an authentication or expiry loop', async ({
+  page,
+  request,
+}) => {
+  const email = 'unregistered-' + crypto.randomUUID() + '@example.com'
+  await page.goto('/recover')
+  await page.getByLabel('이메일', { exact: true }).fill(email)
+  await page
+    .getByRole('button', { name: '이메일 확인하기', exact: true })
+    .click()
+  await expect(
+    page.getByRole('heading', { name: '메일을 확인해 주세요' }),
+  ).toBeVisible()
+  const index = await (
+    await request.get('http://127.0.0.1:18035/api/v1/messages')
+  ).json()
+  const row = index.messages.find(
+    (item: { To: { Address: string }[] }) => item.To[0]?.Address === email,
+  )
+  const detail = await (
+    await request.get('http://127.0.0.1:18035/api/v1/message/' + row.ID)
+  ).json()
+  expect(detail.Subject).toContain('비밀번호 재설정')
+  await confirmEmail(page, request, email, '비밀번호 재설정을 위한 이메일 확인')
+  await page.getByLabel('새 비밀번호', { exact: true }).fill('new-password-123')
+  await page.getByRole('button', { name: '비밀번호 변경', exact: true }).click()
+  await expect(
+    page.getByRole('heading', { name: '가입한 계정이 없어요', exact: true }),
+  ).toBeFocused()
+  await expect(
+    page.getByRole('link', { name: '회원가입하기', exact: true }),
+  ).toHaveAttribute('href', '/signup')
+  expect(
+    (
+      await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+        .analyze()
+    ).violations,
+  ).toEqual([])
+  await expect(
+    page.getByRole('button', { name: '비밀번호 변경', exact: true }),
+  ).toHaveCount(0)
+  await expect(page.locator('body')).not.toContainText(
+    '확인 시간이 만료되었어요',
+  )
+})
+
+test('a used email link removes its invalid confirm action and offers another email', async ({
+  page,
+  request,
+}) => {
+  const email = 'used-link-' + crypto.randomUUID() + '@example.com'
+  await page.goto('/signup')
+  await page.getByLabel('이메일', { exact: true }).fill(email)
+  await page
+    .getByRole('button', { name: '이메일 확인하기', exact: true })
+    .click()
+  await expect(
+    page.getByRole('heading', { name: '메일을 확인해 주세요' }),
+  ).toBeVisible()
+  const token = await mailProof(request, email)
+  await confirmEmail(page, request, email)
+  await expect(page.getByLabel('비밀번호', { exact: true })).toBeVisible()
+  await page.goto('/auth/confirm#token=' + token)
+  await page.getByRole('button', { name: '이메일 확인', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText(
+    '가장 최근 메일을 열거나 새 메일을 받아 주세요',
+  )
+  await expect(
+    page.getByRole('button', { name: '이메일 확인', exact: true }),
+  ).toHaveCount(0)
+  await expect(
+    page.getByRole('link', { name: '가입 메일 다시 받기', exact: true }),
+  ).toBeFocused()
 })

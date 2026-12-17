@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { inject, onMounted, ref } from 'vue'
+import { inject, nextTick, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import AuthNotice from '../features/auth/ui/AuthNotice.vue'
@@ -49,11 +49,25 @@ async function confirm() {
     proof.token = undefined
     await router.replace(destination(flow))
   } catch (cause) {
+    if (
+      cause instanceof AppError &&
+      ['PASSKEY_FLOW_EXPIRED', 'EMAIL_VERIFICATION_INVALID'].includes(
+        cause.code,
+      )
+    ) {
+      proof.token = undefined
+      ready.value = false
+      verified.value = undefined
+    }
     error.value = authFailure(
       cause instanceof AppError && cause.code === 'PASSKEY_FLOW_EXPIRED'
         ? new AppError('EMAIL_VERIFICATION_INVALID', 400)
         : cause,
     )
+    if (!ready.value) {
+      await nextTick()
+      document.getElementById('confirmation-resend')?.focus()
+    }
   } finally {
     busy.value = false
   }
@@ -93,7 +107,10 @@ async function confirm() {
         busy ? '확인하고 있어요' : verified ? '이어서 계속하기' : '이메일 확인'
       }}
     </button>
-    <RouterLink to="/signup" class="text-button full-width"
+    <RouterLink
+      id="confirmation-resend"
+      to="/signup"
+      class="text-button full-width"
       >가입 메일 다시 받기</RouterLink
     >
     <RouterLink to="/recover" class="text-button full-width"

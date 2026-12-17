@@ -56,3 +56,7 @@ Windows / Node 26.13.1 / Microsoft Edge headless / 기본 390×844.
 - 인증 안내 E2E 11개 통과. 중복 계정의 가입 입력 생략, 제출 중 발견된 중복의 재제출 차단, 제목 포커스, 비밀번호 찾기 이동, 기존 pending/만료/오류 토스트와 대비 검사 포함. 신규 화면 axe WCAG 2 A/AA·2.1 AA 자동 검사 위반 0. `var/duplicate-guidance.log`.
 - lint·format:check·typecheck/build 통과. AuthPage gzip 6.75→6.97kB, index 59.95→59.97kB. 새 라이브러리 없음. 실제 INP/LCP·스크린리더 실기기는 별도 미검증이다.
 - 390×844 모바일 렌더를 확인했다. 추적하지 않는 `var/duplicate-existing-mobile.png`.
+
+## 전체 이메일 인증 흐름 후속 점검
+
+[2026-12-17 실제 사용자 흐름 검증](email-password-journey.md)에 미가입 비밀번호 찾기·소모 링크·메일 목적 수정과 최종 결과를 기록했다.

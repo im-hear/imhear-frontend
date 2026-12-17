@@ -151,22 +151,33 @@ const {
       </button>
     </section>
     <section
-      v-else-if="phase === 'existing'"
+      v-else-if="phase === 'existing' || phase === 'missing'"
       class="auth-email-sent"
-      aria-label="기존 계정 안내"
+      aria-label="계정 확인 안내"
     >
       <p class="auth-email-address">
         <AppIcon name="Mail" :size="20" />{{ email }}
       </p>
-      <p>사용하던 계정으로 로그인해 주세요.</p>
-      <RouterLink to="/login" class="button button-primary full-width"
-        >로그인하기</RouterLink
+      <p>
+        {{
+          phase === 'existing'
+            ? '사용하던 계정으로 로그인해 주세요.'
+            : '이메일 주소를 확인하거나 새로 가입해 주세요.'
+        }}
+      </p>
+      <RouterLink
+        :to="phase === 'existing' ? '/login' : '/signup'"
+        class="button button-primary full-width"
+        >{{ phase === 'existing' ? '로그인하기' : '회원가입하기' }}</RouterLink
       >
-      <RouterLink to="/recover" class="button button-secondary full-width"
+      <RouterLink
+        v-if="phase === 'existing'"
+        to="/recover"
+        class="button button-secondary full-width"
         >비밀번호 찾기</RouterLink
       >
       <button class="text-button full-width" @click="changeEmail">
-        다른 이메일로 가입
+        {{ phase === 'existing' ? '다른 이메일로 가입' : '다른 이메일로 찾기' }}
       </button>
     </section>
     <form
@@ -369,7 +380,12 @@ const {
       @done="router.replace('/home')"
     />
     <div
-      v-if="phase !== 'codes' && phase !== 'complete' && phase !== 'existing'"
+      v-if="
+        phase !== 'codes' &&
+        phase !== 'complete' &&
+        phase !== 'existing' &&
+        phase !== 'missing'
+      "
       class="auth-links"
     >
       <RouterLink to="/login">로그인</RouterLink

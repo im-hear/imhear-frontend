@@ -24,6 +24,7 @@ export function useEnrollment(
     | 'sent'
     | 'consent'
     | 'existing'
+    | 'missing'
     | 'reset'
     | 'recovery'
     | 'complete'
@@ -78,27 +79,29 @@ export function useEnrollment(
       : '',
   )
   const title = computed(() =>
-    phase.value === 'existing'
-      ? '이미 가입한 이메일이에요'
-      : phase.value === 'codes'
-        ? '복구 코드를 저장해 주세요'
-        : phase.value === 'complete'
-          ? deviceRecovery.value
-            ? '간편인증을 복구했어요'
-            : '가입이 완료됐어요'
-          : phase.value === 'sent'
-            ? '메일을 확인해 주세요'
-            : phase.value === 'consent'
-              ? '비밀번호를 정해 주세요'
-              : phase.value === 'reset'
-                ? '새 비밀번호를 정해 주세요'
-                : phase.value === 'recovery'
-                  ? '간편인증 복구'
-                  : recovery.value
-                    ? deviceRecovery.value
-                      ? '간편인증 복구'
-                      : '비밀번호 찾기'
-                    : '회원가입',
+    phase.value === 'missing'
+      ? '가입한 계정이 없어요'
+      : phase.value === 'existing'
+        ? '이미 가입한 이메일이에요'
+        : phase.value === 'codes'
+          ? '복구 코드를 저장해 주세요'
+          : phase.value === 'complete'
+            ? deviceRecovery.value
+              ? '간편인증을 복구했어요'
+              : '가입이 완료됐어요'
+            : phase.value === 'sent'
+              ? '메일을 확인해 주세요'
+              : phase.value === 'consent'
+                ? '비밀번호를 정해 주세요'
+                : phase.value === 'reset'
+                  ? '새 비밀번호를 정해 주세요'
+                  : phase.value === 'recovery'
+                    ? '간편인증 복구'
+                    : recovery.value
+                      ? deviceRecovery.value
+                        ? '간편인증 복구'
+                        : '비밀번호 찾기'
+                      : '회원가입',
   )
   async function focusHeading() {
     await nextTick()
@@ -119,7 +122,16 @@ export function useEnrollment(
           cause instanceof AppError &&
           cause.code === 'ACCOUNT_ALREADY_REGISTERED'
         ) {
-          existingAccount()
+          showAccountNotice('existing')
+          await focusHeading()
+          return
+        }
+        if (
+          phase.value === 'reset' &&
+          cause instanceof AppError &&
+          cause.code === 'ACCOUNT_NOT_FOUND'
+        ) {
+          showAccountNotice('missing')
           await focusHeading()
           return
         }
@@ -130,8 +142,8 @@ export function useEnrollment(
       if (alive) busy.value = false
     }
   }
-  function existingAccount() {
-    phase.value = 'existing'
+  function showAccountNotice(next: 'existing' | 'missing') {
+    phase.value = next
     password.value = ''
     submitted.value = false
     error.value = ''
@@ -147,7 +159,7 @@ export function useEnrollment(
       return false
     email.value = flow.email
     if (flow.purpose === 'SIGNUP' && flow.alreadyRegistered) {
-      existingAccount()
+      showAccountNotice('existing')
       return true
     }
     submitted.value = false
