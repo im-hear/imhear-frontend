@@ -70,6 +70,7 @@ export default defineConfig(({ command, mode }) => {
           navigateFallbackAllowlist: [/^[^?]*$/, /^\/agent\?voice=1$/],
           navigateFallbackDenylist: [
             /^\/api(?:\/|$)/,
+            /^\/auth\/confirm(?:\/|$)/,
             /^\/(?:oauth2|webauthn)(?:\/|$)/,
             /^\/login\/(?:oauth2|webauthn)(?:\/|$)/,
           ],

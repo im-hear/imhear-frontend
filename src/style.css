@@ -3144,3 +3144,111 @@ html[data-mode='voice'] .profile-actions {
     outline-offset: 2px;
   }
 }
+
+/* 인증은 한 번에 하나의 작업만 보여주며 두 이용 모드에서 같은 조작 순서를 유지한다. */
+.auth-portal {
+  width: 100%;
+}
+.auth-page .page-heading {
+  margin-bottom: 2rem;
+}
+.auth-portal .button + .button {
+  margin-top: 0.75rem;
+}
+.auth-portal form > .button {
+  margin-top: 1.5rem;
+}
+.auth-browse {
+  margin-top: 1.5rem;
+}
+.auth-error {
+  padding: 1rem;
+  border: 1px solid currentColor;
+  border-radius: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+.auth-email-sent {
+  text-align: center;
+}
+.auth-success-icon {
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  border-radius: 50%;
+  margin: 0 auto 1.5rem;
+  background: var(--blue-soft);
+  color: var(--down);
+}
+.auth-email-address {
+  overflow-wrap: anywhere;
+  font-weight: 700;
+  margin-bottom: 0.75rem;
+}
+.auth-email-sent .button {
+  margin-top: 2rem;
+}
+.auth-policy {
+  border-bottom: 1px solid var(--line);
+  padding: 1rem 0;
+  margin-bottom: 0.75rem;
+}
+.auth-policy summary {
+  cursor: pointer;
+  padding: 0.5rem 0;
+  font-weight: 600;
+}
+.auth-policy-copy {
+  padding: 1rem 0;
+  line-height: 1.8;
+}
+.auth-policy-copy h2 {
+  font-size: 1.05em;
+  margin: 1rem 0 0.5rem;
+}
+.auth-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 1rem 0;
+  cursor: pointer;
+  line-height: 1.6;
+}
+.auth-check input {
+  flex: 0 0 auto;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: 0.2rem;
+  accent-color: #1d4ed8;
+}
+.auth-check small {
+  font-size: 0.85em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.auth-code-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin: 1rem 0 1.5rem;
+}
+.auth-code-actions .button + .button {
+  margin: 0;
+}
+.auth-recovery-codes textarea {
+  width: 100%;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  color: var(--ink);
+  font:
+    1rem/1.8 Consolas,
+    monospace;
+  resize: vertical;
+  overflow-wrap: anywhere;
+}
+.auth-recovery-codes > p {
+  margin-bottom: 1.5rem;
+  line-height: 1.8;
+}
