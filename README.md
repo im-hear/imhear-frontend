@@ -174,3 +174,7 @@ CI는 설치·ESLint·서식·단위 테스트·타입 검사·빌드·Playwrigh
 
 2026-12-01 로컬 검증: ESLint, Prettier, Vitest 1개, 타입 검사, Vite 빌드, npm 취약점 0건, Docker 이미지 빌드와 HTTP 200 통과.
 GitHub Actions는 설정만 추가했으며 원격 실행 결과는 아직 없습니다.
+
+## 결함 재발 방지 CI
+
+[검증 기준과 실행 표](docs/engineering/quality-gates.md)를 따른다. 최종 `check`는 기본 quality와 실제 Docker 인증·다중 탭 auth-regression 검사가 모두 성공해야 한다. 상대 저장소 버전은 `.github/auth-peer-revision`으로 고정한다. 자동 검사의 범위와 실제 기기/브랜치 보호 설정은 구분한다.

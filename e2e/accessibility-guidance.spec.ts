@@ -169,7 +169,12 @@ test('voice mode reads focus names without arrow assistance and never reads reco
     .toContain('내 프로필')
   await page.route('**/api/v1/auth/passkeys/flow', (route) =>
     route.fulfill({
-      json: { purpose: 'RECOVER', email: 'private@example.test' },
+      json: {
+        purpose: 'RECOVER',
+        email: 'private@example.test',
+        alreadyRegistered: true,
+        verificationId: 'A'.repeat(43),
+      },
     }),
   )
   await page.goto('/recover/passkey')

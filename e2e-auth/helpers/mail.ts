@@ -1,18 +1,18 @@
 import { expect, type APIRequestContext, type Page } from '@playwright/test'
+import { mailpitPort } from '../../tools/auth-ci-contract.mjs'
+const mailbox = 'http://127.0.0.1:' + mailpitPort(process.env.AUTH_MAILPIT_PORT)
 export async function mailProof(
   request: APIRequestContext,
   email: string,
   action = '가입을 위한 이메일 확인',
 ): Promise<string> {
-  const index = await (
-    await request.get('http://127.0.0.1:18035/api/v1/messages')
-  ).json()
+  const index = await (await request.get(mailbox + '/api/v1/messages')).json()
   const row = index.messages.find(
     (item: { To: { Address: string }[] }) => item.To[0]?.Address === email,
   )
   expect(row, 'Mailpit contains the requested test email').toBeTruthy()
   const detail = await (
-    await request.get('http://127.0.0.1:18035/api/v1/message/' + row.ID)
+    await request.get(mailbox + '/api/v1/message/' + row.ID)
   ).json()
   expect(detail.Subject).toContain(action)
   expect(

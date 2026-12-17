@@ -3,6 +3,8 @@ export default defineConfig({
   testDir: './e2e-auth',
   workers: 1,
   fullyParallel: false,
+  forbidOnly: true,
+  retries: 0,
   timeout: 60000,
   reporter: 'list',
   use: {

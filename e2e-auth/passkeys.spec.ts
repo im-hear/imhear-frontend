@@ -95,9 +95,7 @@ test('password signup and optional passkey handle cancellation, password reset a
   request,
 }) => {
   test.setTimeout(120000)
-  expect(
-    (await request.get('http://127.0.0.1:8081/actuator/health')).status(),
-  ).toBe(200)
+  expect((await request.get('/api/v1/auth/csrf')).status()).toBe(200)
   const email = 'browser-' + crypto.randomUUID() + '@example.com'
   await page.goto('/signup')
   await page.getByLabel('이메일', { exact: true }).fill(email)
@@ -214,7 +212,7 @@ test('password signup and optional passkey handle cancellation, password reset a
   await expect(page.getByLabel('복구 코드 8개')).toHaveCount(0)
   expect(
     (
-      await request.get('http://127.0.0.1:8081/api/v1/members/me', {
+      await request.get('/api/v1/members/me', {
         headers: { Authorization: 'Bearer ' + passwordAccess },
       })
     ).status(),
@@ -257,7 +255,7 @@ test('password signup and optional passkey handle cancellation, password reset a
   await expect(page).toHaveURL(/\/login$/)
   expect(
     (
-      await request.get('http://127.0.0.1:8081/api/v1/members/me', {
+      await request.get('/api/v1/members/me', {
         headers: { Authorization: 'Bearer ' + oldAccess },
       })
     ).status(),
@@ -332,16 +330,6 @@ test('an unregistered password-reset email offers signup without an authenticati
   await expect(
     page.getByRole('heading', { name: '메일을 확인해 주세요' }),
   ).toBeVisible()
-  const index = await (
-    await request.get('http://127.0.0.1:18035/api/v1/messages')
-  ).json()
-  const row = index.messages.find(
-    (item: { To: { Address: string }[] }) => item.To[0]?.Address === email,
-  )
-  const detail = await (
-    await request.get('http://127.0.0.1:18035/api/v1/message/' + row.ID)
-  ).json()
-  expect(detail.Subject).toContain('비밀번호 재설정')
   await confirmEmail(page, request, email, '비밀번호 재설정을 위한 이메일 확인')
   await page.getByLabel('새 비밀번호', { exact: true }).fill('new-password-123')
   await page.getByRole('button', { name: '비밀번호 변경', exact: true }).click()

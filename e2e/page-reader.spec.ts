@@ -202,7 +202,12 @@ test('reads a full recovery snapshot through the last line without reading enter
   await speechFixture(page)
   await page.route('**/api/v1/auth/passkeys/flow', (route) =>
     route.fulfill({
-      json: { purpose: 'RECOVER', email: 'private@example.test' },
+      json: {
+        purpose: 'RECOVER',
+        email: 'private@example.test',
+        alreadyRegistered: true,
+        verificationId: 'A'.repeat(43),
+      },
     }),
   )
   await page.goto('/recover/passkey')

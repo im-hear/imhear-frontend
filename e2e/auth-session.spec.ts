@@ -83,9 +83,15 @@ test('logout failure keeps personal data hidden and offers an explicit server re
   await page.goto('/profile')
   await page.getByRole('button', { name: '로그아웃', exact: true }).click()
   await expect(page.locator('main')).not.toContainText(member.email)
+  const retryResponse = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/v1/auth/logout') &&
+      response.status() === 204,
+  )
   await page
     .getByRole('button', { name: '로그아웃 다시 시도', exact: true })
     .click()
+  await retryResponse
   await expect(
     page.getByRole('button', { name: '로그아웃 다시 시도', exact: true }),
   ).toHaveCount(0)

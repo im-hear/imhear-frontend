@@ -15,6 +15,7 @@ export default ts.config(
       'playwright-report/**',
       'var/**',
       '.superpowers/**',
+      '.auth-peer/**',
     ],
   },
   js.configs.recommended,
@@ -27,4 +28,17 @@ export default ts.config(
     rules: { 'no-undef': 'off' },
   },
   prettier,
+  {
+    files: ['tools/*.mjs'],
+    languageOptions: {
+      globals: {
+        process: 'readonly',
+        console: 'readonly',
+        fetch: 'readonly',
+        AbortSignal: 'readonly',
+        setTimeout: 'readonly',
+        clearTimeout: 'readonly',
+      },
+    },
+  },
 )
