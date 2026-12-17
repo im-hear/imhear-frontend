@@ -64,13 +64,19 @@ function serialize(value: Credential | null): unknown {
 }
 function failure(error: unknown): never {
   if (error instanceof AppError) throw error
-  if (error instanceof DOMException && error.name === 'NotAllowedError')
+  if (
+    error instanceof DOMException &&
+    ['NotAllowedError', 'AbortError'].includes(error.name)
+  )
     throw new AppError('PASSKEY_CANCELLED')
   if (error instanceof DOMException && error.name === 'InvalidStateError')
     throw new AppError('PASSKEY_ALREADY_REGISTERED')
+  if (error instanceof DOMException && error.name === 'SecurityError')
+    throw new AppError('PASSKEY_ORIGIN_MISMATCH')
   throw new AppError('PASSKEY_UNAVAILABLE')
 }
 export async function registerPasskey(options: Ceremony): Promise<unknown> {
+  if (!window.isSecureContext) throw new AppError('PASSKEY_INSECURE_CONTEXT')
   if (!passkeysAvailable()) throw new AppError('PASSKEY_UNAVAILABLE')
   const user = record(options.publicKey.user),
     rp = record(options.publicKey.rp)
@@ -92,6 +98,7 @@ export async function registerPasskey(options: Ceremony): Promise<unknown> {
   }
 }
 export async function authenticatePasskey(options: Ceremony): Promise<unknown> {
+  if (!window.isSecureContext) throw new AppError('PASSKEY_INSECURE_CONTEXT')
   if (!passkeysAvailable()) throw new AppError('PASSKEY_UNAVAILABLE')
   if (options.publicKey.rpId !== location.hostname)
     throw new AppError('PASSKEY_ORIGIN_MISMATCH')

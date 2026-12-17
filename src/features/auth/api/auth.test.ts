@@ -93,3 +93,57 @@ describe('passwordless API contract', () => {
     ).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
   })
 })
+
+it('completes password signup without a passkey ceremony or recovery-code response', async () => {
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(
+      response({ headerName: 'X-CSRF-TOKEN', token: 'csrf' }),
+    )
+    .mockResolvedValueOnce(response(tokens))
+  vi.stubGlobal('fetch', fetcher)
+  const data = await createAuthApi().signupPassword({
+    password: '12345678',
+    displayName: null,
+    termsAccepted: true,
+    privacyAccepted: true,
+    investmentProfileConsent: false,
+  })
+  expect(data.member).toEqual(member)
+  expect(fetcher.mock.calls[1]?.[0]).toBe('/api/v1/auth/password/signup')
+  expect(fetcher).toHaveBeenCalledTimes(2)
+})
+it('refreshes CSRF only on the next explicit action and never repeats a rejected write automatically', async () => {
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(
+      response({ headerName: 'X-CSRF-TOKEN', token: 'first' }),
+    )
+    .mockResolvedValueOnce(response({ code: 'CSRF_REJECTED' }, 403))
+    .mockResolvedValueOnce(
+      response({ headerName: 'X-CSRF-TOKEN', token: 'second' }),
+    )
+    .mockResolvedValueOnce(new Response(null, { status: 202 }))
+  vi.stubGlobal('fetch', fetcher)
+  const api = createAuthApi()
+  await expect(api.email('test@example.com', 'SIGNUP')).rejects.toMatchObject({
+    code: 'CSRF_REJECTED',
+  })
+  expect(fetcher).toHaveBeenCalledTimes(2)
+  await api.email('test@example.com', 'SIGNUP')
+  expect(fetcher.mock.calls[3]?.[1].headers['X-CSRF-TOKEN']).toBe('second')
+  expect(fetcher).toHaveBeenCalledTimes(4)
+})
+it('rejects a string passkey status instead of unlocking account UI', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValueOnce(
+        response({ passkeyRegistered: 'true', passwordEnabled: true }),
+      ),
+  )
+  await expect(createAuthApi().security('test-access')).rejects.toMatchObject({
+    code: 'INVALID_RESPONSE',
+  })
+})

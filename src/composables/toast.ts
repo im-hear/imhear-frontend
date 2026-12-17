@@ -10,6 +10,7 @@ export type ToastIcon =
   | 'CircleAlert'
 const notice = shallowRef({
   message: '',
+  announce: true,
   title: '알림',
   icon: 'Check' as ToastIcon,
   eventId: 0,
@@ -21,6 +22,7 @@ export const toastTrigger = readonly(trigger)
 export function showToast(
   message: string,
   options: {
+    announce?: boolean
     title?: string
     icon?: ToastIcon
     trigger?: HTMLElement | null
@@ -35,6 +37,7 @@ export function showToast(
       : options.trigger
   notice.value = {
     message,
+    announce: options.announce ?? true,
     title: options.title ?? '알림',
     icon: options.icon ?? 'Check',
     eventId: notice.value.eventId + 1,

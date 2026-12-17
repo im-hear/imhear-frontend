@@ -6,7 +6,10 @@ export type Member = {
   investmentProfileConsent: boolean
 }
 export type Tokens = { accessToken: string; expiresAt: string; member: Member }
-export type Flow = { purpose: 'SIGNUP' | 'RECOVER'; email: string }
+export type Flow = {
+  purpose: 'SIGNUP' | 'RECOVER' | 'PASSWORD_RESET'
+  email: string
+}
 export type Ceremony = {
   ceremonyId: string
   publicKey: Record<string, unknown>
@@ -79,6 +82,10 @@ export function createAuthApi() {
         'X-CSRF-TOKEN': await csrfToken(),
       },
       body: JSON.stringify(body),
+    }).catch((error: unknown) => {
+      if (error instanceof AppError && error.code === 'CSRF_REJECTED')
+        csrf = undefined
+      throw error
     })
   }
   async function ceremony(path: string, body?: unknown): Promise<Ceremony> {
@@ -99,14 +106,14 @@ export function createAuthApi() {
     const data = record(value)
     if (
       !data ||
-      !['SIGNUP', 'RECOVER'].includes(String(data.purpose)) ||
+      !['SIGNUP', 'RECOVER', 'PASSWORD_RESET'].includes(String(data.purpose)) ||
       typeof data.email !== 'string'
     )
       throw new AppError('INVALID_RESPONSE')
     return { purpose: data.purpose as Flow['purpose'], email: data.email }
   }
   async function privatePost(path: string, body: unknown, accessToken: string) {
-    return request('/api/v1/members/security/recovery-codes' + path, {
+    return request('/api/v1/members/security' + path, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -114,6 +121,10 @@ export function createAuthApi() {
         Authorization: 'Bearer ' + accessToken,
       },
       body: JSON.stringify(body),
+    }).catch((error: unknown) => {
+      if (error instanceof AppError && error.code === 'CSRF_REJECTED')
+        csrf = undefined
+      throw error
     })
   }
   function enrollment(value: unknown) {
@@ -147,6 +158,75 @@ export function createAuthApi() {
     async flow() {
       return flow(await request('/api/v1/auth/passkeys/flow'))
     },
+    async signupPassword(body: {
+      password: string
+      displayName: string | null
+      termsAccepted: boolean
+      privacyAccepted: boolean
+      investmentProfileConsent: boolean
+    }) {
+      const data = await post('/password/signup', body)
+      csrf = undefined
+      return parseTokens(data)
+    },
+    async passwordLogin(email: string, password: string) {
+      const data = await post('/password/login', { email, password })
+      csrf = undefined
+      return parseTokens(data)
+    },
+    async resetPassword(password: string) {
+      await post('/password/reset', { password })
+      csrf = undefined
+    },
+    async security(accessToken: string) {
+      const data = record(
+        await request('/api/v1/members/security/passkeys', {
+          headers: { Authorization: 'Bearer ' + accessToken },
+        }),
+      )
+      if (
+        !data ||
+        typeof data.passkeyRegistered !== 'boolean' ||
+        typeof data.passwordEnabled !== 'boolean'
+      )
+        throw new AppError('INVALID_RESPONSE')
+      return {
+        passkeyRegistered: data.passkeyRegistered,
+        passwordEnabled: data.passwordEnabled,
+      }
+    },
+    async passkeyEnrollmentOptions(
+      accessToken: string,
+      password: string,
+    ): Promise<Ceremony> {
+      const data = record(
+        await privatePost('/passkeys/options', { password }, accessToken),
+      )
+      if (
+        !data ||
+        typeof data.ceremonyId !== 'string' ||
+        !/^[A-Za-z0-9_-]{43}$/.test(data.ceremonyId) ||
+        !record(data.publicKey)
+      )
+        throw new AppError('INVALID_RESPONSE')
+      return {
+        ceremonyId: data.ceremonyId,
+        publicKey: data.publicKey as Record<string, unknown>,
+      }
+    },
+    async attachPasskey(
+      accessToken: string,
+      ceremonyId: string,
+      credential: unknown,
+    ) {
+      const data = await privatePost(
+        '/passkeys/confirm',
+        { ceremonyId, credential },
+        accessToken,
+      )
+      csrf = undefined
+      return parseTokens(data)
+    },
     signupOptions(body: {
       displayName: string | null
       termsAccepted: boolean
@@ -167,7 +247,9 @@ export function createAuthApi() {
       return enrollment(value)
     },
     async recoveryCodeOptions(accessToken: string) {
-      const value = record(await privatePost('/options', {}, accessToken))
+      const value = record(
+        await privatePost('/recovery-codes/options', {}, accessToken),
+      )
       if (
         !value ||
         typeof value.ceremonyId !== 'string' ||
@@ -186,7 +268,7 @@ export function createAuthApi() {
       credential: unknown,
     ) {
       const value = await privatePost(
-        '/confirm',
+        '/recovery-codes/confirm',
         { ceremonyId, credential },
         accessToken,
       )

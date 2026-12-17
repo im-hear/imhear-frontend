@@ -1,15 +1,23 @@
 <script setup lang="ts">
 import { toRef } from 'vue'
 import RecoveryCodes from './RecoveryCodes.vue'
+import AuthNotice from './AuthNotice.vue'
+import PasswordField from './PasswordField.vue'
 import { useRouter } from 'vue-router'
 import AppIcon from '../../../components/AppIcon.vue'
 import { useEnrollment } from '../composables/useEnrollment'
-const props = defineProps<{ recovery: boolean }>()
+const props = defineProps<{ recovery: boolean; deviceRecovery: boolean }>()
 const router = useRouter()
 const {
   phase,
   email,
   nickname,
+  password,
+  passwordError,
+  message,
+  remaining,
+  restartAvailable,
+  changeEmail,
   recoveryCode,
   terms,
   privacy,
@@ -26,7 +34,7 @@ const {
   sendEmail,
   resume,
   enroll,
-} = useEnrollment(toRef(props, 'recovery'))
+} = useEnrollment(toRef(props, 'recovery'), toRef(props, 'deviceRecovery'))
 </script>
 <template>
   <div class="auth-portal">
@@ -35,18 +43,33 @@ const {
       <p v-if="phase === 'email'">
         {{
           recovery
-            ? '이메일을 확인한 뒤 저장한 복구 코드를 사용해요.'
-            : '비밀번호 없이 이메일로 시작해요.'
+            ? deviceRecovery
+              ? '기기를 잃었을 때 복구 코드를 사용해요.'
+              : '메일을 확인하고 새 비밀번호를 정해요.'
+            : '이메일 확인 후 비밀번호만 정하면 돼요.'
         }}
       </p>
       <p v-else-if="phase === 'consent'">
-        기기에서 얼굴·지문 또는 PIN으로 로그인할 수 있어요.
+        간편인증은 가입을 마친 뒤 선택할 수 있어요.
       </p>
       <p v-else-if="phase === 'recovery'">
         저장한 복구 코드 하나를 붙여넣어 주세요.
       </p>
     </div>
-    <p v-if="error" class="error-text auth-error" role="alert">{{ error }}</p>
+    <AuthNotice
+      v-if="error"
+      kind="error"
+      title="다시 확인해 주세요"
+      :message="error"
+    />
+    <button
+      v-if="restartAvailable"
+      class="button button-secondary full-width"
+      :disabled="busy"
+      @click="changeEmail"
+    >
+      이메일 다시 확인하기
+    </button>
     <form
       v-if="phase === 'email'"
       novalidate
@@ -59,6 +82,7 @@ const {
           id="auth-email"
           :ref="setEmailField"
           v-model="email"
+          :disabled="busy"
           type="email"
           autocomplete="email"
           inputmode="email"
@@ -95,8 +119,13 @@ const {
       <div class="auth-success-icon" aria-hidden="true">
         <AppIcon name="Check" :size="32" />
       </div>
-      <p data-read-exclude class="auth-email-address">{{ email }}</p>
-      <p>메일의 <strong>이메일 확인하기</strong> 버튼을 눌러 주세요.</p>
+      <p data-read-exclude class="auth-email-address">
+        <AppIcon name="Mail" :size="20" />{{ email }}
+      </p>
+      <p>
+        메일의 <strong>이메일 확인하기</strong>를 누르고 열린 화면에서 계속해요.
+      </p>
+      <AuthNotice v-if="message" :message="message" />
       <button
         class="button button-primary full-width"
         :disabled="busy"
@@ -106,12 +135,18 @@ const {
       </button>
       <button
         class="text-button full-width"
-        :disabled="busy"
+        :disabled="busy || remaining > 0"
         @click="sendEmail"
       >
-        메일 다시 보내기
+        {{
+          remaining > 0 ? `다시 보내기 (${remaining}초 후)` : '메일 다시 보내기'
+        }}
       </button>
-      <button class="text-button full-width" @click="phase = 'email'">
+      <button
+        class="text-button full-width"
+        :disabled="busy"
+        @click="changeEmail"
+      >
         이메일 주소 바꾸기
       </button>
     </section>
@@ -123,6 +158,29 @@ const {
       @submit.prevent="enroll"
     >
       <p class="auth-email-address">확인한 이메일: {{ email }}</p>
+      <PasswordField
+        id="auth-new-password"
+        v-model="password"
+        label="비밀번호"
+        autocomplete="new-password"
+        :invalid="submitted && !!passwordError"
+        :described-by="
+          submitted && passwordError
+            ? 'auth-password-error'
+            : 'auth-password-hint'
+        "
+        :disabled="busy"
+      />
+      <p
+        v-if="submitted && passwordError"
+        id="auth-password-error"
+        class="error-text"
+      >
+        {{ passwordError }}
+      </p>
+      <p v-else id="auth-password-hint" class="fine-print">
+        8자 이상 · 붙여넣기 가능
+      </p>
       <details class="auth-policy">
         <summary>이용약관·개인정보 안내 보기</summary>
         <div class="auth-policy-copy">
@@ -134,8 +192,8 @@ const {
           <h2>개인정보 처리 안내</h2>
           <p>
             가입·로그인·복구를 위해 이메일, 선택한 별명, 동의 기록, 패스키
-            공개키·식별자와 복구 코드 해시를 관리합니다. 얼굴·지문 정보, 기기
-            PIN과 개인키는 수집하지 않습니다.
+            공개키·식별자, 비밀번호·선택 복구 코드의 해시를 관리합니다.
+            얼굴·지문 정보, 기기 PIN과 개인키는 수집하지 않습니다.
           </p>
           <p>
             현재 개발용 안내입니다. 운영 서비스의 약관과 개인정보 보관·삭제
@@ -146,6 +204,7 @@ const {
       <label class="auth-check"
         ><input
           v-model="terms"
+          :disabled="busy"
           type="checkbox"
           required
           :aria-invalid="submitted && !terms"
@@ -154,6 +213,7 @@ const {
       <label class="auth-check"
         ><input
           v-model="privacy"
+          :disabled="busy"
           type="checkbox"
           required
           :aria-invalid="submitted && !privacy"
@@ -162,7 +222,7 @@ const {
         ></label
       >
       <label class="auth-check"
-        ><input v-model="investment" type="checkbox" /><span
+        ><input v-model="investment" :disabled="busy" type="checkbox" /><span
           >투자성향 정보 제공에 동의해요 <small>(선택)</small></span
         ></label
       >
@@ -173,6 +233,7 @@ const {
           ><input
             id="auth-nickname"
             v-model="nickname"
+            :disabled="busy"
             autocomplete="nickname"
             maxlength="30"
             placeholder="아임히어 회원"
@@ -184,10 +245,70 @@ const {
         type="submit"
       >
         <AppIcon name="ShieldCheck" />{{
-          busy ? '기기 인증을 기다리고 있어요' : '패스키 등록하고 가입하기'
+          busy ? '가입하고 있어요' : '가입 완료'
         }}
       </button>
     </form>
+    <form
+      v-else-if="phase === 'reset'"
+      novalidate
+      :aria-busy="busy"
+      @submit.prevent="enroll"
+    >
+      <PasswordField
+        id="auth-new-password"
+        v-model="password"
+        label="새 비밀번호"
+        autocomplete="new-password"
+        :invalid="submitted && !!passwordError"
+        :described-by="
+          submitted && passwordError
+            ? 'auth-password-error'
+            : 'auth-password-hint'
+        "
+        :disabled="busy"
+      />
+      <p
+        v-if="submitted && passwordError"
+        id="auth-password-error"
+        class="error-text"
+      >
+        {{ passwordError }}
+      </p>
+      <p v-else id="auth-password-hint" class="fine-print">
+        8자 이상 · 기존 로그인은 종료돼요.
+      </p>
+      <button
+        class="button button-primary full-width"
+        :disabled="busy"
+        type="submit"
+      >
+        {{ busy ? '변경하고 있어요' : '비밀번호 변경' }}
+      </button>
+    </form>
+    <section
+      v-else-if="phase === 'complete'"
+      class="auth-complete"
+      aria-label="가입 또는 복구 완료"
+    >
+      <div class="auth-success-icon" aria-hidden="true">
+        <AppIcon name="Check" :size="32" />
+      </div>
+      <p>이제 아임히어를 이용할 수 있어요.</p>
+      <RouterLink to="/home" class="button button-primary full-width"
+        >시작하기<AppIcon name="ArrowRight" :size="20"
+      /></RouterLink>
+      <RouterLink to="/security" class="button button-secondary full-width"
+        >간편인증 설정 <span>(선택)</span></RouterLink
+      >
+      <button
+        v-if="recoveryCodes.length"
+        class="text-button full-width"
+        @click="phase = 'codes'"
+      >
+        복구 코드 저장 (선택)
+      </button>
+    </section>
     <form
       v-else-if="phase === 'recovery'"
       novalidate
@@ -200,6 +321,7 @@ const {
           id="recovery-code"
           :ref="setCodeField"
           v-model="recoveryCode"
+          :disabled="busy"
           type="password"
           autocomplete="off"
           maxlength="80"
@@ -227,10 +349,10 @@ const {
       :codes="recoveryCodes"
       @done="router.replace('/home')"
     />
-    <div v-if="phase !== 'codes'" class="auth-links">
-      <RouterLink to="/login">패스키로 로그인</RouterLink
+    <div v-if="phase !== 'codes' && phase !== 'complete'" class="auth-links">
+      <RouterLink to="/login">로그인</RouterLink
       ><RouterLink :to="recovery ? '/signup' : '/recover'">{{
-        recovery ? '회원가입' : '계정 복구'
+        recovery ? '회원가입' : '비밀번호 찾기'
       }}</RouterLink>
     </div>
   </div>

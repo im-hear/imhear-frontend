@@ -172,7 +172,7 @@ test('voice mode reads focus names without arrow assistance and never reads reco
       json: { purpose: 'RECOVER', email: 'private@example.test' },
     }),
   )
-  await page.goto('/recover')
+  await page.goto('/recover/passkey')
   await page
     .getByLabel('복구 코드', { exact: true })
     .fill('Private-test-password!')

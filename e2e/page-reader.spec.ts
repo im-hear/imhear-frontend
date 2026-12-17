@@ -205,7 +205,7 @@ test('reads a full recovery snapshot through the last line without reading enter
       json: { purpose: 'RECOVER', email: 'private@example.test' },
     }),
   )
-  await page.goto('/recover')
+  await page.goto('/recover/passkey')
   await page.getByLabel('복구 코드', { exact: true }).fill('PrivatePassword!')
   await page
     .getByRole('button', { name: '화면 전체 읽기', exact: true })
@@ -226,7 +226,7 @@ test('reads a full recovery snapshot through the last line without reading enter
       window as unknown as { __pageSpeech: { spoken: string[] } }
     ).__pageSpeech.spoken.join(' '),
   )
-  expect(text).toContain('새 패스키로 다시 시작해요')
+  expect(text).toContain('간편인증 복구')
   expect(text).toContain('로그인 없이 둘러보기')
   expect(text).not.toContain('PrivatePassword!')
   expect(text).not.toContain('private@example.test')

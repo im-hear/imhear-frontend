@@ -7,10 +7,11 @@ const props = withDefaults(
   defineProps<{
     message: string
     eventId: number
+    announce?: boolean
     title?: string
     icon?: ToastIcon
   }>(),
-  { title: '화면 읽기', icon: 'Volume2' },
+  { title: '화면 읽기', icon: 'Volume2', announce: true },
 )
 const emit = defineEmits<{ dismiss: [] }>()
 const visible = ref(false)
@@ -69,7 +70,7 @@ onBeforeUnmount(cancelTimer)
     aria-atomic="true"
     data-read-exclude
   >
-    <span :key="eventId">{{ message }}</span>
+    <span :key="eventId">{{ announce ? message : '' }}</span>
   </div>
   <Transition name="reader-toast">
     <div

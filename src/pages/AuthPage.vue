@@ -16,7 +16,8 @@ const login = computed(() => route.name === 'login')
     <EnrollmentForm
       v-else
       :key="String(route.name)"
-      :recovery="route.name === 'recover'"
+      :recovery="route.name === 'recover' || route.name === 'passkey-recovery'"
+      :device-recovery="route.name === 'passkey-recovery'"
     />
     <RouterLink to="/home" class="text-button full-width auth-browse"
       >로그인 없이 둘러보기<AppIcon name="ArrowRight" :size="18"

@@ -15,7 +15,7 @@ export default defineConfig({
   webServer: {
     command: 'npm run dev -- --host localhost',
     url: 'http://localhost:5173',
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     env: { MARKET_API_TARGET: 'http://127.0.0.1:8081' },
   },
 })

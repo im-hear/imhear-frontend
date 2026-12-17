@@ -101,6 +101,12 @@ export const routes = [
     meta: { title: '계정 복구', onboarding: true },
   },
   {
+    path: '/recover/passkey',
+    name: 'passkey-recovery',
+    component: () => import('./pages/AuthPage.vue'),
+    meta: { title: '간편인증 복구', onboarding: true },
+  },
+  {
     path: '/auth/confirm',
     name: 'email-confirm',
     component: () => import('./pages/EmailConfirmPage.vue'),

@@ -116,16 +116,15 @@ for (const mode of ['large', 'voice'])
       },
     )
   }
-test('real signup login and recovery use a virtual WebAuthn device and Spring', async ({
+test('password signup and optional passkey handle cancellation, password reset and device recovery', async ({
   page,
   context,
   request,
 }) => {
-  test.setTimeout(90000)
-  const health = await request.get('http://127.0.0.1:8081/actuator/health')
-  expect(health.status()).toBe(200)
-  const cdp = await context.newCDPSession(page)
-  let authenticatorId = await virtualDevice(cdp)
+  test.setTimeout(120000)
+  expect(
+    (await request.get('http://127.0.0.1:8081/actuator/health')).status(),
+  ).toBe(200)
   const email = 'browser-' + crypto.randomUUID() + '@example.com'
   await page.goto('/signup')
   await page.getByLabel('이메일', { exact: true }).fill(email)
@@ -137,20 +136,90 @@ test('real signup login and recovery use a virtual WebAuthn device and Spring', 
   ).toBeVisible()
   await confirmEmail(page, request, email)
   await expect(
-    page.getByRole('heading', { name: '이제 패스키를 등록할게요' }),
+    page.getByRole('heading', { name: '비밀번호를 정해 주세요' }),
   ).toBeVisible()
+  await page.getByLabel('비밀번호', { exact: true }).fill('12345678')
   await page.getByLabel(/서비스 이용 안내에 동의/).check()
   await page.getByLabel(/개인정보 처리 안내에 동의/).check()
   await expect(page.getByLabel(/투자성향 정보 제공에 동의/)).not.toBeChecked()
-  const enrolledResponse = page.waitForResponse((response) =>
-    response.url().endsWith('/api/v1/auth/passkeys/register'),
+  const signupResponse = page.waitForResponse((r) =>
+    r.url().endsWith('/api/v1/auth/password/signup'),
   )
-  await page.getByRole('button', { name: '패스키 등록하고 가입하기' }).click()
-  expect((await enrolledResponse).status()).toBe(200)
+  await page.getByRole('button', { name: '가입 완료', exact: true }).click()
+  const signup = await signupResponse
+  expect(signup.status()).toBe(200)
+  expect((await signup.json()).recoveryCodes).toBeUndefined()
   await expect(
-    page.getByRole('heading', { name: '복구 코드를 저장해 주세요' }),
+    page.getByRole('heading', { name: '가입이 완료됐어요' }),
   ).toBeVisible()
-  let codes = (await page.getByLabel('복구 코드 8개').inputValue()).split('\n')
+  await expect(page.getByLabel('복구 코드 8개')).toHaveCount(0)
+  await page.getByRole('link', { name: '시작하기', exact: true }).click()
+  await expect(page).toHaveURL(/\/home$/)
+  await page.goto('/profile')
+  await page.getByRole('button', { name: '로그아웃', exact: true }).click()
+  await page.goto('/login')
+  await page.getByLabel('이메일', { exact: true }).fill(email)
+  await page.getByLabel('비밀번호', { exact: true }).fill('12345678')
+  const signedInResponse = page.waitForResponse((r) =>
+    r.url().endsWith('/api/v1/auth/password/login'),
+  )
+  await page.getByRole('button', { name: '로그인', exact: true }).click()
+  const signedIn = await signedInResponse
+  expect(signedIn.status()).toBe(200)
+  const passwordAccess = (await signedIn.json()).accessToken as string
+  await expect(page).toHaveURL(/\/home$/)
+  await page.goto('/security')
+  await expect(
+    page.getByRole('button', { name: '간편인증 등록', exact: true }),
+  ).toBeVisible()
+  const cdp = await context.newCDPSession(page)
+  let authenticatorId = await virtualDevice(cdp)
+  await page.evaluate(() => {
+    const real = navigator.credentials.create.bind(navigator.credentials)
+    navigator.credentials.create = async (options) => {
+      navigator.credentials.create = real
+      void options
+      throw new DOMException('cancelled', 'NotAllowedError')
+    }
+  })
+  await page.getByLabel('현재 비밀번호', { exact: true }).fill('12345678')
+  await page.getByRole('button', { name: '간편인증 등록', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText(
+    '기기 인증이 완료되지 않았어요',
+  )
+  await expect(
+    page.getByRole('button', { name: '간편인증 등록', exact: true }),
+  ).toBeEnabled()
+  await page.getByLabel('현재 비밀번호', { exact: true }).fill('12345678')
+  const attached = page.waitForResponse((r) =>
+    r.url().endsWith('/api/v1/members/security/passkeys/confirm'),
+  )
+  await page.getByRole('button', { name: '간편인증 등록', exact: true }).click()
+  expect((await attached).status()).toBe(200)
+  await expect(
+    page.getByText('간편인증을 사용할 준비가 됐어요.', { exact: true }),
+  ).toBeVisible()
+  await expect(page.getByLabel('복구 코드 8개')).toHaveCount(0)
+  expect(
+    (
+      await request.get('http://127.0.0.1:8081/api/v1/members/me', {
+        headers: { Authorization: 'Bearer ' + passwordAccess },
+      })
+    ).status(),
+  ).toBe(401)
+  await page.getByText('기기를 잃었을 때 대비하기', { exact: false }).click()
+  const renewed = page.waitForResponse((r) =>
+    r.url().endsWith('/api/v1/members/security/recovery-codes/confirm'),
+  )
+  await page
+    .getByRole('button', { name: '복구 코드 새로 발급', exact: true })
+    .click()
+  const renew = await renewed
+  expect(renew.status()).toBe(200)
+  const oldAccess = (await renew.json()).authentication.accessToken as string
+  const codes = (await page.getByLabel('복구 코드 8개').inputValue()).split(
+    '\n',
+  )
   expect(codes).toHaveLength(8)
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(
     codes[0],
@@ -158,88 +227,6 @@ test('real signup login and recovery use a virtual WebAuthn device and Spring', 
   const oldCredential = (
     await cdp.send('WebAuthn.getCredentials', { authenticatorId })
   ).credentials[0]
-  await page.getByRole('button', { name: '완료', exact: true }).click()
-  await page.goto('/profile')
-  await page.getByRole('button', { name: '로그아웃', exact: true }).click()
-  await page.goto('/login')
-  const signedInResponse = page.waitForResponse((response) =>
-    response.url().endsWith('/api/v1/auth/passkeys/login'),
-  )
-  await page
-    .getByRole('button', { name: '패스키로 로그인', exact: true })
-    .click()
-  const signedIn = await signedInResponse
-  expect(signedIn.status()).toBe(200)
-  let oldAccess = (await signedIn.json()).accessToken as string
-  if (process.env.AUTH_PERFORMANCE === '1') {
-    const elapsed: number[] = []
-    for (let index = 0; index < 14; index++) {
-      await page.goto('/login')
-      const response = page.waitForResponse((value) =>
-        value.url().endsWith('/api/v1/auth/passkeys/login'),
-      )
-      await page
-        .getByRole('button', { name: '패스키로 로그인', exact: true })
-        .click()
-      const result = await response
-      expect(result.status()).toBe(200)
-      oldAccess = (await result.json()).accessToken as string
-      await result.finished()
-      const timing = result.request().timing()
-      if (index >= 2) elapsed.push(timing.responseEnd - timing.requestStart)
-      await expect(page).toHaveURL(/\/home$/)
-    }
-    elapsed.sort((a, b) => a - b)
-    const p50 = elapsed[Math.ceil(elapsed.length * 0.5) - 1]!
-    const p95 = elapsed[Math.ceil(elapsed.length * 0.95) - 1]!
-    console.log(
-      JSON.stringify({
-        scenario: 'passkey-login-post-local',
-        warmup: 2,
-        samples: elapsed.length,
-        concurrency: 1,
-        p50Ms: p50,
-        p95Ms: p95,
-        errors: 0,
-      }),
-    )
-    expect(p95, 'local proposed budget, excludes OS user time').toBeLessThan(
-      500,
-    )
-  }
-  await expect(page).toHaveURL(/\/home$/)
-  expect(
-    (
-      await request.get('http://127.0.0.1:8081/api/v1/members/me', {
-        headers: { Authorization: 'Bearer ' + oldAccess },
-      })
-    ).status(),
-  ).toBe(200)
-  await page.goto('/security')
-  const renewed = page.waitForResponse((response) =>
-    response.url().endsWith('/api/v1/members/security/recovery-codes/confirm'),
-  )
-  await page
-    .getByRole('button', { name: '복구 코드 새로 발급', exact: true })
-    .click()
-  expect((await renewed).status()).toBe(200)
-  await expect(
-    page.getByRole('heading', { name: '새 복구 코드를 저장해 주세요' }),
-  ).toBeVisible()
-  const nextCodes = (await page.getByLabel('복구 코드 8개').inputValue()).split(
-    '\n',
-  )
-  expect(nextCodes).toHaveLength(8)
-  expect(nextCodes[0]).not.toBe(codes[0])
-  codes = nextCodes
-  expect(
-    (
-      await request.get('http://127.0.0.1:8081/api/v1/members/me', {
-        headers: { Authorization: 'Bearer ' + oldAccess },
-      })
-    ).status(),
-  ).toBe(401)
-  await page.getByRole('button', { name: '완료', exact: true }).click()
   await page.goto('/recover')
   await page.getByLabel('이메일', { exact: true }).fill(email)
   await page
@@ -249,22 +236,13 @@ test('real signup login and recovery use a virtual WebAuthn device and Spring', 
     page.getByRole('heading', { name: '메일을 확인해 주세요' }),
   ).toBeVisible()
   await confirmEmail(page, request, email)
-  await expect(
-    page.getByRole('heading', { name: '새 패스키로 다시 시작해요' }),
-  ).toBeVisible()
-  await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId })
-  authenticatorId = await virtualDevice(cdp)
-  await page.getByLabel('복구 코드', { exact: true }).fill(codes[0]!)
-  const recovered = page.waitForResponse((response) =>
-    response.url().endsWith('/api/v1/auth/passkeys/register'),
+  await page.getByLabel('새 비밀번호', { exact: true }).fill('new-password-123')
+  const reset = page.waitForResponse((r) =>
+    r.url().endsWith('/api/v1/auth/password/reset'),
   )
-  await page
-    .getByRole('button', { name: '새 패스키 등록하기', exact: true })
-    .click()
-  expect((await recovered).status()).toBe(200)
-  await expect(
-    page.getByRole('heading', { name: '복구 코드를 저장해 주세요' }),
-  ).toBeVisible()
+  await page.getByRole('button', { name: '비밀번호 변경', exact: true }).click()
+  expect((await reset).status()).toBe(204)
+  await expect(page).toHaveURL(/\/login$/)
   expect(
     (
       await request.get('http://127.0.0.1:8081/api/v1/members/me', {
@@ -272,7 +250,46 @@ test('real signup login and recovery use a virtual WebAuthn device and Spring', 
       })
     ).status(),
   ).toBe(401)
-  await page.getByRole('button', { name: '완료', exact: true }).click()
+  await page.getByLabel('이메일', { exact: true }).fill(email)
+  await page.getByLabel('비밀번호', { exact: true }).fill('12345678')
+  await page.getByRole('button', { name: '로그인', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText(
+    '이메일 또는 비밀번호를 확인해 주세요',
+  )
+  await page.getByLabel('비밀번호', { exact: true }).fill('new-password-123')
+  await page.getByRole('button', { name: '로그인', exact: true }).click()
+  await expect(page).toHaveURL(/\/home$/)
+  await page.goto('/security')
+  await expect(
+    page.getByText('간편인증을 사용할 준비가 됐어요.', { exact: true }),
+  ).toBeVisible()
+  await page.goto('/recover/passkey')
+  await page.getByLabel('이메일', { exact: true }).fill(email)
+  await page
+    .getByRole('button', { name: '이메일 확인하기', exact: true })
+    .click()
+  await expect(
+    page.getByRole('heading', { name: '메일을 확인해 주세요' }),
+  ).toBeVisible()
+  await confirmEmail(page, request, email)
+  await page.getByLabel('복구 코드', { exact: true }).fill(codes[0]!)
+  await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId })
+  authenticatorId = await virtualDevice(cdp)
+  const recovered = page.waitForResponse((r) =>
+    r.url().endsWith('/api/v1/auth/passkeys/register'),
+  )
+  await page
+    .getByRole('button', { name: '새 패스키 등록하기', exact: true })
+    .click()
+  expect((await recovered).status()).toBe(200)
+  await expect(
+    page.getByRole('heading', { name: '간편인증을 복구했어요' }),
+  ).toBeVisible()
+  await expect(page.getByLabel('복구 코드 8개')).toHaveCount(0)
+  await page
+    .getByRole('button', { name: '복구 코드 저장 (선택)', exact: true })
+    .click()
+  await expect(page.getByLabel('복구 코드 8개')).toBeVisible()
   await page.goto('/profile')
   await page.getByRole('button', { name: '로그아웃', exact: true }).click()
   await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId })
@@ -283,7 +300,7 @@ test('real signup login and recovery use a virtual WebAuthn device and Spring', 
   })
   await page.goto('/login')
   await page
-    .getByRole('button', { name: '패스키로 로그인', exact: true })
+    .getByRole('button', { name: '기기 인증으로 로그인', exact: true })
     .click()
   await expect(page.getByRole('alert')).toContainText(
     '패스키를 확인하지 못했어요',

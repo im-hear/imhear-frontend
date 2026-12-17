@@ -1,13 +1,14 @@
 import { inject, reactive, readonly, type InjectionKey } from 'vue'
 import { createAuthApi, type Tokens, type Member } from '../api/auth'
-import { authenticatePasskey } from './webauthn'
+import { authenticatePasskey, registerPasskey } from './webauthn'
 import { AppError } from '../../../shared/api/http'
 export function createAuthSession() {
   const api = createAuthApi()
   const state = reactive<{
     member: Member | null
+    security: { passkeyRegistered: boolean; passwordEnabled: boolean } | null
     status: 'anonymous' | 'loading' | 'authenticated'
-  }>({ member: null, status: 'anonymous' })
+  }>({ member: null, security: null, status: 'anonymous' })
   // 앱 인스턴스가 소유한다. JWT는 Vue 상태·저장소·URL로 노출하지 않는다.
   let accessToken: string | undefined,
     refreshFlight: Promise<void> | undefined,
@@ -16,6 +17,7 @@ export function createAuthSession() {
   function accept(tokens: Tokens) {
     generation++
     accessToken = tokens.accessToken
+    state.security = null
     state.member = tokens.member
     state.status = 'authenticated'
     restored = true
@@ -24,6 +26,7 @@ export function createAuthSession() {
     generation++
     accessToken = undefined
     state.member = null
+    state.security = null
     state.status = 'anonymous'
   }
   async function refresh() {
@@ -46,6 +49,17 @@ export function createAuthSession() {
     api,
     state: readonly(state),
     accept,
+    clearLocal() {
+      clear()
+      api.clearCsrf()
+      restored = true
+    },
+    async passwordLogin(email: string, password: string) {
+      const current = generation
+      const result = await api.passwordLogin(email, password)
+      if (current !== generation) throw new AppError('SESSION_EXPIRED', 401)
+      accept(result)
+    },
     async login() {
       const options = await api.loginOptions()
       accept(
@@ -77,6 +91,29 @@ export function createAuthSession() {
         await refresh()
         if (accessToken) state.member = await api.me(accessToken)
       }
+    },
+    async loadSecurity() {
+      if (!accessToken) await this.restore()
+      if (!accessToken) return
+      const current = generation
+      const security = await api.security(accessToken)
+      if (current === generation) state.security = security
+    },
+    async addPasskey(password: string) {
+      if (!accessToken) await this.restore()
+      if (!accessToken) throw new AppError('AUTHENTICATION_REQUIRED', 401)
+      const current = generation,
+        token = accessToken
+      const options = await api.passkeyEnrollmentOptions(token, password)
+      const credential = await registerPasskey(options)
+      const result = await api.attachPasskey(
+        token,
+        options.ceremonyId,
+        credential,
+      )
+      if (current !== generation) throw new AppError('SESSION_EXPIRED', 401)
+      accept(result)
+      await this.loadSecurity()
     },
     async regenerateCodes() {
       if (!accessToken) await this.restore()

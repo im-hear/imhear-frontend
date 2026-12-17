@@ -10,10 +10,11 @@ afterEach(() => {
   host?.remove()
   vi.useRealTimers()
 })
-function mount() {
+function mount(announce = true) {
   const state = reactive({
     message: '화면 전체를 읽고 있어요. 다시 누르면 중지해요.',
     eventId: 1,
+    announce,
   })
   host = document.createElement('div')
   document.body.append(host)
@@ -69,4 +70,12 @@ describe('page read notification', () => {
     app = undefined
     expect(vi.getTimerCount()).toBe(0)
   })
+})
+
+it('keeps a visual error toast from duplicating an existing inline alert announcement', () => {
+  mount(false)
+  expect(toast()).not.toBeNull()
+  expect(
+    host.querySelector('.page-reader-announcement')?.textContent?.trim(),
+  ).toBe('')
 })

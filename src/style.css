@@ -1668,13 +1668,10 @@ th:first-child {
 }
 .reader-toast-enter-active,
 .reader-toast-leave-active {
-  transition:
-    opacity 180ms ease-out,
-    transform 180ms ease-out;
+  transition: transform 180ms ease-out;
 }
 .reader-toast-enter-from,
 .reader-toast-leave-to {
-  opacity: 0;
   transform: translateY(-8px);
 }
 .page-reader-button.is-reading {
@@ -3254,4 +3251,97 @@ html[data-mode='voice'] .profile-actions {
 .auth-recovery-codes > p {
   margin-bottom: 1.5rem;
   line-height: 1.8;
+}
+
+/* 인증 상태는 지속되는 카드와 짧은 작업 토스트를 함께 사용한다. */
+.auth-notice {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--blue-soft);
+  color: var(--ink);
+  margin: 1rem 0;
+  overflow-wrap: anywhere;
+}
+.auth-notice p {
+  margin: 0;
+  line-height: 1.6;
+}
+.auth-notice strong {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+.auth-notice-icon {
+  display: flex;
+  flex: none;
+  padding: 0.25rem;
+}
+.auth-notice--error {
+  border-color: var(--muted);
+  background: var(--surface);
+}
+.auth-password-control {
+  display: flex;
+  align-items: center;
+  position: relative;
+}
+.auth-password-control input {
+  width: 100%;
+  min-width: 0;
+  padding-right: 3.5rem;
+}
+.auth-password-control .icon-button {
+  position: absolute;
+  right: 0.5rem;
+  background: transparent;
+}
+.auth-forgot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.5rem;
+}
+.auth-device-hint {
+  text-align: center;
+  margin: 0.75rem 0 1rem;
+}
+.auth-complete {
+  text-align: center;
+}
+.auth-email-address {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.auth-security-card {
+  margin: 1rem 0;
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface);
+}
+.auth-security-card .form-field {
+  margin-top: 1rem;
+}
+
+.auth-portal > form + .button {
+  margin-top: 0.75rem;
+}
+.auth-email-sent .text-button {
+  border: 0;
+  border-radius: 0.75rem;
+  background: transparent;
+  margin-top: 0.5rem;
+}
+.auth-email-sent .text-button:disabled {
+  color: var(--muted);
+  background: var(--surface);
 }
