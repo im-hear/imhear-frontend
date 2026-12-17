@@ -9,6 +9,7 @@ export type Tokens = { accessToken: string; expiresAt: string; member: Member }
 export type Flow = {
   purpose: 'SIGNUP' | 'RECOVER' | 'PASSWORD_RESET'
   email: string
+  verificationId: string
   alreadyRegistered?: boolean
 }
 export type Ceremony = {
@@ -58,8 +59,10 @@ export function parseTokens(value: unknown): Tokens {
 }
 export function createAuthApi() {
   let csrf: Promise<string> | undefined
-  const csrfToken = () =>
-    (csrf ??= request('/api/v1/auth/csrf')
+  function csrfToken() {
+    if (csrf) return csrf
+    // Share only the in-flight GET: another tab can rotate the cookie between writes.
+    const flight = request('/api/v1/auth/csrf')
       .then((value) => {
         const data = record(value)
         if (
@@ -71,10 +74,12 @@ export function createAuthApi() {
           throw new AppError('INVALID_RESPONSE')
         return data.token
       })
-      .catch((error) => {
-        csrf = undefined
-        throw error
-      }))
+      .finally(() => {
+        if (csrf === flight) csrf = undefined
+      })
+    csrf = flight
+    return flight
+  }
   async function post(path: string, body: unknown = {}) {
     return request('/api/v1/auth' + path, {
       method: 'POST',
@@ -109,6 +114,8 @@ export function createAuthApi() {
       !data ||
       !['SIGNUP', 'RECOVER', 'PASSWORD_RESET'].includes(String(data.purpose)) ||
       typeof data.email !== 'string' ||
+      typeof data.verificationId !== 'string' ||
+      !/^[A-Za-z0-9_-]{43}$/.test(data.verificationId) ||
       (data.alreadyRegistered !== undefined &&
         typeof data.alreadyRegistered !== 'boolean')
     )
@@ -117,6 +124,7 @@ export function createAuthApi() {
       purpose: data.purpose as Flow['purpose'],
       email: data.email,
       alreadyRegistered: data.alreadyRegistered === true,
+      verificationId: data.verificationId,
     }
   }
   async function privatePost(path: string, body: unknown, accessToken: string) {
@@ -166,6 +174,7 @@ export function createAuthApi() {
       return flow(await request('/api/v1/auth/passkeys/flow'))
     },
     async signupPassword(body: {
+      verificationId: string
       password: string
       displayName: string | null
       termsAccepted: boolean
@@ -181,8 +190,8 @@ export function createAuthApi() {
       csrf = undefined
       return parseTokens(data)
     },
-    async resetPassword(password: string) {
-      await post('/password/reset', { password })
+    async resetPassword(password: string, verificationId: string) {
+      await post('/password/reset', { password, verificationId })
       csrf = undefined
     },
     async security(accessToken: string) {

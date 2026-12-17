@@ -84,7 +84,13 @@ test('a verified flow for another email never completes the current pending addr
   await page.route('**/api/v1/auth/passkeys/flow', (r) =>
     ++reads === 1
       ? r.fulfill({ status: 400, json: expired })
-      : r.fulfill({ json: { purpose: 'SIGNUP', email: 'other@example.com' } }),
+      : r.fulfill({
+          json: {
+            purpose: 'SIGNUP',
+            verificationId: 'A'.repeat(43),
+            email: 'other@example.com',
+          },
+        }),
   )
   await page.route('**/api/v1/auth/csrf', (r) =>
     r.fulfill({ json: { token: 'csrf', headerName: 'X-CSRF-TOKEN' } }),
@@ -131,7 +137,13 @@ test('an expired confirmed signup restarts email verification without losing nav
   page,
 }) => {
   await page.route('**/api/v1/auth/passkeys/flow', (r) =>
-    r.fulfill({ json: { purpose: 'SIGNUP', email: 'owner@example.com' } }),
+    r.fulfill({
+      json: {
+        purpose: 'SIGNUP',
+        verificationId: 'A'.repeat(43),
+        email: 'owner@example.com',
+      },
+    }),
   )
   await page.route('**/api/v1/auth/csrf', (r) =>
     r.fulfill({ json: { token: 'csrf', headerName: 'X-CSRF-TOKEN' } }),
@@ -158,7 +170,13 @@ test('moving from email wait to password never marks untouched fields as invalid
   await page.route('**/api/v1/auth/passkeys/flow', (r) =>
     r.fulfill(
       verified
-        ? { json: { purpose: 'SIGNUP', email: 'owner@example.com' } }
+        ? {
+            json: {
+              purpose: 'SIGNUP',
+              verificationId: 'A'.repeat(43),
+              email: 'owner@example.com',
+            },
+          }
         : { status: 400, json: expired },
     ),
   )
@@ -192,7 +210,13 @@ test('the first invalid signup field receives focus before later agreement field
   page,
 }) => {
   await page.route('**/api/v1/auth/passkeys/flow', (r) =>
-    r.fulfill({ json: { purpose: 'SIGNUP', email: 'owner@example.com' } }),
+    r.fulfill({
+      json: {
+        purpose: 'SIGNUP',
+        verificationId: 'A'.repeat(43),
+        email: 'owner@example.com',
+      },
+    }),
   )
   await page.goto('/signup')
   await page.getByRole('button', { name: '가입 완료', exact: true }).click()
@@ -261,6 +285,7 @@ test('a verified existing email offers login and password reset without a signup
     r.fulfill({
       json: {
         purpose: 'SIGNUP',
+        verificationId: 'A'.repeat(43),
         email: 'existing@example.com',
         alreadyRegistered: true,
       },
@@ -299,6 +324,7 @@ test('a duplicate detected during submission ends signup instead of allowing an 
     r.fulfill({
       json: {
         purpose: 'SIGNUP',
+        verificationId: 'A'.repeat(43),
         email: 'existing@example.com',
         alreadyRegistered: false,
       },

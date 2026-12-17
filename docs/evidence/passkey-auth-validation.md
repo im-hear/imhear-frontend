@@ -60,3 +60,7 @@ Windows / Node 26.13.1 / Microsoft Edge headless / 기본 390×844.
 ## 전체 이메일 인증 흐름 후속 점검
 
 [2026-12-17 실제 사용자 흐름 검증](email-password-journey.md)에 미가입 비밀번호 찾기·소모 링크·메일 목적 수정과 최종 결과를 기록했다.
+
+## PR 리뷰 후속 검증
+
+[2026-12-18 Docker·세션·다중 탭 검증](2026-12-18-auth-review.md)을 함께 확인한다.

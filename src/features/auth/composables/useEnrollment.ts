@@ -30,6 +30,7 @@ export function useEnrollment(
     | 'complete'
     | 'codes'
   >('email')
+  const verificationId = ref('')
   const email = ref(''),
     nickname = ref(''),
     password = ref(''),
@@ -135,6 +136,16 @@ export function useEnrollment(
           await focusHeading()
           return
         }
+        if (
+          cause instanceof AppError &&
+          cause.code === 'EMAIL_VERIFICATION_CONTEXT_MISMATCH'
+        ) {
+          changeEmail()
+          error.value = authFailure(cause)
+          await nextTick()
+          emailField.value?.focus()
+          return
+        }
         errorCode.value = cause instanceof AppError ? cause.code : 'UNKNOWN'
         error.value = authFailure(cause)
       }
@@ -157,6 +168,7 @@ export function useEnrollment(
         flow.email.toLowerCase() !== expectedEmail.trim().toLowerCase())
     )
       return false
+    verificationId.value = flow.verificationId
     email.value = flow.email
     if (flow.purpose === 'SIGNUP' && flow.alreadyRegistered) {
       showAccountNotice('existing')
@@ -226,6 +238,12 @@ export function useEnrollment(
   }
   function changeEmail() {
     epoch++
+    verificationId.value = ''
+    nickname.value = ''
+    terms.value = false
+    privacy.value = false
+    investment.value = false
+    recoveryCode.value = ''
     phase.value = 'email'
     busy.value = false
     error.value = ''
@@ -264,7 +282,7 @@ export function useEnrollment(
     }
     await attempt(async () => {
       if (phase.value === 'reset') {
-        await auth.api.resetPassword(password.value)
+        await auth.api.resetPassword(password.value, verificationId.value)
         if (!alive) return
         password.value = ''
         auth.clearLocal()
@@ -282,6 +300,7 @@ export function useEnrollment(
         recoveryCode.value = ''
       } else {
         const tokens = await auth.api.signupPassword({
+          verificationId: verificationId.value,
           password: password.value,
           displayName: nickname.value.trim() || null,
           termsAccepted: terms.value,

@@ -9,7 +9,8 @@ import { preferences } from '../composables/preferences'
 const auth = useAuthSession()
 const member = computed(() => auth.state.member)
 const error = ref(''),
-  busy = ref(false)
+  busy = ref(false),
+  logoutFailed = ref(false)
 onMounted(async () => {
   try {
     await auth.restore()
@@ -22,9 +23,11 @@ async function logout() {
   if (busy.value) return
   busy.value = true
   error.value = ''
+  logoutFailed.value = false
   try {
     await auth.logout()
   } catch (cause) {
+    logoutFailed.value = true
     error.value = authMessage(cause)
   } finally {
     busy.value = false
@@ -74,7 +77,7 @@ const investmentLinks = [
         <ThreeDIcon kind="profile" :size="112" />
         <div>
           <p class="section-caption">
-            {{ member ? '패스키로 로그인했어요' : '아직 로그인하지 않았어요' }}
+            {{ member ? '로그인했어요' : '아직 로그인하지 않았어요' }}
           </p>
           <h2 id="profile-account-title">
             <template v-if="member">{{ member.displayName }}님</template
@@ -93,12 +96,18 @@ const investmentLinks = [
         >
       </div>
       <button
-        v-if="member"
+        v-if="member || logoutFailed"
         class="button button-secondary full-width"
         :disabled="busy"
         @click="logout"
       >
-        {{ busy ? '로그아웃하고 있어요' : '로그아웃' }}
+        {{
+          busy
+            ? '로그아웃하고 있어요'
+            : logoutFailed
+              ? '로그아웃 다시 시도'
+              : '로그아웃'
+        }}
       </button>
     </section>
     <RouterLink

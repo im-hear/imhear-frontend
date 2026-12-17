@@ -2,6 +2,14 @@ import { inject, reactive, readonly, type InjectionKey } from 'vue'
 import { createAuthApi, type Tokens, type Member } from '../api/auth'
 import { authenticatePasskey, registerPasskey } from './webauthn'
 import { AppError } from '../../../shared/api/http'
+
+type RefreshFlight = {
+  generation: number
+  promise: Promise<number | undefined>
+}
+const unauthorized = (error: unknown) =>
+  error instanceof AppError && error.status === 401
+
 export function createAuthSession() {
   const api = createAuthApi()
   const state = reactive<{
@@ -9,9 +17,9 @@ export function createAuthSession() {
     security: { passkeyRegistered: boolean; passwordEnabled: boolean } | null
     status: 'anonymous' | 'loading' | 'authenticated'
   }>({ member: null, security: null, status: 'anonymous' })
-  // 앱 인스턴스가 소유한다. JWT는 Vue 상태·저장소·URL로 노출하지 않는다.
+  // 세대로 비동기 응답의 소유자를 구분한다. 인증 값은 영구 저장하지 않는다.
   let accessToken: string | undefined,
-    refreshFlight: Promise<void> | undefined,
+    refreshFlight: RefreshFlight | undefined,
     restored = false,
     generation = 0
   function accept(tokens: Tokens) {
@@ -29,114 +37,160 @@ export function createAuthSession() {
     state.security = null
     state.status = 'anonymous'
   }
-  async function refresh() {
-    if (refreshFlight) return refreshFlight
+  function clearLocal() {
+    clear()
+    api.clearCsrf()
+    restored = true
+  }
+  function requireCurrent(current: number) {
+    if (current !== generation) throw new AppError('SESSION_EXPIRED', 401)
+  }
+  async function refresh(): Promise<number | undefined> {
+    if (refreshFlight?.generation === generation) return refreshFlight.promise
     const current = generation
-    // 여러 탭이 Refresh 쿠키를 동시에 회전하지 않도록 브라우저 공유 잠금을 사용한다.
-    if (!navigator.locks) throw new AppError('SESSION_EXPIRED', 401)
-    refreshFlight = navigator.locks
-      .request('imhear-auth-refresh', async () => {
-        const tokens = await api.refresh()
-        if (current === generation) accept(tokens)
-      })
-      .then(() => undefined)
-      .finally(() => {
-        refreshFlight = undefined
-      })
-    return refreshFlight
+    const flight: RefreshFlight = {
+      generation: current,
+      promise: Promise.resolve()
+        .then(async () => {
+          if (!navigator.locks) throw new AppError('SESSION_EXPIRED', 401)
+          return navigator.locks.request('imhear-auth-refresh', async () => {
+            if (current !== generation) return undefined
+            const tokens = await api.refresh()
+            if (current !== generation) return undefined
+            accept(tokens)
+            return generation
+          })
+        })
+        .catch((error: unknown) => {
+          // An old request must neither restore nor clear a newer account.
+          if (current !== generation) return undefined
+          if (unauthorized(error)) clearLocal()
+          throw error
+        })
+        .finally(() => {
+          if (refreshFlight === flight) refreshFlight = undefined
+        }),
+    }
+    refreshFlight = flight
+    return flight.promise
+  }
+  async function restore() {
+    if (restored) {
+      if (!accessToken && refreshFlight?.generation === generation) {
+        try {
+          await refreshFlight.promise
+        } catch (error) {
+          if (!unauthorized(error)) throw error
+        }
+      }
+      return
+    }
+    restored = true
+    state.status = 'loading'
+    const current = generation
+    try {
+      await refresh()
+    } catch (error) {
+      if (current === generation) clearLocal()
+      if (!unauthorized(error)) throw error
+    }
+  }
+  async function readPrivate<T>(
+    read: (token: string) => Promise<T>,
+    apply: (value: T) => void,
+  ) {
+    if (!accessToken) await restore()
+    if (!accessToken) return
+    const current = generation
+    try {
+      const value = await read(accessToken)
+      if (current === generation) apply(value)
+    } catch (error) {
+      if (current !== generation) return
+      if (!unauthorized(error)) throw error
+      const refreshed = await refresh()
+      if (refreshed === undefined || refreshed !== generation || !accessToken)
+        return
+      try {
+        const value = await read(accessToken)
+        if (refreshed === generation) apply(value)
+      } catch (retryError) {
+        if (refreshed !== generation) return
+        if (unauthorized(retryError)) clearLocal()
+        throw retryError
+      }
+    }
   }
   return {
     api,
     state: readonly(state),
     accept,
-    clearLocal() {
-      clear()
-      api.clearCsrf()
-      restored = true
-    },
+    clearLocal,
+    restore,
     async passwordLogin(email: string, password: string) {
       const current = generation
       const result = await api.passwordLogin(email, password)
-      if (current !== generation) throw new AppError('SESSION_EXPIRED', 401)
+      requireCurrent(current)
       accept(result)
     },
     async login() {
+      const current = generation
       const options = await api.loginOptions()
-      accept(
-        await api.login(options.ceremonyId, await authenticatePasskey(options)),
-      )
-    },
-    async restore() {
-      if (restored) return
-      restored = true
-      state.status = 'loading'
-      try {
-        await refresh()
-      } catch (error) {
-        clear()
-        if (!(error instanceof AppError && error.status === 401)) throw error
-      }
+      requireCurrent(current)
+      const credential = await authenticatePasskey(options)
+      requireCurrent(current)
+      const result = await api.login(options.ceremonyId, credential)
+      requireCurrent(current)
+      accept(result)
     },
     async loadMember() {
-      if (!accessToken) {
-        await this.restore()
-        if (!accessToken) return
-      }
-      const current = generation
-      try {
-        const member = await api.me(accessToken)
-        if (current === generation) state.member = member
-      } catch (error) {
-        if (!(error instanceof AppError && error.status === 401)) throw error
-        await refresh()
-        if (accessToken) state.member = await api.me(accessToken)
-      }
+      await readPrivate(api.me, (member) => {
+        state.member = member
+      })
     },
     async loadSecurity() {
-      if (!accessToken) await this.restore()
-      if (!accessToken) return
-      const current = generation
-      const security = await api.security(accessToken)
-      if (current === generation) state.security = security
+      await readPrivate(api.security, (security) => {
+        state.security = security
+      })
     },
     async addPasskey(password: string) {
-      if (!accessToken) await this.restore()
+      if (!accessToken) await restore()
       if (!accessToken) throw new AppError('AUTHENTICATION_REQUIRED', 401)
       const current = generation,
         token = accessToken
       const options = await api.passkeyEnrollmentOptions(token, password)
+      requireCurrent(current)
       const credential = await registerPasskey(options)
+      requireCurrent(current)
       const result = await api.attachPasskey(
         token,
         options.ceremonyId,
         credential,
       )
-      if (current !== generation) throw new AppError('SESSION_EXPIRED', 401)
+      requireCurrent(current)
       accept(result)
       await this.loadSecurity()
     },
     async regenerateCodes() {
-      if (!accessToken) await this.restore()
+      if (!accessToken) await restore()
       if (!accessToken) throw new AppError('AUTHENTICATION_REQUIRED', 401)
-      const current = accessToken
-      const options = await api.recoveryCodeOptions(current)
+      const current = generation,
+        token = accessToken
+      const options = await api.recoveryCodeOptions(token)
+      requireCurrent(current)
       const credential = await authenticatePasskey(options)
-      const result = await api.renewCodes(
-        current,
-        options.ceremonyId,
-        credential,
-      )
+      requireCurrent(current)
+      const result = await api.renewCodes(token, options.ceremonyId, credential)
+      requireCurrent(current)
       accept(result.tokens)
       return result.recoveryCodes
     },
     async logout() {
+      clearLocal()
       await api.logout()
-      clear()
-      restored = true
     },
     dispose() {
-      clear()
-      api.clearCsrf()
+      clearLocal()
     },
   }
 }

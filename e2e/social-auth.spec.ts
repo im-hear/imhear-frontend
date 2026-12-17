@@ -83,7 +83,11 @@ test('declining profile consent never asks for financial survey answers', async 
   })
   await page.route('**/api/v1/auth/passkeys/flow', (route) =>
     route.fulfill({
-      json: { purpose: 'SIGNUP', email: 'profile@example.test' },
+      json: {
+        purpose: 'SIGNUP',
+        verificationId: 'A'.repeat(43),
+        email: 'profile@example.test',
+      },
     }),
   )
   await page.goto('/signup')

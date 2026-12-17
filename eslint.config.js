@@ -10,6 +10,8 @@ export default ts.config(
       'coverage/**',
       'test-results/**',
       'test-results-pwa/**',
+      'test-results-auth-docker/**',
+      'test-results-auth-binding/**',
       'playwright-report/**',
       'var/**',
       '.superpowers/**',

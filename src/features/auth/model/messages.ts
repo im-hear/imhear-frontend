@@ -39,6 +39,8 @@ export function authMessage(error: unknown): string {
       return '이미 간편인증이 등록돼 있어요. 등록한 기기로 인증해 주세요.'
     case 'ACCOUNT_ALREADY_REGISTERED':
       return '이미 가입한 이메일이에요. 로그인하거나 비밀번호 찾기를 이용해 주세요.'
+    case 'EMAIL_VERIFICATION_CONTEXT_MISMATCH':
+      return '다른 탭에서 이메일 확인 대상이 바뀌었어요. 사용할 이메일을 다시 확인해 주세요.'
     case 'ACCOUNT_NOT_FOUND':
       return '가입한 계정이 없어요. 이메일 주소를 확인하거나 회원가입해 주세요.'
     case 'RECOVERY_PROOF_INVALID':

@@ -103,6 +103,7 @@ it('completes password signup without a passkey ceremony or recovery-code respon
     .mockResolvedValueOnce(response(tokens))
   vi.stubGlobal('fetch', fetcher)
   const data = await createAuthApi().signupPassword({
+    verificationId: 'A'.repeat(43),
     password: '12345678',
     displayName: null,
     termsAccepted: true,
@@ -156,6 +157,7 @@ it.each([true, false, undefined])(
       vi.fn().mockResolvedValueOnce(
         response({
           purpose: 'SIGNUP',
+          verificationId: 'A'.repeat(43),
           email: 'test@example.com',
           alreadyRegistered,
         }),
@@ -172,6 +174,7 @@ it('rejects malformed existing-account status', async () => {
     vi.fn().mockResolvedValueOnce(
       response({
         purpose: 'SIGNUP',
+        verificationId: 'A'.repeat(43),
         email: 'test@example.com',
         alreadyRegistered: 'false',
       }),
@@ -180,4 +183,24 @@ it('rejects malformed existing-account status', async () => {
   await expect(createAuthApi().flow()).rejects.toMatchObject({
     code: 'INVALID_RESPONSE',
   })
+})
+
+it('reads the current CSRF cookie before every explicit write across tab rotations', async () => {
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(
+      response({ headerName: 'X-CSRF-TOKEN', token: 'before' }),
+    )
+    .mockResolvedValueOnce(new Response(null, { status: 202 }))
+    .mockResolvedValueOnce(
+      response({ headerName: 'X-CSRF-TOKEN', token: 'after' }),
+    )
+    .mockResolvedValueOnce(new Response(null, { status: 202 }))
+  vi.stubGlobal('fetch', fetcher)
+  const api = createAuthApi()
+  await api.email('test@example.com', 'SIGNUP')
+  await api.email('next@example.com', 'SIGNUP')
+  expect(fetcher.mock.calls[1]?.[1].headers['X-CSRF-TOKEN']).toBe('before')
+  expect(fetcher.mock.calls[3]?.[1].headers['X-CSRF-TOKEN']).toBe('after')
+  expect(fetcher).toHaveBeenCalledTimes(4)
 })

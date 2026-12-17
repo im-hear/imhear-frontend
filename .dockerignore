@@ -10,3 +10,6 @@ playwright-report
 .env.*
 var
 .superpowers
+
+test-results-auth-docker/
+test-results-auth-binding/

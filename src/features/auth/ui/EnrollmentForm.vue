@@ -188,6 +188,14 @@ const {
       @submit.prevent="enroll"
     >
       <p class="auth-email-address">확인한 이메일: {{ email }}</p>
+      <button
+        class="text-button full-width"
+        type="button"
+        :disabled="busy"
+        @click="changeEmail"
+      >
+        이메일 주소 바꾸기
+      </button>
       <PasswordField
         id="auth-new-password"
         v-model="password"
@@ -285,6 +293,15 @@ const {
       :aria-busy="busy"
       @submit.prevent="enroll"
     >
+      <p class="auth-email-address">확인한 이메일: {{ email }}</p>
+      <button
+        class="text-button full-width"
+        type="button"
+        :disabled="busy"
+        @click="changeEmail"
+      >
+        이메일 주소 바꾸기
+      </button>
       <PasswordField
         id="auth-new-password"
         v-model="password"
