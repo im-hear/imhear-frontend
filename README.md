@@ -177,4 +177,4 @@ GitHub Actions는 설정만 추가했으며 원격 실행 결과는 아직 없�
 
 ## 결함 재발 방지 CI
 
-[검증 기준과 실행 표](docs/engineering/quality-gates.md)를 따른다. 최종 `check`는 변경 범위별 필수 검사 결과를 확인한다. 일반 PR은 빠른 기본 검사만, 인증·권한·배포·공통 의존성 변경은 Docker 인증/세션 DOM 15개·다중 탭 2개(현재 최소 17개)까지 실행한다. main/develop 푸시·수동 실행은 전체 화면/PWA 검사도 수행한다. 검증한 dist는 아티팩트로 전달해 Node 빌드 없이 같은 Nginx runtime 이미지로 조립한다. 상대 저장소 버전은 `.github/auth-peer-revision`으로 고정한다. 자동 검사의 범위와 실제 기기/브랜치 보호 설정은 구분한다.
+[검증 기준과 실행 표](docs/engineering/quality-gates.md)를 따른다. 최종 `check`는 변경 범위별 필수 검사 결과를 확인한다. 일반 PR은 빠른 기본 검사만, 인증·권한·배포·공통 의존성 변경은 Docker 인증/세션 DOM 15개·다중 탭 2개(현재 최소 17개)와 민감 캐시/오프라인 PWA 7개까지 실행한다. main/develop 푸시·수동 실행은 전체 화면/PWA 검사도 수행한다. 검증한 dist는 아티팩트로 전달해 Node 빌드 없이 같은 Nginx runtime 이미지로 조립한다. 상대 저장소 버전은 `.github/auth-peer-revision`으로 고정한다. 자동 검사의 범위와 실제 기기/브랜치 보호 설정은 구분한다.

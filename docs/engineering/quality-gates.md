@@ -31,14 +31,14 @@ PR에는 대상 커밋/서로 맞춘 버전, 실제 실행 명령·환경·통�
 
 PR마다 `scope`가 Git 병합 결과와 기준 커밋을 비교하고 분류기 자체 검사를 실행한다. `.github/ci_scope.py`의 설명 문서만 바뀌면 `docs`, 일반 시세·뉴스·공시 등 지정한 안전 경로는 `fast`, 인증·권한·배포·공통 의존성 또는 알 수 없는 경로는 `full`이다. `fast`는 market/documents 기능의 TS·Vue, 명시한 시세·뉴스 화면/차트/목록·읽기 composable/API/값 객체, 비인증 단위 테스트, 공개 정적 이미지·폰트 및 명시한 일반 E2E 네 파일에 한정한다. App/router·공통 transport/UI/style·인증/프로필·의존성·CI/Docker/PWA 설정은 `full`을 유지한다. 정확한 파일 목록은 분류기 코드가 기준이다. 이름 변경은 이전·이후 경로를 모두 검사한다. 비교 오류·빈 결과·main/develop 푸시·수동 실행은 `full`이다.
 
-| 범위                        | quality                                | auth-regression                       |
-| --------------------------- | -------------------------------------- | ------------------------------------- |
-| docs PR                     | npm 설치·서식                          | 계획한 생략                           |
-| fast PR                     | audit·lint·서식·단위/CI 도구·타입/빌드 | 계획한 생략                           |
-| full PR                     | fast와 같은 빠른 기본 검사             | 실제 Docker 인증·두 이메일/두 탭 필수 |
-| main/develop 푸시·수동 실행 | 전체 기본 검사 + 일반 E2E·PWA          | 실제 인증 통합 필수                   |
+| 범위                        | quality                                | auth-regression                   |
+| --------------------------- | -------------------------------------- | --------------------------------- |
+| docs PR                     | npm 설치·서식                          | 계획한 생략                       |
+| fast PR                     | audit·lint·서식·단위/CI 도구·타입/빌드 | 계획한 생략                       |
+| full PR                     | fast와 같은 빠른 기본 검사             | Docker 인증·두 탭 + PWA 캐시 정책 |
+| main/develop 푸시·수동 실행 | 전체 기본 검사 + 일반 E2E              | 실제 인증 통합 필수               |
 
-일반 PR에는 Playwright 설치·전체 E2E·PWA·Docker 빌드를 실행하지 않는다. 인증 변경 PR에서는 실제 인증 UI/접근성·세션 DOM 개인정보 회귀 15개와 다중 탭 2개(현재 최소 17개)를 수행하되 무관한 전체 화면 E2E는 통합 시점에 수행한다. 최종 **`check`**는 scope 성공·quality 성공과 `full`의 auth 성공을 요구한다. docs/fast에 한해 계획한 auth 생략만 허용하며 취소·누락·예상 밖 생략은 실패한다. 같은 PR의 이전 실행은 새 푸시가 취소한다.
+일반 PR에는 Playwright 설치·전체 E2E·PWA·Docker 빌드를 실행하지 않는다. 위험 변경 PR에서는 실제 인증 UI/접근성·세션 DOM 개인정보 회귀 15개와 다중 탭 2개(현재 최소 17개), 민감 응답 캐시·오프라인 정책의 PWA 7개를 검사한다. 무관한 전체 화면 E2E는 통합 시점에 수행한다. 최종 **`check`**는 scope 성공·quality 성공과 `full`의 auth 성공을 요구한다. docs/fast에 한해 계획한 auth 생략만 허용하며 취소·누락·예상 밖 생략은 실패한다. 같은 PR의 이전 실행은 새 푸시가 취소한다.
 
 quality는 `npm run build`로 dist를 한 번 만들고 `full`에서만 같은 실행의 `verified-frontend-dist` 아티팩트를 1일 보관한다. auth-regression은 quality 성공 후 이를 받아 `Dockerfile --target ci-runtime`으로 Nginx 이미지만 조립한다. 기본 production 빌드와 동일한 runtime-base·프록시·nginx -t를 사용하며 Node 빌드를 반복하지 않는다. runner에는 검증한 현재 이미지 이름을 전달하고 peer backend만 한 번 빌드한다. dist에는 공개 정적 파일만 포함하며 .env·키·개인 데이터는 아티팩트에 넣지 않는다.
 
@@ -95,3 +95,5 @@ node tools/run-auth-ci.mjs . /path/to/imhear-backend
 - CI는 현재 구현한 보장 조건에 맞는 실제 DB·동시성·사용자 흐름 검사를 실행한다. 아직 없는 주문·원장·Outbox 검사를 통과했다고 쓰지 않는다. 새 기능 PR은 필요한 제약·트랜잭션·중복/복구 검사를 함께 제출한다.
 
 포트폴리오에는 **문제/실패 순서 → 선택한 기법과 보장 범위 → 자동 재현 테스트 → 실행 환경과 측정 결과 → 남은 한계**를 남긴다. 처리량·p95·중복 효과 수·대사 불일치 수·복구 시간은 실제로 측정한 것만 사용한다. 이번 인증 CI의 증거를 매매 시스템 전체의 무결성·멱등성 보장으로 확대하지 않는다.
+
+PWA 검사는 auth-regression에서 내려받은 같은 dist를 사용하고 한 번만 실행한다. 인증·권한·배포 변경의 민감 캐시 정책은 PR에서 확인하며 일반 PR에는 브라우저를 설치하지 않는다.

@@ -52,8 +52,6 @@ jobs:
         if: github.event_name != 'pull_request' && needs.scope.outputs.mode == 'full'
       - run: npm run test:e2e
         if: github.event_name != 'pull_request' && needs.scope.outputs.mode == 'full'
-      - run: npm run test:pwa
-        if: github.event_name != 'pull_request' && needs.scope.outputs.mode == 'full'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: failure()
         with:
@@ -114,6 +112,8 @@ jobs:
         env:
           AUTH_CI_FRONTEND_IMAGE: imhear-frontend:ci
         run: node tools/run-auth-ci.mjs . .auth-peer
+      - name: Check offline and private-cache policy on the verified build
+        run: npm run test:pwa
       # Export no mail, keys, raw network trace or DOM snapshots.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
