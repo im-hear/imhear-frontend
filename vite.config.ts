@@ -66,8 +66,12 @@ export default defineConfig(({ command, mode }) => {
           ],
           maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
           navigateFallback: '/index.html',
-          // Only this UI query may use the shell; unknown/auth query strings stay network-only.
-          navigateFallbackAllowlist: [/^[^?]*$/, /^\/agent\?voice=1$/],
+          // Only explicit UI queries may use the shell; unknown/auth parameters stay network-only.
+          navigateFallbackAllowlist: [
+            /^[^?]*$/,
+            /^\/agent\?voice=1$/,
+            /^\/news\?symbol=[0-9A-Z]{6}(?:&type=(?:news|disclosures|stories))?$/,
+          ],
           navigateFallbackDenylist: [
             /^\/api(?:\/|$)/,
             /^\/auth\/confirm(?:\/|$)/,
