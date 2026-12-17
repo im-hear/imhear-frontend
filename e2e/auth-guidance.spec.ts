@@ -253,3 +253,87 @@ test('error toast preserves text contrast at the first animation frame in every 
     ).toEqual([])
   }
 })
+
+test('a verified existing email offers login and password reset without a signup form', async ({
+  page,
+}) => {
+  await page.route('**/api/v1/auth/passkeys/flow', (r) =>
+    r.fulfill({
+      json: {
+        purpose: 'SIGNUP',
+        email: 'existing@example.com',
+        alreadyRegistered: true,
+      },
+    }),
+  )
+  await page.goto('/signup')
+  const heading = page.getByRole('heading', {
+    name: '이미 가입한 이메일이에요',
+  })
+  await expect(heading).toBeFocused()
+  await expect(page.getByLabel('비밀번호', { exact: true })).toHaveCount(0)
+  await expect(
+    page.getByRole('button', { name: '가입 완료', exact: true }),
+  ).toHaveCount(0)
+  await expect(
+    page.getByRole('link', { name: '로그인하기', exact: true }),
+  ).toHaveAttribute('href', '/login')
+  await expect(
+    page.getByRole('link', { name: '비밀번호 찾기', exact: true }),
+  ).toHaveAttribute('href', '/recover')
+  expect(
+    (
+      await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+        .analyze()
+    ).violations,
+  ).toEqual([])
+  await page.getByRole('button', { name: '다른 이메일로 가입' }).click()
+  await expect(page.getByLabel('이메일', { exact: true })).toBeVisible()
+})
+
+test('a duplicate detected during submission ends signup instead of allowing an expired retry', async ({
+  page,
+}) => {
+  await page.route('**/api/v1/auth/passkeys/flow', (r) =>
+    r.fulfill({
+      json: {
+        purpose: 'SIGNUP',
+        email: 'existing@example.com',
+        alreadyRegistered: false,
+      },
+    }),
+  )
+  await page.route('**/api/v1/auth/csrf', (r) =>
+    r.fulfill({ json: { token: 'csrf', headerName: 'X-CSRF-TOKEN' } }),
+  )
+  let writes = 0
+  await page.route('**/api/v1/auth/password/signup', (r) => {
+    writes++
+    return r.fulfill({
+      status: 409,
+      json: { code: 'ACCOUNT_ALREADY_REGISTERED' },
+    })
+  })
+  await page.goto('/signup')
+  await page.getByLabel('비밀번호', { exact: true }).fill('12345678')
+  await page.getByLabel(/서비스 이용 안내에 동의/).check()
+  await page.getByLabel(/개인정보 처리 안내에 동의/).check()
+  await page.getByRole('button', { name: '가입 완료', exact: true }).click()
+  await expect(
+    page.getByRole('heading', { name: '이미 가입한 이메일이에요' }),
+  ).toBeFocused()
+  await expect(
+    page.getByRole('button', { name: '가입 완료', exact: true }),
+  ).toHaveCount(0)
+  await expect(page.getByLabel('비밀번호', { exact: true })).toHaveCount(0)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.locator('body')).not.toContainText(
+    '확인 시간이 만료되었어요',
+  )
+  expect(writes).toBe(1)
+  await page.getByRole('link', { name: '비밀번호 찾기', exact: true }).click()
+  await expect(
+    page.getByRole('heading', { name: '비밀번호 찾기', exact: true }),
+  ).toBeVisible()
+})

@@ -150,6 +150,25 @@ const {
         이메일 주소 바꾸기
       </button>
     </section>
+    <section
+      v-else-if="phase === 'existing'"
+      class="auth-email-sent"
+      aria-label="기존 계정 안내"
+    >
+      <p class="auth-email-address">
+        <AppIcon name="Mail" :size="20" />{{ email }}
+      </p>
+      <p>사용하던 계정으로 로그인해 주세요.</p>
+      <RouterLink to="/login" class="button button-primary full-width"
+        >로그인하기</RouterLink
+      >
+      <RouterLink to="/recover" class="button button-secondary full-width"
+        >비밀번호 찾기</RouterLink
+      >
+      <button class="text-button full-width" @click="changeEmail">
+        다른 이메일로 가입
+      </button>
+    </section>
     <form
       v-else-if="phase === 'consent'"
       class="auth-consent"
@@ -349,7 +368,10 @@ const {
       :codes="recoveryCodes"
       @done="router.replace('/home')"
     />
-    <div v-if="phase !== 'codes' && phase !== 'complete'" class="auth-links">
+    <div
+      v-if="phase !== 'codes' && phase !== 'complete' && phase !== 'existing'"
+      class="auth-links"
+    >
       <RouterLink to="/login">로그인</RouterLink
       ><RouterLink :to="recovery ? '/signup' : '/recover'">{{
         recovery ? '회원가입' : '비밀번호 찾기'

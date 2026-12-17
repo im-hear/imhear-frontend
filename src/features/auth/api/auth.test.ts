@@ -147,3 +147,37 @@ it('rejects a string passkey status instead of unlocking account UI', async () =
     code: 'INVALID_RESPONSE',
   })
 })
+
+it.each([true, false, undefined])(
+  'parses the verified signup status %s without guessing a truthy value',
+  async (alreadyRegistered) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(
+        response({
+          purpose: 'SIGNUP',
+          email: 'test@example.com',
+          alreadyRegistered,
+        }),
+      ),
+    )
+    expect((await createAuthApi().flow()).alreadyRegistered).toBe(
+      alreadyRegistered === true,
+    )
+  },
+)
+it('rejects malformed existing-account status', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValueOnce(
+      response({
+        purpose: 'SIGNUP',
+        email: 'test@example.com',
+        alreadyRegistered: 'false',
+      }),
+    ),
+  )
+  await expect(createAuthApi().flow()).rejects.toMatchObject({
+    code: 'INVALID_RESPONSE',
+  })
+})

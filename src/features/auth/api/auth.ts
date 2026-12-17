@@ -9,6 +9,7 @@ export type Tokens = { accessToken: string; expiresAt: string; member: Member }
 export type Flow = {
   purpose: 'SIGNUP' | 'RECOVER' | 'PASSWORD_RESET'
   email: string
+  alreadyRegistered?: boolean
 }
 export type Ceremony = {
   ceremonyId: string
@@ -107,10 +108,16 @@ export function createAuthApi() {
     if (
       !data ||
       !['SIGNUP', 'RECOVER', 'PASSWORD_RESET'].includes(String(data.purpose)) ||
-      typeof data.email !== 'string'
+      typeof data.email !== 'string' ||
+      (data.alreadyRegistered !== undefined &&
+        typeof data.alreadyRegistered !== 'boolean')
     )
       throw new AppError('INVALID_RESPONSE')
-    return { purpose: data.purpose as Flow['purpose'], email: data.email }
+    return {
+      purpose: data.purpose as Flow['purpose'],
+      email: data.email,
+      alreadyRegistered: data.alreadyRegistered === true,
+    }
   }
   async function privatePost(path: string, body: unknown, accessToken: string) {
     return request('/api/v1/members/security' + path, {

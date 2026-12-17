@@ -38,7 +38,7 @@ export function authMessage(error: unknown): string {
     case 'PASSKEY_ALREADY_REGISTERED':
       return '이미 간편인증이 등록돼 있어요. 등록한 기기로 인증해 주세요.'
     case 'ACCOUNT_ALREADY_REGISTERED':
-      return '이미 가입한 이메일이에요. 패스키로 로그인하거나 계정을 복구해 주세요.'
+      return '이미 가입한 이메일이에요. 로그인하거나 비밀번호 찾기를 이용해 주세요.'
     case 'RECOVERY_PROOF_INVALID':
       return '복구 코드를 확인해 주세요. 저장한 코드를 복사해 붙여넣을 수 있어요.'
     case 'PASSKEY_FLOW_EXPIRED':

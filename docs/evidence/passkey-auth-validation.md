@@ -47,3 +47,12 @@ Windows / Node 26.13.1 / Microsoft Edge headless / 기본 390×844.
 
 실제 VoiceOver/TalkBack/NVDA·OS PIN/패턴/생체인증은 가상 인증기/axe로 검증했다고 주장하지 않는다.
 실기기 설치·운영 HTTPS/메일 배달·수동 본인확인 복구·주문 내용 결합 재인증은 후속이다. 모든 가능한 예외를 포괄했다고 보장하지 않는다.
+
+## 2026-12-17 중복 이메일 안내
+
+이메일 확인 flow의 `alreadyRegistered=true` 또는 가입 POST의 409 `ACCOUNT_ALREADY_REGISTERED`는 같은 기존 계정 안내 화면으로 전환한다. 입력한 비밀번호를 지우고 가입 버튼을 제거하여 만료 오류를 내는 재제출을 막는다. 로그인·비밀번호 찾기·다른 이메일로 가입을 제공하고 제목에 포커스를 옮긴다. 다른 목적/이메일의 확인 권한으로 진행하지 않는 기존 검사는 유지한다.
+
+- 단위 검사 144개 통과·기존 제외 2개. 상태 필드 true/false/없음 호환과 문자열 거부 포함. `var/duplicate-unit.log`.
+- 인증 안내 E2E 11개 통과. 중복 계정의 가입 입력 생략, 제출 중 발견된 중복의 재제출 차단, 제목 포커스, 비밀번호 찾기 이동, 기존 pending/만료/오류 토스트와 대비 검사 포함. 신규 화면 axe WCAG 2 A/AA·2.1 AA 자동 검사 위반 0. `var/duplicate-guidance.log`.
+- lint·format:check·typecheck/build 통과. AuthPage gzip 6.75→6.97kB, index 59.95→59.97kB. 새 라이브러리 없음. 실제 INP/LCP·스크린리더 실기기는 별도 미검증이다.
+- 390×844 모바일 렌더를 확인했다. 추적하지 않는 `var/duplicate-existing-mobile.png`.
