@@ -310,7 +310,7 @@ test('password signup and optional passkey handle cancellation, password reset a
   })
   await page.goto('/login')
   await page
-    .getByRole('button', { name: '기기 인증으로 로그인', exact: true })
+    .getByRole('button', { name: '패스키로 로그인', exact: true })
     .click()
   await expect(page.getByRole('alert')).toContainText(
     '패스키를 확인하지 못했어요',

@@ -95,7 +95,7 @@ function unavailable(message: string) {
       :disabled="busy"
       @click="login(true)"
     >
-      <AppIcon name="ShieldCheck" />기기 인증으로 로그인
+      <AppIcon name="ShieldCheck" />패스키로 로그인
     </button>
     <p class="fine-print auth-device-hint">
       등록한 기기의 얼굴·지문·PIN·패턴으로 인증해요.
