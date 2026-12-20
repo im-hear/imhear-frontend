@@ -1,6 +1,6 @@
 # Frontend 구조·상태 기준
 
-기준일: 2026-12-20, 구조 이슈 #45·상태 전환 #48. Vue 3·TypeScript·Vue Router·Vite·Tailwind와 기존 fetch 기반 요청을 유지한다. 공유 상태는 Pinia 4.1.1을 사용한다. 기능별 응집과 익숙한 Vue 폴더를 함께 사용하고 URL·API·인증·접근성·음성·PWA 계약을 보존한다. Axios는 도입하지 않았다.
+기준일: 2026-12-20, 구조 이슈 #45·상태 전환 #48·HTTP 전환 #52. Vue 3·TypeScript·Vue Router·Vite·Tailwind를 사용한다. 공유 상태는 Pinia 4.1.1, REST transport는 Axios 1.22.0(MIT)을 사용한다. 기능별 응집과 익숙한 Vue 폴더를 함께 사용하고 URL·API·인증·접근성·음성·PWA 계약을 보존한다.
 
 ## 현재 구조와 코드 탐색
 
@@ -55,7 +55,7 @@ tests/                     # 아래 테스트 배치 기준 참조
 | 관심 목록·대화 상태                  | `features/watchlist/stores`, `features/agent/stores`                                                                                                             |
 | 앱 공통 알림·설치 상태               | `stores/toast.ts`, `stores/pwa.ts`                                                                                                                               |
 | 종목 타입·목록·예시 뉴스·주문 계산   | `features/stock/types/stock.types.ts`, `features/stock/utils/stockCatalog.ts`, `features/news/constants/sampleNews.ts`, `features/trading/utils/orderPreview.ts` |
-| 공통 fetch 경계·표시 변환            | `lib/http.ts`, `utils/format.ts`                                                                                                                                 |
+| 공통 HTTP 경계·표시 변환             | `lib/http.ts`, `utils/format.ts`                                                                                                                                 |
 
 예를 들어 차트 오류를 고칠 때 `views/StockView.vue`에서 사용 feature를 확인하고 API → composable → 컴포넌트의 소비 경로와 `tests/unit/features/stock` 및 `tests/e2e/app`의 회귀를 함께 찾는다. 새 기능 파일은 소유 도메인부터 정하고 같은 변경 이유와 테스트 경계로 분리한다.
 
@@ -79,12 +79,19 @@ tests/                     # 아래 테스트 배치 기준 참조
 - PWA의 설치 Event·SW 갱신 함수, 토스트의 초점 복귀 DOM, 오디오 Context/노드와 AbortController는 비공개 런타임에 둔다. `markRaw()`는 프록시 제어, `skipHydrate()`는 hydration 제어이며 직렬화/비밀값 노출을 막는 기능이 아니다.
 - 페이지 수명 대화와 요청 취소를 무조건 앱 공유 store로 바꾸지 않는다. 오디오는 한 브라우저의 TTS/효과음/STT를 조정하는 실행 컨트롤러이며 앱 종료·중지 시 명시적으로 정리한다. 수명이 다른 상태를 하나의 전역 store로 합치지 않는다.
 - module-level mutable singleton을 새로 늘리지 않는다. 유지하는 singleton은 소유자·초기화·사용자 전환·dispose 정책을 명시한다. 계좌/대화가 사용자 간 섞이지 않게 한다.
-- `lib/http.ts`는 기존 공통 fetch transport·AppError를 제공한다. feature API의 기존 응답 검증·전용 오류·취소/timeout 처리는 보존한다. 구조 정리를 이유로 시세·뉴스의 요청을 일괄 교체하거나 오류를 하나로 합치지 않는다. 컴포넌트에 fetch·증권사 SDK·토큰 처리를 추가하지 않는다.
+- `lib/http.ts`는 비공개 Axios 인스턴스와 AppError를 제공한다. 인증·시세·뉴스·공시 REST를 공통화하되 feature API의 응답 검증·전용 오류와 페이지별 요청 수명은 보존한다. 컴포넌트에서 Axios/fetch를 직접 호출하거나 증권사 SDK·토큰 처리를 추가하지 않는다.
 - Access Token은 메모리, Refresh는 HttpOnly 쿠키다. 세션 갱신·CSRF·로그아웃·이메일 verificationId 계약은 [인증 계약](../passkey-auth.md)을 따른다. 민감 상태를 localStorage/PWA cache에 저장하지 않는다.
 - 실시간 구독과 AbortController·타이머·AudioNode를 명시적으로 해제한다. 라우트 전환·재마운트·로그아웃 뒤 중복 수신과 오래된 응답을 검증한다.
 - 서버가 권위 있는 금융 상태를 소유한다. 승인/체결을 낙관적으로 확정하지 않는다.
 - composable은 `useXxx`, 컴포넌트는 PascalCase, 라우트 화면은 `*View.vue`로 이름 짓는다. 도메인 타입과 외부 DTO를 분리하고 응답을 unknown에서 검증한다.
 - Tailwind theme/token과 공통 UI variant로 일관성을 유지한다. 접근성은 모든 feature의 완료 조건이며 폴더 위치가 키보드·이름/역할/상태·초점·오류 안내를 대신 보장하지 않는다.
+
+## HTTP 경계와 인증 소유권
+
+- Axios 인스턴스는 `lib/http.ts` 안에서만 생성·사용한다. 브라우저의 redirect 거부를 보존하기 위해 fetch adapter를 명시한다. 요청은 같은 출처의 `/api/`로 한정하고 same-origin 쿠키·no-store·15초 제한·AbortSignal을 적용한다. SSE는 EventSource가 연결·재연결을 소유한다.
+- `requestResponse`는 HTTP status·headers·JSON 읽기를 제공하고 feature가 성공 스키마와 실패 코드를 해석한다. 인증의 `request`는 기존 AppError 계약을 유지한다. AxiosError/config/request/response 자체를 반환하거나 로그에 기록하지 않는다.
+- Access Token을 Axios defaults·전역 interceptor·Pinia에 보관하지 않는다. 요청별 Authorization과 CSRF 헤더는 인증 API가 설정한다. single-flight refresh·사용자 세대·로그아웃은 인증 컨트롤러가 계속 소유한다. interceptor 기반 자동 갱신·재전송과 자동 쓰기 재시도를 추가하지 않는다.
+- transport 테스트는 Axios를 통째로 mock하지 않고 실제 adapter가 만든 요청과 응답을 검사한다. 취소·timeout·리다이렉트·잘못된 JSON·오류 원문 비노출과 기존 기능별 계약을 검증하고, 실제 쿠키/프록시는 Docker 인증 흐름에서 확인한다.
 
 ## 테스트 배치와 변경 검증
 

@@ -30,14 +30,15 @@ describe('passwordless API contract', () => {
     vi.stubGlobal('fetch', fetcher)
     await createAuthApi().email('test@example.com', 'SIGNUP')
     expect(fetcher).toHaveBeenCalledTimes(2)
-    expect(fetcher.mock.calls[1]?.[0]).toBe('/api/v1/auth/passkeys/email')
-    expect(fetcher.mock.calls[1]?.[1]).toMatchObject({
+    const sent = fetcher.mock.calls[1]?.[0] as Request
+    expect(new URL(sent.url).pathname).toBe('/api/v1/auth/passkeys/email')
+    expect(sent).toMatchObject({
       credentials: 'same-origin',
       cache: 'no-store',
       redirect: 'error',
-      headers: { 'X-CSRF-TOKEN': 'csrf' },
     })
-    expect(JSON.parse(fetcher.mock.calls[1]?.[1].body)).toEqual({
+    expect(sent.headers.get('X-CSRF-TOKEN')).toBe('csrf')
+    expect(await sent.clone().json()).toEqual({
       email: 'test@example.com',
       purpose: 'SIGNUP',
     })
@@ -111,7 +112,9 @@ it('completes password signup without a passkey ceremony or recovery-code respon
     investmentProfileConsent: false,
   })
   expect(data.member).toEqual(member)
-  expect(fetcher.mock.calls[1]?.[0]).toBe('/api/v1/auth/password/signup')
+  expect(new URL((fetcher.mock.calls[1]?.[0] as Request).url).pathname).toBe(
+    '/api/v1/auth/password/signup',
+  )
   expect(fetcher).toHaveBeenCalledTimes(2)
 })
 it('refreshes CSRF only on the next explicit action and never repeats a rejected write automatically', async () => {
@@ -132,7 +135,9 @@ it('refreshes CSRF only on the next explicit action and never repeats a rejected
   })
   expect(fetcher).toHaveBeenCalledTimes(2)
   await api.email('test@example.com', 'SIGNUP')
-  expect(fetcher.mock.calls[3]?.[1].headers['X-CSRF-TOKEN']).toBe('second')
+  expect(
+    (fetcher.mock.calls[3]?.[0] as Request).headers.get('X-CSRF-TOKEN'),
+  ).toBe('second')
   expect(fetcher).toHaveBeenCalledTimes(4)
 })
 it('rejects a string passkey status instead of unlocking account UI', async () => {
@@ -200,7 +205,11 @@ it('reads the current CSRF cookie before every explicit write across tab rotatio
   const api = createAuthApi()
   await api.email('test@example.com', 'SIGNUP')
   await api.email('next@example.com', 'SIGNUP')
-  expect(fetcher.mock.calls[1]?.[1].headers['X-CSRF-TOKEN']).toBe('before')
-  expect(fetcher.mock.calls[3]?.[1].headers['X-CSRF-TOKEN']).toBe('after')
+  expect(
+    (fetcher.mock.calls[1]?.[0] as Request).headers.get('X-CSRF-TOKEN'),
+  ).toBe('before')
+  expect(
+    (fetcher.mock.calls[3]?.[0] as Request).headers.get('X-CSRF-TOKEN'),
+  ).toBe('after')
   expect(fetcher).toHaveBeenCalledTimes(4)
 })

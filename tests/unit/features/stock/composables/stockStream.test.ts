@@ -19,7 +19,8 @@ beforeEach(() => {
   vi.stubGlobal('EventSource', FakeEventSource)
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (url: string) => {
+    vi.fn(async (input: Request) => {
+      const url = input.url
       requests.push(url)
       if (url.includes('/bars/')) {
         const u = new URL(url, 'http://local')
@@ -128,8 +129,8 @@ it('keeps the newest stream quote when a pending REST response arrives later', a
   let resolve!: (r: Response) => void
   vi.stubGlobal(
     'fetch',
-    vi.fn((url: string) =>
-      url.includes('/quotes/')
+    vi.fn((input: Request) =>
+      input.url.includes('/quotes/')
         ? new Promise<Response>((r) => {
             resolve = r
           })

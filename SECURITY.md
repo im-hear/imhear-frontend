@@ -27,6 +27,7 @@
 - Access JWT는 앱 메모리, Refresh는 HttpOnly 쿠키로 한정하고 서버 CSRF 계약을 따른다. 패스키/복구 코드는 자동 낭독·Agent 입력에 포함하지 않는다.
 - Pinia의 `$state`·직렬화·persist·devtools action 인수는 비밀값을 보관하는 위치가 아니다. 토큰·비밀번호·이메일 확인 권한·WebAuthn 응답·복구 코드와 민감 인자를 받는 인증 메서드는 비공개 런타임에 둔다. devtools action 인수 관찰에도 노출되지 않는지 검사한다. `markRaw`·`skipHydrate`만으로 저장이나 노출이 방지된다고 간주하지 않는다.
 - Pinia 인스턴스는 앱/테스트별로 격리하고 비동기 작업 시작 시 소유 store를 캡처한다. 종료된 앱·이전 세대 응답이 다른 앱/사용자 상태를 바꾸지 않아야 한다. DOM·설치 Event·브라우저 실행 자원을 직렬화할 상태로 반환하지 않는다.
+- Axios는 `lib/http.ts`의 비공개 인스턴스에 한정하고 같은 출처 `/api/`·no-store·redirect 거부·timeout·취소 정책을 보존한다. Axios defaults/interceptor에 사용자 토큰을 저장하거나 인증 갱신·쓰기 재시도를 추가하지 않는다. AxiosError의 config/request/response에는 Authorization·CSRF·비밀번호가 포함될 수 있으므로 원본 오류나 직렬화 결과를 로그·Pinia·공개 오류로 전달하지 않는다. feature의 오류 코드/상태/허용한 추적값만 사용한다.
 - 서버의 쿠키와 CSRF 계약을 따른다. localStorage·캐시에 넣는 데이터는 공개 가능 여부와 만료/삭제 정책을 정한다.
   개인 금융 데이터나 bearer credential을 편의상 장기 저장하지 않는다.
 - 서버가 확인한 초안과 화면/낭독의 종목·방향·수량·금액·시각이 일치해야 한다.

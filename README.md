@@ -20,6 +20,12 @@ http://127.0.0.1:5173 에 접속합니다. Spring을 연결하지 않으면 종�
 개발 서버의 `/api/`는 기본 http://127.0.0.1:8080 으로 전달합니다. 다른 주소는 셸의 MARKET_API_TARGET으로 지정합니다(VITE_*가 아닌 서버 전용 설정).
 `.env.example`은 템플릿이며, Vite의 `VITE_*` 변수는 브라우저에 공개되므로 비밀값을 넣지 않습니다.
 
+## HTTP 요청
+
+인증·시세·뉴스·공시 REST는 Axios 1.22.0(MIT)을 사용합니다. 공통 설정은 `src/lib/http.ts`에 있고, 기능별 응답 파서와 오류는 각 feature API가 관리합니다. fetch adapter로 same-origin 쿠키·no-store·리다이렉트 거부를 유지하며 기본 요청 제한은 15초입니다. 페이지의 AbortSignal 취소와 SSE EventSource도 유지합니다.
+
+토큰·CSRF·갱신은 기존 인증 컨트롤러가 관리합니다. Axios 기본 헤더에 토큰을 저장하거나 실패한 쓰기 요청을 자동 재전송하지 않습니다. [HTTP 경계와 사용 기준](docs/engineering/architecture.md#http-경계와-인증-소유권)을 참고하세요.
+
 ## 패스키 회원 인증
 
 모드 선택 후 바로 로그인으로 이동합니다. 일반 회원가입은 이메일 확인·비밀번호·동의로 완료합니다. 패스키와 복구 코드는 보안 설정에서 선택합니다.
@@ -135,9 +141,9 @@ PWA는 프로덕션 빌드에서 활성화됩니다. 설정의 **앱으로 이�
 `src/features`에 도메인별 API·컴포넌트·상태·순수 로직을 모으고, 라우트 화면은 `src/views/*View.vue`로 분리했습니다. [구조·코드 탐색 기준](docs/engineering/architecture.md)을 참고하세요.
 
 - 앱 진입은 `src/main.ts`, 앱 셸은 `src/App.vue`, 라우트는 `src/app/router/index.ts`, 스타일은 `src/assets/styles/main.css`입니다.
-- 공통 UI는 `src/components/common`·`ui`, 기능을 조합하는 앱 셸 UI는 `src/components/layout`, PWA·토스트 상태는 `src/stores`, 공통 fetch는 `src/lib/http.ts`, 도메인 비종속 함수는 `src/utils`에 둡니다.
+- 공통 UI는 `src/components/common`·`ui`, 기능을 조합하는 앱 셸 UI는 `src/components/layout`, PWA·토스트 상태는 `src/stores`, 공통 Axios transport는 `src/lib/http.ts`, 도메인 비종속 함수는 `src/utils`에 둡니다.
 - 단위 검사는 `tests/unit`에서 소유 기능의 경로를 반영하며, fixture는 `tests/fixtures/{stock,news}`, Playwright는 `tests/e2e/{app,auth,auth-binding,docker,pwa}`에 둡니다.
-- 기능별 내부에 필요한 폴더만 만들며 빈 폴더·전체 재수출용 index 파일은 추가하지 않습니다. 기존 fetch를 유지하고 공유 상태는 Pinia로 관리합니다. Axios는 도입하지 않았습니다.
+- 기능별 내부에 필요한 폴더만 만들며 빈 폴더·전체 재수출용 index 파일은 추가하지 않습니다. REST 요청은 공통 Axios transport, 공유 상태는 Pinia로 관리합니다. 기능별 응답 검증과 SSE EventSource는 유지합니다.
 
 ## 상태 관리
 

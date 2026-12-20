@@ -21,14 +21,13 @@ it('queries real company names with normalized display input and no-store', asyn
   expect(await getCompanies('  ＳＫ 하이닉스  ', controller.signal)).toEqual(
     result,
   )
-  expect(fetcher).toHaveBeenCalledWith(
+  const sent = fetcher.mock.calls[0]?.[0] as Request
+  expect(new URL(sent.url).pathname + new URL(sent.url).search).toBe(
     '/api/v1/companies?query=SK+%ED%95%98%EC%9D%B4%EB%8B%89%EC%8A%A4&limit=10',
-    {
-      signal: controller.signal,
-      cache: 'no-store',
-      headers: { Accept: 'application/json' },
-    },
   )
+  expect(sent.cache).toBe('no-store')
+  expect(sent.headers.get('Accept')).toBe('application/json')
+  expect(sent.signal.aborted).toBe(false)
 })
 it('rejects cross-query, duplicate, malformed and unbounded candidates', () => {
   const company = { symbol: '005930', companyName: '삼성전자' }

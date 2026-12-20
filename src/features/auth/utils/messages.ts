@@ -56,6 +56,8 @@ export function authMessage(error: unknown): string {
     case 'NETWORK_ERROR':
     case 'REQUEST_CANCELLED':
       return '연결을 확인하고 다시 시도해 주세요.'
+    case 'REQUEST_TIMEOUT':
+      return '응답이 늦어지고 있어요. 처리 결과를 확인한 뒤 다시 시도해 주세요.'
     case 'AUTH_NOT_ENABLED':
     case 'AUTH_SERVICE_UNAVAILABLE':
       return '인증 서비스에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.'

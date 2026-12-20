@@ -91,11 +91,13 @@ it('sends no-store requests and does not expose server error detail', async () =
   vi.stubGlobal('fetch', fetcher)
   const controller = new AbortController()
   await getDocuments('news', '005930', null, controller.signal)
-  expect(fetcher).toHaveBeenCalledWith('/api/v1/news?symbol=005930&limit=20', {
-    signal: controller.signal,
-    cache: 'no-store',
-    headers: { Accept: 'application/json' },
-  })
+  const sent = fetcher.mock.calls[0]?.[0] as Request
+  expect(new URL(sent.url).pathname + new URL(sent.url).search).toBe(
+    '/api/v1/news?symbol=005930&limit=20',
+  )
+  expect(sent.cache).toBe('no-store')
+  expect(sent.headers.get('Accept')).toBe('application/json')
+  expect(sent.signal.aborted).toBe(false)
   fetcher.mockResolvedValue(
     new Response(
       JSON.stringify({

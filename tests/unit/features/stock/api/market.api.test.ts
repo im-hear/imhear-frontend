@@ -42,10 +42,10 @@ describe('market API boundary', () => {
     )
     vi.stubGlobal('fetch', fetcher)
     expect(await getQuote('005930')).toEqual(quote)
-    expect(fetcher).toHaveBeenCalledWith(
-      '/api/v1/quotes/005930',
-      expect.objectContaining({ cache: 'no-store' }),
-    )
+    const sent = fetcher.mock.calls[0]?.[0] as Request
+    expect(new URL(sent.url).pathname).toBe('/api/v1/quotes/005930')
+    expect(sent.cache).toBe('no-store')
+    expect(sent.headers.get('Accept')).toBe('application/json')
   })
   it.each([
     { ...quote, symbol: '000660' },
