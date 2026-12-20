@@ -30,7 +30,7 @@ export function useVoiceNavigation(enabled: () => boolean, back: () => void) {
     if (!direction) return
     const nodes = Array.from(
       document.querySelectorAll<HTMLElement>(
-        '.app-layout a[href],.app-layout button,.app-layout input,.app-layout select,.app-layout textarea,.app-layout summary,.app-layout [tabindex]',
+        ':is(.app-header, .app-layout) :is(a[href], button, input, select, textarea, summary, [tabindex])',
       ),
     ).filter(
       (node) =>
