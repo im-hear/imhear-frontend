@@ -350,20 +350,19 @@ dd,
 .app-layout {
   display: grid;
   grid-template-columns: 208px minmax(0, 1fr);
-  grid-template-rows: 80px 1fr;
+  grid-template-rows: 1fr;
   max-width: 1480px;
-  min-height: 100dvh;
+  min-height: calc(100dvh - var(--header-height));
   margin: 0 auto;
 }
 .app-header {
-  grid-column: 1 / -1;
-  grid-row: 1;
   position: sticky;
   top: 0;
   z-index: 30;
   display: flex;
   justify-content: space-between;
   align-items: center;
+  min-height: var(--header-height);
   padding: 0 32px;
   border-bottom: 1px solid var(--line);
   background: var(--surface);
@@ -432,7 +431,7 @@ dd,
 }
 .desktop-sidebar {
   grid-column: 1;
-  grid-row: 2;
+  grid-row: 1;
   padding: 36px 16px;
   position: sticky;
   top: 80px;
@@ -471,7 +470,7 @@ dd,
 }
 .main-content {
   grid-column: 2;
-  grid-row: 2;
+  grid-row: 1;
   padding: 32px 36px 112px;
   min-width: 0;
 }
@@ -2634,7 +2633,7 @@ html[data-large-text='true'] .agent-promo .three-d {
   .quiet-note {
     grid-column: 1 / -1;
   }
-  .app-layout {
+  .app-layout:not(.app-layout--onboarding) {
     grid-template-columns: 184px minmax(0, 1fr);
   }
   .desktop-sidebar {
