@@ -1,6 +1,6 @@
 # Frontend 구조·상태 기준
 
-기준일: 2026-12-20, 이슈 #45. Vue 3·TypeScript·Vue Router·Vite·Tailwind와 기존 fetch 기반 요청을 유지한다. 기능별 응집과 익숙한 Vue 폴더를 함께 사용한다. 폴더 이동으로 URL·API·인증·접근성·음성·PWA 동작을 바꾸지 않는다. Pinia와 Axios는 도입하지 않았다.
+기준일: 2026-12-20, 구조 이슈 #45·상태 전환 #48. Vue 3·TypeScript·Vue Router·Vite·Tailwind와 기존 fetch 기반 요청을 유지한다. 공유 상태는 Pinia 4.1.1을 사용한다. 기능별 응집과 익숙한 Vue 폴더를 함께 사용하고 URL·API·인증·접근성·음성·PWA 계약을 보존한다. Axios는 도입하지 않았다.
 
 ## 현재 구조와 코드 탐색
 
@@ -61,16 +61,23 @@ tests/                     # 아래 테스트 배치 기준 참조
 
 ## 상태 소유권과 데이터 접근
 
-| 상태                                  | 소유 위치                                          |
-| ------------------------------------- | -------------------------------------------------- |
-| 모달 열림·입력·선택 등 단일 UI 상태   | 컴포넌트                                           |
-| 요청 취소·시세 구독·재사용 상호작용   | feature composable, 생성/정리 책임 명시            |
-| 세션·접근성 설정·관심 목록·대화       | 소유 feature의 stores                              |
-| PWA·토스트                            | 최상위 stores                                      |
-| 서버 시세·계좌·주문 결과              | feature API와 단일 조회 상태, 중복 store 복제 금지 |
-| 정렬·탭·종목 등 공유 가능한 탐색 조건 | 필요한 경우 route/query, 개인정보 제외             |
+| 상태                                      | 소유 위치                                          |
+| ----------------------------------------- | -------------------------------------------------- |
+| 모달 열림·입력·선택 등 단일 UI 상태       | 컴포넌트                                           |
+| 요청 취소·시세 구독·재사용 상호작용       | feature composable, 생성/정리 책임 명시            |
+| 인증 UI·접근성 설정·관심 목록             | 소유 feature의 Pinia store                         |
+| PWA·토스트 UI                             | 최상위 Pinia stores                                |
+| 페이지 전용 대화·시세 요청                | 생성한 페이지/composable, 이탈 시 요청 정리        |
+| 토큰·갱신·오디오·설치 이벤트 등 실행 자원 | 비공개 컨트롤러 런타임, 직렬화/영구 저장 제외      |
+| 서버 시세·계좌·주문 결과                  | feature API와 단일 조회 상태, 중복 store 복제 금지 |
+| 정렬·탭·종목 등 공유 가능한 탐색 조건     | 필요한 경우 route/query, 개인정보 제외             |
 
-- `stores`라는 위치는 Pinia 사용을 뜻하지 않는다. 기존 Vue 반응형 상태와 초기화·정리 계약을 유지한다. Pinia 도입은 의존성·사용자 전환·회귀 검사를 포함한 별도 기능 변경에서 결정한다.
+- `main.ts`에서 앱별 `createPinia()`를 설치한다. 공유 상태는 `defineStore()`와 고유 ID를 사용하고, setup/composable에서 생성한 인스턴스를 비동기 콜백까지 유지한다. import 시점 호출과 앱 전역 mutable singleton을 새로 만들지 않는다. 컴포넌트 밖에서는 소유 Pinia를 명시한다.
+- 인증 성공/실패의 토스트·낭독도 setup에서 바인딩한 피드백을 사용한다. 비동기 로그인 완료 시 전역 active Pinia로 토스트나 설정을 다시 선택하지 않는다. 서로 다른 앱의 설정·알림이 섞이지 않는지 검사한다.
+- 상태/getter를 분해할 때 `storeToRefs()`를 사용한다. 설정/관심의 저장은 기존 키와 검증한 필드만 허용한다. 스토어 전체를 저장하는 persist 플러그인은 사용하지 않는다.
+- 인증은 `createAuthSession(pinia)`가 같은 앱의 인증 UI store와 비공개 컨트롤러를 결합하고 기존 `useAuthSession()` 주입 인터페이스를 유지한다. Access Token·비밀번호·일회 인증·WebAuthn 응답·갱신 Promise는 `$state`뿐 아니라 action 인수와 devtools 기록에서도 제외한다. `accept(tokens)`·비밀번호 로그인 같은 민감 메서드를 Pinia action으로 노출하지 않는다.
+- PWA의 설치 Event·SW 갱신 함수, 토스트의 초점 복귀 DOM, 오디오 Context/노드와 AbortController는 비공개 런타임에 둔다. `markRaw()`는 프록시 제어, `skipHydrate()`는 hydration 제어이며 직렬화/비밀값 노출을 막는 기능이 아니다.
+- 페이지 수명 대화와 요청 취소를 무조건 앱 공유 store로 바꾸지 않는다. 오디오는 한 브라우저의 TTS/효과음/STT를 조정하는 실행 컨트롤러이며 앱 종료·중지 시 명시적으로 정리한다. 수명이 다른 상태를 하나의 전역 store로 합치지 않는다.
 - module-level mutable singleton을 새로 늘리지 않는다. 유지하는 singleton은 소유자·초기화·사용자 전환·dispose 정책을 명시한다. 계좌/대화가 사용자 간 섞이지 않게 한다.
 - `lib/http.ts`는 기존 공통 fetch transport·AppError를 제공한다. feature API의 기존 응답 검증·전용 오류·취소/timeout 처리는 보존한다. 구조 정리를 이유로 시세·뉴스의 요청을 일괄 교체하거나 오류를 하나로 합치지 않는다. 컴포넌트에 fetch·증권사 SDK·토큰 처리를 추가하지 않는다.
 - Access Token은 메모리, Refresh는 HttpOnly 쿠키다. 세션 갱신·CSRF·로그아웃·이메일 verificationId 계약은 [인증 계약](../passkey-auth.md)을 따른다. 민감 상태를 localStorage/PWA cache에 저장하지 않는다.
@@ -108,4 +115,7 @@ tests/
 
 [Vue composable](https://vuejs.org/guide/reusability/composables.html),
 [Vue 상태 관리](https://vuejs.org/guide/scaling-up/state-management.html).
+[Pinia 스토어 정의](https://pinia.vuejs.org/core-concepts/),
+[컴포넌트 밖 스토어 사용](https://pinia.vuejs.org/core-concepts/outside-component-usage.html),
+[Pinia 테스트](https://pinia.vuejs.org/cookbook/testing.html).
 위 폴더 규격은 Vue의 강제가 아닌 ImHear의 팀 규칙이다.

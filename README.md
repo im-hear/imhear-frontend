@@ -1,6 +1,7 @@
 # imhear-frontend
 
 Vue 3·TypeScript·Vite·Tailwind CSS 기반 모바일 금융 UI입니다.
+공유 상태는 Pinia 4.1.1로 관리합니다. [상태 소유권과 사용 기준](docs/engineering/architecture.md#상태-소유권과-데이터-접근)을 참고하세요.
 Figma의 랜딩·보기 설정·홈·검색·관심·종목 상세·주문 확인·자산·뉴스·알림·에이전트 화면을 구현합니다.
 종목 상세·홈 목록·검색·관심 목록·에이전트 현재가는 **Spring 시세 API**를 조회합니다. 뉴스·공시는 **Spring 뉴스·공시 API**의 수집 자료를 조회합니다. 이메일·비밀번호 가입과 선택 패스키 로그인·복구는 Spring 회원 API와 연결합니다. AI 분석·계좌·주문·체결은 후속입니다. 실제 증권앱의 이용 흐름을 목표로 하며 거래에는 키움 모의계좌를 사용할 예정입니다. 가입 시 개인 자금을 발급하지 않습니다. 키움·KIS 응답을 검증하며, 키움 종목 상세는 SSE로 현재가를 갱신합니다. [키움 상세 연동·실행·검증](docs/kiwoom-stock-detail.md)을 참고하세요.
 [디자인 기준](DESIGN.md)과 [구현 계획/검증 범위](docs/superpowers/plans/2026-12-04-mobile-ui.md)를 참고하세요.
@@ -136,7 +137,15 @@ PWA는 프로덕션 빌드에서 활성화됩니다. 설정의 **앱으로 이�
 - 앱 진입은 `src/main.ts`, 앱 셸은 `src/App.vue`, 라우트는 `src/app/router/index.ts`, 스타일은 `src/assets/styles/main.css`입니다.
 - 공통 UI는 `src/components/common`·`ui`, 기능을 조합하는 앱 셸 UI는 `src/components/layout`, PWA·토스트 상태는 `src/stores`, 공통 fetch는 `src/lib/http.ts`, 도메인 비종속 함수는 `src/utils`에 둡니다.
 - 단위 검사는 `tests/unit`에서 소유 기능의 경로를 반영하며, fixture는 `tests/fixtures/{stock,news}`, Playwright는 `tests/e2e/{app,auth,auth-binding,docker,pwa}`에 둡니다.
-- 기능별 내부에 필요한 폴더만 만들며 빈 폴더·전체 재수출용 index 파일은 추가하지 않습니다. 기존 fetch·Vue 반응형 상태를 유지하고 Pinia·Axios는 도입하지 않았습니다.
+- 기능별 내부에 필요한 폴더만 만들며 빈 폴더·전체 재수출용 index 파일은 추가하지 않습니다. 기존 fetch를 유지하고 공유 상태는 Pinia로 관리합니다. Axios는 도입하지 않았습니다.
+
+## 상태 관리
+
+앱별 Pinia 인스턴스에서 인증 UI·보기 설정·관심 목록·토스트·PWA 표시 상태를 공유합니다. 기능별 스토어는 `features/<기능>/stores`, 공통 스토어는 `src/stores`에 둡니다. 반응형 상태를 분해할 때는 `storeToRefs()`를 사용하며 import 시점에 스토어를 만들지 않습니다.
+
+이메일 인증·로그인·토큰 갱신은 기존 인증 컨트롤러가 담당하고 Pinia에는 표시할 회원 정보와 로그인 상태만 둡니다. Access Token·비밀번호·일회 인증 값은 Pinia 상태/저장/인증 action 인수로 전달하지 않습니다. Refresh Token은 기존 HttpOnly 쿠키를 유지합니다. 영구 저장은 기존 보기 설정·관심 목록에 한정하고 자동 persist 플러그인은 사용하지 않습니다.
+
+페이지 전용 대화·시세 요청과 오디오 실행 자원은 기존 컴포넌트/composable/런타임 수명을 유지합니다. DOM·설치 이벤트·오디오 객체를 스토어로 옮기거나 서버 응답을 여러 스토어에 중복 저장하지 않습니다. Pinia 도입만으로 서버 인증·정합성이나 성능이 개선됐다고 간주하지 않습니다.
 
 뉴스·공시 목록과 이메일 기반 인증은 Spring API와 연결했습니다. 계좌·주문 후속 연동은 Spring API의 권한·초안/멱등성 계약 확정 후 진행합니다.
 브라우저에서 KIS·거래 DB·비밀 키를 직접 사용하지 않습니다.
