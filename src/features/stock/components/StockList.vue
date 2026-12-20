@@ -5,9 +5,14 @@ import { useMarketQuotes } from '@/features/stock/composables/useMarketQuotes'
 import { marketQuoteNarration } from '@/features/stock/utils/quote'
 import type { Stock } from '@/features/stock/types/stock.types'
 import { formatTime, formatWon } from '@/utils/format'
-import { preferences } from '@/features/accessibility/stores/preferences'
-import { watched, toggleWatch } from '@/features/watchlist/stores/watchlist'
+import { usePreferencesStore } from '@/features/accessibility/stores/preferences'
+import { useWatchlistStore } from '@/features/watchlist/stores/watchlist'
+import { storeToRefs } from 'pinia'
 import AppIcon from '@/components/ui/AppIcon.vue'
+const { preferences } = usePreferencesStore()
+const watchlistStore = useWatchlistStore()
+const { watched } = storeToRefs(watchlistStore)
+const { toggleWatch } = watchlistStore
 const props = defineProps<{
   items: Stock[]
   ranked?: boolean

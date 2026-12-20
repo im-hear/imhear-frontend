@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { updatePreferences } from '@/features/accessibility/stores/preferences'
+import { usePreferencesStore } from '@/features/accessibility/stores/preferences'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import OperationHelpButton from '@/features/accessibility/components/OperationHelpButton.vue'
+const { updatePreferences } = usePreferencesStore()
 </script>
 <template>
   <div class="landing page-enter">

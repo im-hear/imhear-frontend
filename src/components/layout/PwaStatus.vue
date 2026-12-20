@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { watch } from 'vue'
-import { pwa } from '@/stores/pwa'
+import { storeToRefs } from 'pinia'
+import { usePwaStore } from '@/stores/pwa'
 import { stopAudio } from '@/features/accessibility/stores/audio'
-const { offline, updateReady, updating, message } = pwa
+const pwa = usePwaStore()
+const { offline, updateReady, updating, message } = storeToRefs(pwa)
 watch(offline, (value) => {
   if (value) stopAudio()
 })

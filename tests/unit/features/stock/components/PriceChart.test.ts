@@ -1,4 +1,5 @@
 import { createApp } from 'vue'
+import { createPinia } from 'pinia'
 import { expect, it } from 'vitest'
 import PriceChart from '@/features/stock/components/PriceChart.vue'
 
@@ -18,6 +19,7 @@ it('keeps missing minutes as time gaps rather than a continuous synthetic line',
       volume: 1,
     })),
   })
+  app.use(createPinia())
   app.mount(host)
   try {
     expect(host.querySelectorAll('.chart-line')).toHaveLength(2)

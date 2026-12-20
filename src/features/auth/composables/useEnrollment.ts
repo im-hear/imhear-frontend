@@ -9,14 +9,16 @@ import {
 import { useRouter } from 'vue-router'
 import { useAuthSession } from '@/features/auth/stores/session'
 import { registerPasskey } from '@/features/auth/utils/webauthn'
-import { authFailure, authSuccess } from '@/features/auth/utils/feedback'
+import { useAuthFeedback } from '@/features/auth/utils/feedback'
 import { AppError } from '@/lib/http'
-import { announceAuth } from '@/features/auth/utils/announce'
+import { useAuthAnnouncement } from '@/features/auth/utils/announce'
 import type { Flow } from '@/features/auth/api/auth'
 export function useEnrollment(
   recovery: Ref<boolean>,
   deviceRecovery: Ref<boolean>,
 ) {
+  const { authFailure, authSuccess } = useAuthFeedback()
+  const announceAuth = useAuthAnnouncement()
   const auth = useAuthSession(),
     router = useRouter()
   const phase = ref<

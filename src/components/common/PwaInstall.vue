@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { pwa } from '@/stores/pwa'
-const { installed, canInstall, installing, offlineReady, message } = pwa
+import { storeToRefs } from 'pinia'
+import { usePwaStore } from '@/stores/pwa'
+const pwa = usePwaStore()
+const { installed, canInstall, installing, offlineReady, message } =
+  storeToRefs(pwa)
 </script>
 <template>
   <section class="panel" aria-labelledby="pwa-install-title">

@@ -3,12 +3,13 @@ import { onMounted, onBeforeUnmount } from 'vue'
 import BaseDialog from '@/components/ui/BaseDialog.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import AudioStopButton from '@/features/accessibility/components/AudioStopButton.vue'
-import { preferences } from '@/features/accessibility/stores/preferences'
+import { usePreferencesStore } from '@/features/accessibility/stores/preferences'
 import {
   audioMessage,
   speak,
   stopAudio,
 } from '@/features/accessibility/stores/audio'
+const { preferences } = usePreferencesStore()
 
 defineProps<{ landing: boolean }>()
 const emit = defineEmits<{ close: [] }>()

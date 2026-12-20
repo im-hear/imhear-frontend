@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import { splitPageNarration } from '@/features/accessibility/utils/pageNarration'
-import { showToast } from '@/stores/toast'
+import type { ToastOptions } from '@/stores/toast'
 import { scheduleTones, type ToneStep } from '@/utils/toneSequence'
 
 export const audioMessage = ref('')
@@ -16,6 +16,20 @@ let oscillator: OscillatorNode | undefined
 let sequence = 0
 let interruptedReading: number | undefined
 let stopRecognition: (() => void) | undefined
+let notify: ((message: string, options?: ToastOptions) => void) | undefined
+
+// The browser has one audio controller; its notifications bind to the owning app.
+export function bindAudioNotifications(
+  handler: (message: string, options?: ToastOptions) => void,
+) {
+  notify = handler
+  return () => {
+    if (notify === handler) notify = undefined
+  }
+}
+function showToast(message: string, options?: ToastOptions) {
+  notify?.(message, options)
+}
 
 export function registerRecognitionStop(stop?: () => void) {
   stopRecognition = stop

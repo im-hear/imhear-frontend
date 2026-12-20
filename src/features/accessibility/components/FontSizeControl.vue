@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import {
-  preferences,
-  updatePreferences,
-} from '@/features/accessibility/stores/preferences'
-import { showToast } from '@/stores/toast'
+import { usePreferencesStore } from '@/features/accessibility/stores/preferences'
+import { useToastStore } from '@/stores/toast'
 import { speak } from '@/features/accessibility/stores/audio'
+const { preferences, updatePreferences } = usePreferencesStore()
+const { showToast } = useToastStore()
 
 const steps = [
   { value: 1, label: '기본', percent: '100' },

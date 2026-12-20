@@ -4,12 +4,11 @@ import AppIcon from '@/components/ui/AppIcon.vue'
 import FontSizeControl from '@/features/accessibility/components/FontSizeControl.vue'
 import SettingChoice from '@/components/ui/SettingChoice.vue'
 import PwaInstall from '@/components/common/PwaInstall.vue'
-import {
-  preferences,
-  updatePreferences,
-} from '@/features/accessibility/stores/preferences'
+import { usePreferencesStore } from '@/features/accessibility/stores/preferences'
 import { stopAudio } from '@/features/accessibility/stores/audio'
-import { showToast } from '@/stores/toast'
+import { useToastStore } from '@/stores/toast'
+const { preferences, updatePreferences } = usePreferencesStore()
+const { showToast } = useToastStore()
 function toggleAudioSetting(key: 'speech' | 'sound') {
   updatePreferences({ [key]: !preferences[key] })
   stopAudio()

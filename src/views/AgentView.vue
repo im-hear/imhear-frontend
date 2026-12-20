@@ -12,8 +12,9 @@ import ThreeDIcon from '@/components/common/ThreeDIcon.vue'
 import VoiceDialog from '@/features/agent/components/VoiceDialog.vue'
 import BrandMark from '@/components/common/BrandMark.vue'
 import { createTripleTap } from '@/utils/tripleTap'
-import { preferences } from '@/features/accessibility/stores/preferences'
+import { usePreferencesStore } from '@/features/accessibility/stores/preferences'
 import { agentVoiceRequest } from '@/features/agent/composables/useAgentShortcut'
+const { preferences } = usePreferencesStore()
 const route = useRoute()
 const { messages, pending, send, stop, reset } = createConversation()
 const question = ref('')

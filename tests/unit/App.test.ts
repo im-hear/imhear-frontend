@@ -1,12 +1,10 @@
 import { createApp, nextTick } from 'vue'
+import { createPinia, disposePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { describe, expect, it } from 'vitest'
 import App from '@/App.vue'
 import { routes } from '@/app/router/index'
-import {
-  preferences,
-  updatePreferences,
-} from '@/features/accessibility/stores/preferences'
+import { usePreferencesStore } from '@/features/accessibility/stores/preferences'
 
 describe('application bootstrap', () => {
   it('changes exploration mode without changing contrast or losing the home snapshot', async () => {
@@ -29,11 +27,14 @@ describe('application bootstrap', () => {
         else Reflect.deleteProperty(HTMLDialogElement.prototype, method)
       }
     })
+    const pinia = createPinia()
+    const { preferences, updatePreferences } = usePreferencesStore(pinia)
     updatePreferences({ mode: 'large', theme: 'dark' })
     const host = document.createElement('div')
     document.body.append(host)
     const router = createRouter({ history: createMemoryHistory(), routes })
     const app = createApp(App)
+    app.use(pinia)
     app.use(router)
     await router.push('/home')
     await router.isReady()
@@ -58,6 +59,7 @@ describe('application bootstrap', () => {
       host.remove()
       updatePreferences({ mode: 'large', theme: 'default' })
       restoreDialog.forEach((restore) => restore())
+      disposePinia(pinia)
     }
   })
 })

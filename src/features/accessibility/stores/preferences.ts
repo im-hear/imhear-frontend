@@ -1,4 +1,5 @@
-import { reactive, readonly } from 'vue'
+import { reactive } from 'vue'
+import { defineStore } from 'pinia'
 
 export type Preferences = {
   mode: 'large' | 'voice'
@@ -69,13 +70,15 @@ function initial(): Preferences {
     return { ...defaults }
   }
 }
-const state = reactive<Preferences>(initial())
-export const preferences = readonly(state)
-export function updatePreferences(value: Partial<Preferences>) {
-  Object.assign(state, value)
-  try {
-    localStorage.setItem(key, JSON.stringify(state))
-  } catch {
-    /* Settings still work for this visit in private/restricted storage. */
+export const usePreferencesStore = defineStore('preferences', () => {
+  const preferences = reactive<Preferences>(initial())
+  function updatePreferences(value: Partial<Preferences>) {
+    Object.assign(preferences, value)
+    try {
+      localStorage.setItem(key, JSON.stringify(preferences))
+    } catch {
+      /* Settings still work for this visit in private/restricted storage. */
+    }
   }
-}
+  return { preferences, updatePreferences }
+})
