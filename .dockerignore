@@ -1,9 +1,15 @@
 .git
 node_modules
-dist
 coverage
 test-results
+test-results-pwa
 playwright-report
 .impeccable
 .env
 .env.*
+var
+.superpowers
+.auth-peer
+
+test-results-auth-docker/
+test-results-auth-binding/

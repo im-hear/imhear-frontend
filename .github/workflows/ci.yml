@@ -4,30 +4,137 @@ on:
     branches: [main, develop]
   pull_request:
     branches: [main, develop]
+  workflow_dispatch:
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
-  check:
+  scope:
+    runs-on: ubuntu-latest
+    outputs:
+      mode: ${{ steps.select.outputs.mode }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: python3 -m unittest discover -s .github -p test_ci_scope.py
+      - id: select
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 .github/ci_scope.py
+  quality:
+    needs: scope
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
       - run: npm audit --audit-level=moderate
+        if: needs.scope.outputs.mode != 'docs'
       - run: npm run lint
+        if: needs.scope.outputs.mode != 'docs'
       - run: npm run format:check
       - run: npm test
+        if: needs.scope.outputs.mode != 'docs'
+      - run: npm run test:ci-tools
+        if: needs.scope.outputs.mode != 'docs'
       - run: npm run build
+        if: needs.scope.outputs.mode != 'docs'
       - run: npx playwright install --with-deps chromium
+        if: github.event_name != 'pull_request' && needs.scope.outputs.mode == 'full'
       - run: npm run test:e2e
-      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request' && needs.scope.outputs.mode == 'full'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: failure()
         with:
           name: browser-test-results
-          path: test-results/
+          path: |
+            test-results/
+            test-results-pwa/
           retention-days: 7
-      - run: docker build -t imhear-frontend:ci .
+      - name: Preserve the verified frontend build
+        if: needs.scope.outputs.mode == 'full'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: verified-frontend-dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+  auth-regression:
+    needs: [scope, quality]
+    if: needs.scope.outputs.mode == 'full'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Read reviewed peer revision
+        id: peer
+        shell: bash
+        run: |
+          revision=$(cat .github/auth-peer-revision)
+          [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: im-hear/imhear-backend
+          ref: ${{ steps.peer.outputs.revision }}
+          path: .auth-peer
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: ./.node-version
+          cache: npm
+          cache-dependency-path: ./package-lock.json
+      - run: npm ci
+        working-directory: .
+      - run: npm run test:ci-tools
+        working-directory: .
+      - run: npx playwright install --with-deps chromium
+        working-directory: .
+      - name: Restore the verified frontend build
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: verified-frontend-dist
+          path: dist/
+      - name: Assemble the verified frontend runtime
+        run: docker build --target ci-runtime --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" -t imhear-frontend:ci .
+      - name: Test built Nginx Spring authentication and shared-cookie tabs
+        env:
+          AUTH_CI_FRONTEND_IMAGE: imhear-frontend:ci
+        run: node tools/run-auth-ci.mjs . .auth-peer
+      - name: Check offline and private-cache policy on the verified build
+        run: npm run test:pwa
+      # Export no mail, keys, raw network trace or DOM snapshots.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: authentication-gate-summary
+          path: ./var/auth-ci/summary.json
+          if-no-files-found: error
+          retention-days: 7
+  check:
+    if: always()
+    needs: [scope, quality, auth-regression]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Require all selected checks
+        env:
+          SCOPE_RESULT: ${{ needs.scope.result }}
+          MODE: ${{ needs.scope.outputs.mode }}
+          QUALITY_RESULT: ${{ needs.quality.result }}
+          AUTH_RESULT: ${{ needs.auth-regression.result }}
+        run: python3 .github/ci_scope.py --check

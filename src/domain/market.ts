@@ -12,6 +12,7 @@ export type Stock = {
   sample: true
 }
 export type Candle = {
+  status?: 'provisional'
   time: string
   open: number
   high: number
@@ -159,7 +160,7 @@ export const news: NewsItem[] = [
     category: '투자 기초',
     minutes: '2분 읽기',
     summary:
-      '기업이 발표하는 공시에서는 매출과 영업이익, 비교 기간을 함께 읽어보세요. 추정치와 확정치를 구분하고 실제 원문을 확인하는 습관이 중요해요. 현재는 공시 수집 서버가 연결되지 않은 화면 예시예요.',
+      '기업이 발표하는 공시에서는 매출과 영업이익, 비교 기간을 함께 읽어보세요. 추정치와 확정치를 구분하고 실제 원문을 확인하는 습관이 중요해요. 공시 원문을 읽는 연습을 위한 교육용 예시예요.',
   },
   {
     id: 'market',

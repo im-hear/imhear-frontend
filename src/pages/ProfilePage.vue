@@ -1,9 +1,38 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { useAuthSession } from '../features/auth/model/session'
+import { authMessage } from '../features/auth/model/messages'
 import AppIcon from '../components/AppIcon.vue'
 import ThreeDIcon from '../components/ThreeDIcon.vue'
 import { preferences } from '../composables/preferences'
 
+const auth = useAuthSession()
+const member = computed(() => auth.state.member)
+const error = ref(''),
+  busy = ref(false),
+  logoutFailed = ref(false)
+onMounted(async () => {
+  try {
+    await auth.restore()
+    await auth.loadMember()
+  } catch (cause) {
+    error.value = authMessage(cause)
+  }
+})
+async function logout() {
+  if (busy.value) return
+  busy.value = true
+  error.value = ''
+  logoutFailed.value = false
+  try {
+    await auth.logout()
+  } catch (cause) {
+    logoutFailed.value = true
+    error.value = authMessage(cause)
+  } finally {
+    busy.value = false
+  }
+}
 const viewingSummary = computed(
   () =>
     `${preferences.mode === 'voice' ? '음성 모드' : '큰 글씨 모드'} · 글자 ${Math.round(preferences.fontScale * 100)}%`,
@@ -18,7 +47,7 @@ const investmentLinks = [
   {
     to: '/assets',
     icon: 'Wallet',
-    title: '내 모의자산',
+    title: '내 자산',
     note: '자산과 보유 종목 살펴보기',
   },
   {
@@ -31,7 +60,7 @@ const investmentLinks = [
     to: '/orders',
     icon: 'ChartNoAxesCombined',
     title: '주문·체결 내역',
-    note: '모의투자 기록 확인하기',
+    note: '주문·체결 내역 확인하기',
   },
 ] as const
 </script>
@@ -39,7 +68,6 @@ const investmentLinks = [
   <div class="page profile-page page-enter">
     <div class="page-heading">
       <h1>내 프로필</h1>
-      <p>계정과 이용 환경을 한곳에서 관리해요.</p>
     </div>
     <section
       class="panel profile-overview"
@@ -48,11 +76,18 @@ const investmentLinks = [
       <div class="profile-identity">
         <ThreeDIcon kind="profile" :size="112" />
         <div>
-          <p class="section-caption">아직 로그인하지 않았어요</p>
-          <h2 id="profile-account-title">나의 투자 연습을<br />이어가세요</h2>
+          <p class="section-caption">
+            {{ member ? '로그인했어요' : '아직 로그인하지 않았어요' }}
+          </p>
+          <h2 id="profile-account-title">
+            <template v-if="member">{{ member.displayName }}님</template
+            ><template v-else>로그인하고<br />내 계좌를 확인하세요</template>
+          </h2>
         </div>
       </div>
-      <div class="profile-actions">
+      <p v-if="member" data-read-exclude>{{ member.email }}</p>
+      <p v-if="error" class="error-text" role="alert">{{ error }}</p>
+      <div v-if="!member" class="profile-actions">
         <RouterLink to="/login" class="button button-primary"
           >로그인하기</RouterLink
         >
@@ -60,7 +95,27 @@ const investmentLinks = [
           >회원가입</RouterLink
         >
       </div>
+      <button
+        v-if="member || logoutFailed"
+        class="button button-secondary full-width"
+        :disabled="busy"
+        @click="logout"
+      >
+        {{
+          busy
+            ? '로그아웃하고 있어요'
+            : logoutFailed
+              ? '로그아웃 다시 시도'
+              : '로그아웃'
+        }}
+      </button>
     </section>
+    <RouterLink
+      v-if="member"
+      to="/security"
+      class="button button-secondary full-width"
+      >로그인·복구 관리</RouterLink
+    >
     <section
       class="panel profile-links"
       aria-labelledby="profile-investment-title"
@@ -103,12 +158,5 @@ const investmentLinks = [
         <AppIcon name="ChevronRight" :size="20" />
       </RouterLink>
     </section>
-    <div class="quiet-note profile-note">
-      <AppIcon name="ShieldCheck" :size="22" />
-      <p>
-        보기 설정은 이 기기에 저장돼요. 현재 인증 서버는 연결 전이며, 자산과
-        주문 내역은 예시예요.
-      </p>
-    </div>
   </div>
 </template>

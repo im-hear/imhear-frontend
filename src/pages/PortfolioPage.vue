@@ -5,8 +5,7 @@ import AppIcon from '../components/AppIcon.vue'
 <template>
   <div class="page page-enter">
     <div class="page-heading">
-      <h1>내 모의자산</h1>
-      <p>KIS 모의계좌의 자산과 주문 내역을 확인하는 곳이에요.</p>
+      <h1>내 자산</h1>
     </div>
     <AccountConnection />
     <RouterLink class="setting-link panel" to="/orders"

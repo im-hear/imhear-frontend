@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { preferences, updatePreferences } from '../composables/preferences'
 import OperationHelpButton from './OperationHelpButton.vue'
+import AppIcon from './AppIcon.vue'
 </script>
 <template>
   <div class="mode-switch" role="group" aria-label="이용 모드">
@@ -10,7 +11,8 @@ import OperationHelpButton from './OperationHelpButton.vue'
         :aria-pressed="preferences.mode === 'large'"
         @click="updatePreferences({ mode: 'large' })"
       >
-        큰 글씨 모드
+        <span>큰 글씨 모드</span
+        ><AppIcon name="Check" :size="16" class="choice-check" />
       </button>
     </div>
     <div class="mode-voice-choice mode-voice-choice--voice">
@@ -19,8 +21,10 @@ import OperationHelpButton from './OperationHelpButton.vue'
         :aria-pressed="preferences.mode === 'voice'"
         @click="updatePreferences({ mode: 'voice' })"
       >
-        음성 모드</button
-      ><OperationHelpButton />
+        <span>음성 모드</span
+        ><AppIcon name="Check" :size="16" class="choice-check" />
+      </button>
     </div>
+    <OperationHelpButton />
   </div>
 </template>

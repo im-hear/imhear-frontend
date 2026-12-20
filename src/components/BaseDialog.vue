@@ -53,6 +53,9 @@ onBeforeUnmount(() => {
         <AppIcon name="X" />
       </button>
     </header>
-    <slot />
+    <div class="dialog-content"><slot /></div>
+    <footer v-if="$slots.actions" class="dialog-actions">
+      <slot name="actions" />
+    </footer>
   </dialog>
 </template>

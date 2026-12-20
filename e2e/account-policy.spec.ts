@@ -9,27 +9,34 @@ test.beforeEach(async ({ page }) => {
   })
 })
 
-test('signup does not issue personal funds or grant shared account access', async ({
+test('email verification does not issue funds or grant shared account access', async ({
   page,
 }) => {
+  const sent: unknown[] = []
+  await page.route('**/api/v1/auth/passkeys/flow', (route) =>
+    route.fulfill({ status: 400, json: { code: 'PASSKEY_FLOW_EXPIRED' } }),
+  )
+  await page.route('**/api/v1/auth/csrf', (route) =>
+    route.fulfill({ json: { headerName: 'X-CSRF-TOKEN', token: 'test-csrf' } }),
+  )
+  await page.route('**/api/v1/auth/passkeys/email', (route) => {
+    sent.push(route.request().postDataJSON())
+    return route.fulfill({ status: 202, body: '' })
+  })
   await page.goto('/signup')
   await expect(
     page.getByRole('group', { name: '시작할 모의투자 자금' }),
   ).toHaveCount(0)
-  await expect(
-    page.getByText('가입만으로 공유 계좌의 조회·주문 권한이 생기지 않아요.'),
-  ).toBeVisible()
+  await expect(page.locator('input[type="password"]')).toHaveCount(0)
   await page.getByLabel('이메일', { exact: true }).fill('demo@example.test')
-  await page.getByLabel('비밀번호', { exact: true }).fill('PrivatePassword!')
   await page
-    .getByLabel('비밀번호 확인', { exact: true })
-    .fill('PrivatePassword!')
-  await page
-    .getByRole('button', { name: '이메일로 가입하기', exact: true })
+    .getByRole('button', { name: '이메일 확인하기', exact: true })
     .click()
-  await expect(page.locator('.auth-status')).toContainText(
-    '입력 내용은 전송하거나 저장하지 않았어요',
-  )
+  await expect(
+    page.getByRole('heading', { name: '메일을 확인해 주세요' }),
+  ).toBeVisible()
+  expect(sent).toEqual([{ email: 'demo@example.test', purpose: 'SIGNUP' }])
+  await expect(page).toHaveURL(/\/signup$/)
 })
 
 test('unconnected account never renders invented balances or holdings', async ({
@@ -37,13 +44,18 @@ test('unconnected account never renders invented balances or holdings', async ({
 }) => {
   for (const path of ['/home', '/assets']) {
     await page.goto(path)
-    await expect(
-      page.getByRole('heading', { name: 'KIS 모의계좌 연결 준비 중' }),
-    ).toBeVisible()
+    await expect(page.locator('#account-connection-title')).toBeVisible()
     await expect(page.locator('main')).not.toContainText('927,700')
     await expect(page.locator('main')).not.toContainText('1,000,000')
     await expect(page.locator('main')).toContainText(
-      '잔액과 보유 종목은 계좌 연결 후 확인할 수 있어요.',
+      '계좌 이용 전 간편인증을 등록해 주세요.',
     )
+    await expect(page.locator('.account-card')).toContainText(
+      '키움 공유 모의계좌',
+    )
+    await expect(
+      page.getByRole('link', { name: '간편인증 설정', exact: true }),
+    ).toHaveAttribute('href', '/security')
+    await expect(page.locator('main')).not.toContainText('KIS 모의계좌')
   }
 })

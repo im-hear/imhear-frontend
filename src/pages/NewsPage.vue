@@ -1,59 +1,94 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { news } from '../domain/market'
 import ThreeDIcon from '../components/ThreeDIcon.vue'
 import AppIcon from '../components/AppIcon.vue'
-const route = useRoute()
-const tab = ref('투자 이야기')
+import DocumentFeed from '../components/DocumentFeed.vue'
+import CompanySearch from '../components/CompanySearch.vue'
+const route = useRoute(),
+  router = useRouter()
 const article = computed(() => news.find((item) => item.id === route.params.id))
+const symbol = computed(() =>
+  typeof route.query.symbol === 'string' ? route.query.symbol : '005930',
+)
+const feed = ref<InstanceType<typeof DocumentFeed> | null>(null)
+const tab = computed(() =>
+  route.query.type === 'disclosures'
+    ? 'disclosures'
+    : route.query.type === 'stories'
+      ? 'stories'
+      : 'news',
+)
+const choices = [
+  { id: 'news', name: '뉴스' },
+  { id: 'disclosures', name: '공시' },
+  { id: 'stories', name: '투자 이야기' },
+]
+function selectTab(type: string) {
+  void router.push({ path: '/news', query: { symbol: symbol.value, type } })
+}
+function selectCompany(company: { symbol: string }) {
+  const code = company.symbol
+  if (!/^[0-9A-Z]{6}$/.test(code)) return
+  if (code === symbol.value && tab.value !== 'stories')
+    void feed.value?.refresh()
+  void router.push({
+    path: '/news',
+    query: { symbol: code, type: tab.value === 'stories' ? 'news' : tab.value },
+  })
+}
 </script>
 <template>
   <div class="page page-enter">
-    <template v-if="route.name === 'article' && article"
-      ><RouterLink to="/news" class="back-link"
+    <template v-if="route.name === 'article' && article">
+      <RouterLink to="/news" class="back-link"
         ><AppIcon name="ArrowLeft" :size="20" />목록으로</RouterLink
       >
       <article class="panel article-detail">
         <span class="badge">교육용 예시 · {{ article.category }}</span>
         <h1>{{ article.title }}</h1>
-        <p class="section-caption">ImHear 화면 예시 · {{ article.minutes }}</p>
+        <p class="section-caption">{{ article.minutes }}</p>
         <ThreeDIcon kind="news" :size="168" />
         <p class="article-body">{{ article.summary }}</p>
         <div class="status-notice">
           <AppIcon name="CircleHelp" />
-          <p>
-            실제 발행된 뉴스·공시가 아니에요. 원문과 AI 요약은 데이터 연결 후
-            제공해요.
-          </p>
+          <p>실제 뉴스·공시가 아닌 화면 예시예요.</p>
         </div>
-      </article></template
-    ><template v-else-if="route.name === 'article'"
-      ><h1>자료를 찾을 수 없어요</h1>
-      <RouterLink to="/news" class="text-button"
-        >목록으로 돌아가기</RouterLink
-      ></template
-    ><template v-else
-      ><div class="page-heading">
-        <h1>뉴스·공시</h1>
-        <p>종목의 흐름을 이해하는 데 필요한 이야기</p>
-      </div>
+      </article>
+    </template>
+    <template v-else-if="route.name === 'article'">
+      <h1>자료를 찾을 수 없어요</h1>
+      <RouterLink to="/news" class="text-button">목록으로 돌아가기</RouterLink>
+    </template>
+    <template v-else>
+      <div class="page-heading"><h1>뉴스·공시</h1></div>
       <div class="underline-tabs" role="group" aria-label="자료 종류">
         <button
-          v-for="item in ['투자 이야기', '뉴스', '공시']"
-          :key="item"
-          :aria-pressed="tab === item"
-          @click="tab = item"
+          v-for="choice in choices"
+          :key="choice.id"
+          :aria-pressed="tab === choice.id"
+          @click="selectTab(choice.id)"
         >
-          {{ item }}
+          {{ choice.name }}
         </button>
       </div>
-      <section v-if="tab === '투자 이야기'" class="panel">
+      <template v-if="tab !== 'stories'">
+        <CompanySearch
+          :symbol="symbol"
+          :context="route.fullPath"
+          @select="selectCompany"
+        />
+        <div class="panel">
+          <DocumentFeed ref="feed" :symbol="symbol" :kind="tab" />
+        </div>
+      </template>
+      <section v-else class="panel">
         <div class="news-intro">
           <ThreeDIcon kind="news" :size="100" />
           <div>
-            <h2>오늘은 하나씩 알아가요</h2>
-            <p>쉽게 읽는 투자 기초 · 교육용 예시</p>
+            <h2>투자 기초</h2>
+            <p>예시 콘텐츠</p>
           </div>
         </div>
         <RouterLink
@@ -61,27 +96,16 @@ const article = computed(() => news.find((item) => item.id === route.params.id))
           :key="item.id"
           :to="`/news/${item.id}`"
           class="article-row"
-          ><div>
+        >
+          <div>
             <span class="section-caption"
               >{{ item.category }} · {{ item.minutes }}</span
             >
             <h3>{{ item.title }}</h3>
-            <span class="section-caption">화면 예시</span>
           </div>
-          <AppIcon name="ChevronRight"
-        /></RouterLink>
+          <AppIcon name="ChevronRight" />
+        </RouterLink>
       </section>
-      <section v-else class="panel empty-state">
-        <ThreeDIcon kind="news" :size="144" />
-        <h2>{{ tab }} 연결을 준비하고 있어요</h2>
-        <p>
-          출처와 공개 시각이 확인된 자료를 제공할 예정이에요. 아직 수집된 실제
-          자료는 없어요.
-        </p>
-        <button class="button button-secondary" @click="tab = '투자 이야기'">
-          투자 이야기 살펴보기
-        </button>
-      </section></template
-    >
+    </template>
   </div>
 </template>

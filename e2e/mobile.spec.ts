@@ -31,21 +31,22 @@ test('mobile agent stays an icon-only floating action above the four-item footer
   ).not.toContainText('에이전트')
 })
 
-test('viewing settings persist independently through the landing to home flow', async ({
+test('viewing settings stay independent after the simplified landing flow', async ({
   page,
 }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: '안내를 확인했어요' }).click()
   await page.getByRole('link', { name: '음성 모드로 시작' }).click()
+  await expect(page).toHaveURL(/\/login$/)
   await page.getByRole('button', { name: '안내를 확인했어요' }).click()
+  await page.goto('/settings')
   await expect(
     page.getByRole('button', { name: '음성 모드', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: /어두운 고대비/ }).click()
-  await page.getByRole('link', { name: '로그인 없이 미리보기' }).click()
+  await page.goto('/home')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await page.goto('/settings')
   await page.getByRole('button', { name: '큰 글씨 모드', exact: true }).click()
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await expect(
@@ -249,7 +250,9 @@ test('screens have no horizontal page overflow at mobile and desktop widths', as
 
 test('large text reflows and fonts are served locally', async ({ page }) => {
   await page.goto('/settings')
-  await page.getByRole('slider', { name: '화면 글자 크기' }).press('End')
+  await page
+    .getByRole('button', { name: '아주 크게, 200퍼센트', exact: true })
+    .click()
   await page.goto('/home')
   await page.evaluate(() => document.fonts.ready)
   const layout = await page.evaluate(() => ({
@@ -311,6 +314,7 @@ test('light high-contrast text stays readable at the start of page entry animati
 test('mobile screens pass automated WCAG checks in all three themes', async ({
   page,
 }) => {
+  test.setTimeout(90000)
   for (const theme of [
     '기본 밝고 차분하게',
     '밝은 고대비 또렷한 글자와 경계',

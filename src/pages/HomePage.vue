@@ -120,3 +120,29 @@ import AppIcon from '../components/AppIcon.vue'
     </div>
   </div>
 </template>
+
+<style scoped>
+/* Keep the develop home controls while settings retain the new selection style. */
+.home-page :deep(.mode-voice-choice > button:not(.mode-help-button)) {
+  display: block;
+  transition: background 180ms ease;
+}
+.home-page :deep(.mode-voice-choice > button[aria-pressed='true']) {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: transparent;
+  box-shadow: 0 2px 5px rgb(20 37 61 / 9%);
+}
+:global(:root[data-theme='light'])
+  .home-page
+  :deep(.mode-voice-choice > button[aria-pressed='true']),
+:global(:root[data-theme='dark'])
+  .home-page
+  :deep(.mode-voice-choice > button[aria-pressed='true']) {
+  border-color: var(--control-line);
+  box-shadow: 0 2px 5px rgb(20 37 61 / 9%);
+}
+.home-page :deep(.choice-check) {
+  display: none;
+}
+</style>

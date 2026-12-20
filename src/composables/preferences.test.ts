@@ -23,9 +23,9 @@ describe('persistent viewing preferences', () => {
       speech: false,
       sound: true,
       tripleTap: true,
+      agentShortcut: true,
       screenReader: false,
-      assistedNavigation: false,
-      autoHelp: true,
+      voiceHelpSeen: false,
       focusSpeech: true,
     })
   })
@@ -53,19 +53,21 @@ describe('persistent viewing preferences', () => {
     expect(value.speech).toBe(true)
     expect(value.sound).toBe(false)
   })
-  it('keeps screen reader, assisted navigation and automatic help as independent choices', () => {
+  it('keeps screen reader and first voice guidance state while ignoring retired settings', () => {
     const value = readPreferences({
       getItem: () =>
         JSON.stringify({
           screenReader: true,
           assistedNavigation: true,
           autoHelp: false,
+          voiceHelpSeen: true,
           speech: false,
         }),
     })
     expect(value.screenReader).toBe(true)
-    expect(value.assistedNavigation).toBe(true)
-    expect(value.autoHelp).toBe(false)
+    expect(value.voiceHelpSeen).toBe(true)
+    expect(value).not.toHaveProperty('assistedNavigation')
+    expect(value).not.toHaveProperty('autoHelp')
     expect(value.speech).toBe(false)
     const invalid = readPreferences({
       getItem: () =>
@@ -73,11 +75,11 @@ describe('persistent viewing preferences', () => {
           screenReader: 'true',
           assistedNavigation: 1,
           autoHelp: 'false',
+          voiceHelpSeen: 'true',
         }),
     })
     expect(invalid.screenReader).toBe(false)
-    expect(invalid.assistedNavigation).toBe(false)
-    expect(invalid.autoHelp).toBe(true)
+    expect(invalid.voiceHelpSeen).toBe(false)
     expect(
       readPreferences({
         getItem: () =>
