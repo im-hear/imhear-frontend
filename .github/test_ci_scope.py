@@ -7,17 +7,23 @@ from unittest.mock import patch
 
 from ci_scope import REPOSITORY, check_results, plan, select
 
-FAST = "src/pages/NewsPage.vue"
+FAST = "src/views/NewsView.vue"
 RISK = [
-    "src/features/auth/model/session.ts",
-    "src/pages/AuthPage.vue",
-    "src/shared/api/http.ts",
+    "src/features/auth/stores/session.ts",
+    "src/features/auth/utils/emailLink.ts",
+    "tests/unit/features/auth/stores/session.test.ts",
+    "tests/unit/features/auth/api/auth.test.ts",
+    "tests/fixtures/stock/fixtures.ts",
+    "src/stores/pwa.ts",
+    "src/utils/toneSequence.ts",
+    "src/views/AuthView.vue",
+    "src/lib/http.ts",
     "src/App.vue",
-    "src/router.ts",
-    "src/style.css",
-    "src/components/BaseDialog.vue",
+    "src/app/router/index.ts",
+    "src/assets/styles/main.css",
+    "src/components/ui/BaseDialog.vue",
     "nginx.conf",
-    "e2e-auth-binding/multitab.spec.ts",
+    "tests/e2e/auth-binding/multitab.spec.ts",
 ]
 
 
@@ -91,6 +97,21 @@ class ScopeTests(unittest.TestCase):
         ]:
             with self.subTest(path=path):
                 self.assertEqual(select([*docs, FAST, path]), "full")
+
+    def test_moved_public_read_and_unit_paths_keep_fast_checks(self):
+        for path in (
+            "src/features/stock/api/market.api.ts",
+            "src/features/news/components/DocumentFeed.vue",
+            "src/views/StockView.vue",
+            "src/views/MarketView.vue",
+            "tests/unit/features/stock/utils/chartTrend.test.ts",
+            "tests/unit/features/news/api/documents.contract.test.ts",
+            "tests/unit/features/agent/stores/conversation.test.ts",
+            "tests/unit/features/accessibility/stores/preferences.test.ts",
+            "tests/e2e/app/chart-guidance.spec.ts",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(select([path]), "fast")
 
     @patch("ci_scope.git")
     def test_real_merge_and_safe_fallback(self, mocked):

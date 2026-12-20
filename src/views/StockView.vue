@@ -1,0 +1,461 @@
+<script setup lang="ts">
+import { computed, ref, watch, onBeforeUnmount } from 'vue'
+import { isRestQuote, providerName } from '@/features/stock/api/market.api'
+import { useRoute } from 'vue-router'
+import { findStock } from '@/features/stock/utils/stockCatalog'
+import { formatWon, formatTime } from '@/utils/format'
+import { watched, toggleWatch } from '@/features/watchlist/stores/watchlist'
+import {
+  speak,
+  stopAudio,
+  stopAudioWithFeedback,
+  playTone,
+  enableLiveSound,
+  liveSoundArmed,
+} from '@/features/accessibility/stores/audio'
+import {
+  preferences,
+  updatePreferences,
+} from '@/features/accessibility/stores/preferences'
+import { showToast } from '@/stores/toast'
+import { chartTrend, livePriceChange } from '@/features/stock/utils/chartTrend'
+import { useStockMarket } from '@/features/stock/composables/useStockMarket'
+import { compactMarketQuoteNarration } from '@/features/stock/utils/quote'
+import AppIcon from '@/components/ui/AppIcon.vue'
+import PriceChart from '@/features/stock/components/PriceChart.vue'
+import DocumentFeed from '@/features/news/components/DocumentFeed.vue'
+import type { DocumentKind } from '@/features/news/api/documents.api'
+
+const route = useRoute()
+const symbol = computed(() => String(route.params.symbol))
+const stock = computed(
+  () =>
+    findStock(symbol.value) ?? {
+      symbol: symbol.value,
+      name: `종목 ${symbol.value}`,
+      initial: 'KRX',
+      color: '#14253D',
+      market: 'KRX',
+    },
+)
+const {
+  quote,
+  chart,
+  period,
+  loading,
+  refreshing,
+  error,
+  chartLoading,
+  chartError,
+  refresh,
+  connection,
+  reconnect,
+} = useStockMarket(symbol)
+const tab = ref('차트')
+const documentKind = ref<DocumentKind>('news')
+const trend = computed(() =>
+  chartTrend(chart.value, stock.value.name, period.value),
+)
+function readTrend() {
+  speak(trend.value, {
+    title: '수집 구간 경향 읽기',
+    message: '수집된 구간의 경향과 이력 범위를 읽고 있어요.',
+  })
+}
+async function toggleLiveSound() {
+  if (liveSoundArmed.value) {
+    stopAudio()
+    return
+  }
+  updatePreferences({ sound: true })
+  if (await enableLiveSound())
+    showToast(
+      '새로운 유효 체결 시세의 상승·하락을 소리로 알려드려요. 첫 값·보합·지연·REST 조회값에는 소리가 나지 않아요.',
+      { title: '시세 변화음 켜짐', icon: 'Volume2' },
+    )
+}
+watch(quote, (next, previous) => {
+  if (next && !error.value && preferences.sound && liveSoundArmed.value)
+    void playTone(livePriceChange(previous, next), true)
+})
+watch(
+  () => preferences.sound,
+  (enabled) => {
+    if (!enabled) stopAudio()
+  },
+)
+onBeforeUnmount(stopAudio)
+watch(symbol, stopAudio, { flush: 'sync' })
+const connectionLabel = computed(
+  () =>
+    ({
+      idle: '현재가 조회',
+      connecting: '실시간 시세 연결 중',
+      connected: '실시간 연결됨',
+      reconnecting: '실시간 시세에 다시 연결하고 있어요',
+      failed: '실시간 연결을 복구하지 못했어요',
+    })[connection.value],
+)
+function retryStream() {
+  stopAudio()
+  reconnect()
+  void refresh(true)
+}
+const candles = computed(
+  () =>
+    chart.value?.bars.map((b) => ({
+      time: b.start,
+      status: b.status,
+      open: Number(b.open),
+      high: Number(b.high),
+      low: Number(b.low),
+      close: Number(b.close),
+      volume: b.volume,
+    })) ?? [],
+)
+const date = computed(() =>
+  quote.value
+    ? new Intl.DateTimeFormat('ko-KR', {
+        timeZone: 'Asia/Seoul',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+      }).format(new Date(quote.value.asOf ?? quote.value.receivedAt))
+    : '',
+)
+const statusLabel = computed(
+  () =>
+    error.value ||
+    (loading.value
+      ? '시세를 확인하고 있어요'
+      : quote.value?.status === 'unverified'
+        ? `${providerName(quote.value.source)} 조회 시세 · 체결 기준 시각 미제공`
+        : quote.value?.status === 'stale'
+          ? '시세 업데이트가 지연되고 있어요'
+          : quote.value?.status === 'future'
+            ? '시세 기준 시각을 확인해주세요'
+            : quote.value?.sample
+              ? '파이프라인 예시 데이터예요'
+              : '최근 수신 시세'),
+)
+function readQuote() {
+  const snapshot = quote.value
+  speak(compactMarketQuoteNarration(snapshot, stock.value.name, error.value), {
+    title: '현재가 읽기',
+    message: `${stock.value.name}의 시세와 기준 시각을 읽고 있어요.`,
+  })
+}
+function selectPeriod(value: string) {
+  stopAudio()
+  period.value = value
+}
+function refreshQuote() {
+  stopAudio()
+  void refresh(true)
+}
+</script>
+
+<template>
+  <div v-if="/^\d{6}$/.test(symbol)" class="page stock-page page-enter">
+    <RouterLink to="/search" class="back-link"
+      ><AppIcon name="ArrowLeft" :size="20" />종목 목록</RouterLink
+    >
+    <section class="panel stock-summary" :aria-busy="loading">
+      <div class="section-heading">
+        <div class="stock-title">
+          <span
+            class="company-mark"
+            :style="{ backgroundColor: stock.color }"
+            aria-hidden="true"
+            >{{ stock.initial }}</span
+          >
+          <div>
+            <h1>{{ stock.name }}</h1>
+            <span class="section-caption"
+              >{{ symbol }} · {{ stock.market }}</span
+            >
+          </div>
+        </div>
+        <button
+          class="icon-button watch-button"
+          :class="{ selected: watched.includes(symbol) }"
+          :aria-label="`${stock.name} 관심 종목 ${watched.includes(symbol) ? '해제' : '추가'}`"
+          :aria-pressed="watched.includes(symbol)"
+          @click="toggleWatch(symbol)"
+        >
+          <AppIcon name="Star" />
+        </button>
+      </div>
+      <template v-if="quote">
+        <p class="stock-price numeric">{{ formatWon(quote.price) }}</p>
+        <p class="section-caption">
+          전일 대비 등락 정보는 아직 연결되지 않았어요.
+        </p>
+        <p class="section-caption" data-testid="quote-source-time">
+          {{
+            quote.sample
+              ? '예시 데이터'
+              : isRestQuote(quote)
+                ? `${providerName(quote.source)} 현재가 조회 · 조회 시각`
+                : `${providerName(quote.source)} 수집 시세`
+          }}
+          · {{ date }}
+          {{ formatTime(quote.asOf ?? quote.receivedAt) }}
+        </p>
+      </template>
+      <p v-else class="quote-loading">
+        {{
+          loading ? '시세를 확인하고 있어요…' : '확인할 수 있는 시세가 없어요'
+        }}
+      </p>
+      <div class="quote-actions">
+        <button
+          class="text-button"
+          :aria-pressed="liveSoundArmed"
+          @click="toggleLiveSound"
+        >
+          <AppIcon name="Volume2" :size="19" />시세 변화음
+          {{ liveSoundArmed ? '켜짐' : '시작' }}
+        </button>
+        <button class="text-button" @click="readQuote">
+          <AppIcon name="Volume2" :size="19" />현재가 읽기
+        </button>
+        <button class="text-button" @click="stopAudioWithFeedback">
+          소리 중지
+        </button>
+        <button
+          class="text-button"
+          :disabled="refreshing"
+          @click="refreshQuote"
+        >
+          <AppIcon name="RefreshCw" :size="18" />{{
+            refreshing ? '확인 중' : '시세 다시 확인'
+          }}
+        </button>
+      </div>
+    </section>
+    <section
+      v-if="connection !== 'idle'"
+      class="status-notice"
+      aria-label="시세 연결 상태"
+    >
+      <AppIcon name="RefreshCw" />
+      <div>
+        <p role="status" data-testid="quote-connection">
+          {{ connectionLabel }}
+        </p>
+        <p>
+          연결 상태와 시세 기준 시각은 달라요. 아래 시세 상태를 함께
+          확인해주세요.
+        </p>
+        <button
+          v-if="connection === 'failed'"
+          class="text-button"
+          @click="retryStream"
+        >
+          실시간 다시 연결
+        </button>
+      </div>
+    </section>
+    <section
+      v-if="error || loading || quote?.status !== 'fresh'"
+      class="status-notice"
+    >
+      <AppIcon name="CircleAlert" />
+      <div>
+        <h2 aria-live="polite" aria-atomic="true">{{ statusLabel }}</h2>
+        <p v-if="quote?.sample">예시 시세예요.</p>
+        <p v-else-if="quote && isRestQuote(quote)">
+          조회한 시세예요. 체결 기준 시각이 없어 실시간 여부는 확인할 수 없어요.
+        </p>
+        <p v-else-if="quote">
+          마지막 확인 {{ date }}
+          {{ formatTime(quote.asOf ?? quote.receivedAt) }}. 화면의 가격 기준
+          시각을 확인해주세요.
+        </p>
+        <p v-else>시세를 불러오지 못했어요. 잠시 후 다시 확인해주세요.</p>
+      </div>
+    </section>
+    <section class="panel chart-panel">
+      <div class="underline-tabs" role="group" aria-label="종목 정보">
+        <button
+          v-for="item in ['차트', '종목 정보', '뉴스·공시']"
+          :key="item"
+          :aria-pressed="tab === item"
+          @click="tab = item"
+        >
+          {{ item }}
+        </button>
+      </div>
+      <template v-if="tab === '차트'">
+        <div
+          class="filter-tabs period-tabs"
+          role="group"
+          aria-label="조회 기간"
+        >
+          <button
+            v-for="item in ['1일', '1주', '3개월']"
+            :key="item"
+            :aria-pressed="period === item"
+            @click="selectPeriod(item)"
+          >
+            {{ item }}
+          </button>
+        </div>
+        <p v-if="period !== '3개월'" class="section-caption">
+          {{
+            period === '1주'
+              ? '마지막 시세 기준 최근 7일 · 60분 간격'
+              : '마지막 시세 기준 최근 24시간 · 1분 간격'
+          }}
+          · 수집된 구간만 표시해요.
+        </p>
+        <p
+          v-if="chart?.source.endsWith('-rest-minute')"
+          class="section-caption"
+        >
+          분봉과 현재가의 기준 시각이 다를 수 있어요.
+        </p>
+        <section class="status-notice" aria-labelledby="trend-title">
+          <AppIcon name="ChartNoAxesCombined" />
+          <div>
+            <h2 id="trend-title">수집 구간 경향</h2>
+            <p>
+              {{
+                chartLoading || loading
+                  ? '경향을 확인하고 있어요.'
+                  : chartError
+                    ? '차트 조회에 실패해 경향을 확인할 수 없어요.'
+                    : trend
+              }}
+            </p>
+            <button
+              class="text-button"
+              :disabled="chartLoading || loading || !!chartError"
+              @click="readTrend"
+            >
+              <AppIcon name="Volume2" :size="19" />경향 읽기
+            </button>
+          </div>
+        </section>
+        <PriceChart
+          v-if="candles.length && chart && period !== '3개월'"
+          :key="`${symbol}:${period}`"
+          :stock="stock"
+          :candles="candles"
+          :sample="chart.sample"
+          :unavailable="chartLoading || !!chartError"
+          :notice="
+            chartError ||
+            (quote?.status === 'stale'
+              ? '현재가 수신 지연.'
+              : quote?.status === 'future'
+                ? '현재가 기준 시각 확인 필요.'
+                : '')
+          "
+          :interval-minutes="chart.intervalMinutes"
+        />
+        <div
+          v-else
+          class="empty-state"
+          :role="chartError ? 'status' : undefined"
+        >
+          <AppIcon name="ChartNoAxesCombined" :size="42" />
+          <h2>
+            {{
+              period === '3개월'
+                ? '3개월 이력 연결을 준비하고 있어요'
+                : chartLoading || loading
+                  ? '차트를 준비하고 있어요'
+                  : chartError || '해당 기간에 수집된 분봉이 없어요'
+            }}
+          </h2>
+          <p>
+            {{
+              period === '3개월'
+                ? '과거 일봉과 실시간 분봉은 아직 연결되지 않았어요.'
+                : '수집되지 않은 구간을 가상의 봉으로 채우지 않아요.'
+            }}
+          </p>
+          <button
+            v-if="chartError"
+            class="text-button"
+            :disabled="refreshing"
+            @click="refreshQuote"
+          >
+            차트 다시 확인
+          </button>
+        </div>
+      </template>
+      <dl v-else-if="tab === '종목 정보'" class="detail-list">
+        <div>
+          <dt>종목 코드</dt>
+          <dd>{{ symbol }}</dd>
+        </div>
+        <div>
+          <dt>데이터 출처</dt>
+          <dd>
+            {{
+              quote
+                ? isRestQuote(quote)
+                  ? `${providerName(quote.source)} REST 조회 파이프라인`
+                  : `${providerName(quote.source)} 체결 수집 파이프라인`
+                : '아직 확인되지 않았어요'
+            }}
+          </dd>
+        </div>
+        <div>
+          <dt>현재 상태</dt>
+          <dd>{{ statusLabel }}</dd>
+        </div>
+        <div v-if="quote">
+          <dt>시세 기준 시각</dt>
+          <dd>
+            {{
+              quote.asOf
+                ? `${date} ${formatTime(quote.asOf)}`
+                : '제공되지 않음 · 조회 시각과 구분'
+            }}
+          </dd>
+        </div>
+        <div>
+          <dt>차트 이력</dt>
+          <dd>잠정 집계 · 수집 범위 완전성 미확인</dd>
+        </div>
+      </dl>
+      <div v-else>
+        <div class="filter-tabs" role="group" aria-label="자료 종류">
+          <button
+            :aria-pressed="documentKind === 'news'"
+            @click="documentKind = 'news'"
+          >
+            뉴스
+          </button>
+          <button
+            :aria-pressed="documentKind === 'disclosures'"
+            @click="documentKind = 'disclosures'"
+          >
+            공시
+          </button>
+        </div>
+        <DocumentFeed :symbol="symbol" :kind="documentKind" />
+      </div>
+    </section>
+    <section class="order-entry panel">
+      <div>
+        <strong>모의계좌 · 미연결</strong>
+        <p>계좌 연결 후 주문할 수 있어요.</p>
+      </div>
+      <div class="button-row">
+        <button class="button button-secondary" disabled>모의 매도</button
+        ><button class="button button-primary" disabled>모의 매수</button>
+      </div>
+    </section>
+  </div>
+  <div v-else class="page empty-state">
+    <h1>종목 코드를 확인해주세요</h1>
+    <RouterLink to="/search" class="button button-primary"
+      >종목 검색</RouterLink
+    >
+  </div>
+</template>

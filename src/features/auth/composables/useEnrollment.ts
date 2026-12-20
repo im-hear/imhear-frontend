@@ -7,12 +7,12 @@ import {
   type Ref,
 } from 'vue'
 import { useRouter } from 'vue-router'
-import { useAuthSession } from '../model/session'
-import { registerPasskey } from '../model/webauthn'
-import { authFailure, authSuccess } from '../model/feedback'
-import { AppError } from '../../../shared/api/http'
-import { announceAuth } from '../model/announce'
-import type { Flow } from '../api/auth'
+import { useAuthSession } from '@/features/auth/stores/session'
+import { registerPasskey } from '@/features/auth/utils/webauthn'
+import { authFailure, authSuccess } from '@/features/auth/utils/feedback'
+import { AppError } from '@/lib/http'
+import { announceAuth } from '@/features/auth/utils/announce'
+import type { Flow } from '@/features/auth/api/auth'
 export function useEnrollment(
   recovery: Ref<boolean>,
   deviceRecovery: Ref<boolean>,

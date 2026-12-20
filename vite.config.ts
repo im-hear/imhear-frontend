@@ -1,3 +1,4 @@
+import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
@@ -16,6 +17,9 @@ export default defineConfig(({ command, mode }) => {
   if (scenario && command !== 'serve')
     throw new Error('Mock mode is development-only')
   return {
+    resolve: {
+      alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+    },
     plugins: [
       ...(scenario ? [marketMock(scenario)] : []),
       vue(),
@@ -99,6 +103,6 @@ export default defineConfig(({ command, mode }) => {
             },
           },
     },
-    test: { environment: 'jsdom', include: ['src/**/*.test.ts'] },
+    test: { environment: 'jsdom', include: ['tests/unit/**/*.test.ts'] },
   }
 })

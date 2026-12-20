@@ -27,7 +27,7 @@
 
 ## 모듈·보안
 
-pages → features/auth(ui/composables/model/api) → shared/api. 공통 테마·오디오·토스트·초점을 재사용한다.
+`views` → `features/auth`의 components/composables/stores/utils/api → `lib/http.ts`로 연결한다. 세션은 `src/features/auth/stores/session.ts`가 소유한다. 공통 테마·오디오·토스트·초점을 재사용한다. 폴더 이동은 아래 토큰·쿠키·CSRF·확인 대상 계약을 바꾸지 않는다.
 Access JWT는 앱 인스턴스 메모리, Refresh는 HttpOnly 쿠키다. 회전은 단일 Promise/Web Locks, 새로고침·내 정보·로그아웃을 실제 API로 연결한다.
 CSRF 거절은 쓰기를 자동 재시도하지 않고 다음 명시적 행동에서 새 CSRF를 받는다. 서버/모델의 원문 오류는 표시하지 않는다.
 선택 등록은 Bearer AND CSRF + 현재 비밀번호 + 새 기기 서명이다. 등록 사실은 서버 상태 조회로만 표시하며 계좌 소유권·주문 승인을 대신하지 않는다.

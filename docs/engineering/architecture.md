@@ -1,80 +1,111 @@
 # Frontend 구조·상태 기준
 
-기준일: 2026-12-08. Vue 3·TypeScript·Vue Router·Tailwind를 유지한다. 현재 pages/components/composables/domain/api 구조이며 아래 기능별 구조는 신규 코드와 점진적 이동의 기준이다. 현재 Pinia는 설치되어 있지 않다.
+기준일: 2026-12-20, 이슈 #45. Vue 3·TypeScript·Vue Router·Vite·Tailwind와 기존 fetch 기반 요청을 유지한다. 기능별 응집과 익숙한 Vue 폴더를 함께 사용한다. 폴더 이동으로 URL·API·인증·접근성·음성·PWA 동작을 바꾸지 않는다. Pinia와 Axios는 도입하지 않았다.
 
-## 목표 구조: 기능별 응집
+## 현재 구조와 코드 탐색
 
 ```text
 src/
-  app/                    # 앱 초기화·router·전역 provider·layout·스타일
-  pages/                  # 라우트 진입 화면, 기능 조합과 페이지 배치
+  main.ts                  # 앱 시작
+  App.vue                  # 앱 셸·공통 조작
+  app/router/index.ts      # 라우트·진입 제어
+  assets/styles/main.css   # 공통 스타일·토큰
+  components/
+    common/                # 앱 공통 조합 UI: AppToast·PwaInstall 등
+    ui/                    # 도메인 비종속 UI: BaseDialog·AppIcon 등
+    layout/                # 기능을 조합하는 앱 셸 UI: PwaStatus
   features/
-    market/               # 종목·시세·차트
-      api/                # 요청/응답 검증·DTO 변환
-      model/              # 타입·순수 규칙·상태
-      composables/        # useStockMarket 등 상태/수명 제어
-      ui/                 # PriceChart·StockList 등 기능 UI
-    trading/              # 계좌 연결·자산·주문 초안·승인
-    agent/                # 대화·실행 상태·Tool 결과
-    news/                 # 뉴스·공시 목록·상세
-    auth/                 # 가입·로그인·복구
-    notification/         # 알림·재접속
-    accessibility/        # 사용자 설정·음성·키보드/화면읽기 조정
-  shared/
-    ui/                   # BaseDialog·Button 등 도메인 비종속 UI
-    api/                  # HTTP transport·공통 오류 정규화
-    lib/                  # 도메인 비종속 순수 함수
-    assets/               # 공용 정적 자산
+    auth/                  # 가입·로그인·복구·회원 세션
+    stock/                 # 종목·시세·차트·구간 소리
+    watchlist/             # 관심 종목 상태
+    portfolio/             # 자산·계좌 연결 안내
+    profile/               # 프로필 동의 안내
+    trading/               # 주문 미리보기
+    agent/                 # 대화·음성 호출
+    news/                  # 회사 검색·뉴스·공시
+    accessibility/         # 보기 설정·음성·키보드/화면읽기 조정
+  views/                   # 라우트 진입 화면: *View.vue
+  stores/                  # 앱 전체 PWA·토스트 상태
+  lib/                     # 공통 외부 경계: http.ts
+  utils/                   # 도메인 비종속 함수: format·spoken 등
+public/assets/             # 고정 URL 폰트·일러스트
+tests/                     # 아래 테스트 배치 기준 참조
 ```
 
-- app/pages → features → shared 의존 방향을 기본으로 한다. shared에서 features/pages를 import하지 않는다. 기능끼리는 작은 공개 계약을 사용하고 상대 내부 store/UI를 임의로 참조하지 않는다. 순환 참조와 전체 기능 재수출 barrel을 피한다.
-- 폴더는 실제 파일이 생길 때 만든다. 하나의 작은 기능에 api/model/ui를 모두 강제하지 않는다. 파일 수·줄 수 대신 하나의 변경 이유와 테스트 경계를 기준으로 분리한다.
-- Page는 route 파라미터와 화면 조합에 집중한다. HTTP 파싱·금융 계산·구독 제어·대화 workflow는 feature api/model/composable로 옮긴다. UI는 typed props/emits로 협력한다.
-- shared에는 범용 역할이 분명한 코드만 둔다. PriceChart는 market, 주문 승인 UI는 trading, 음성 조정은 accessibility가 소유한다. 기능 코드를 common/utils로 몰아넣지 않는다.
-- 접근성은 모든 feature의 완료 조건이다. accessibility 폴더가 키보드·이름/역할/상태·초점·오류 안내를 대신 보장하지 않는다.
+- `features/stock`은 종전 `features/market`과 전역 시세 코드를 모은 위치다. 화면 이름 `MarketView`와 `/stocks/:symbol` 등 기존 URL은 기능 폴더 이름과 별개다.
+- feature 내부에는 실제 필요한 `api`, `components`, `composables`, `stores`, `utils`, `constants`, `types`만 만든다. 같은 기능에 모든 폴더를 강제하거나 빈 폴더·전체 재수출용 index barrel을 만들지 않는다.
+- Vite가 처리하는 소스와 단위 테스트는 `@/`로 `src`를 참조한다. Node가 직접 실행하는 도구와 그 런타임 의존 모듈은 상대 경로·명시한 `.ts` 확장자를 유지한다. tsconfig 별칭만 추가해도 Node가 같은 경로를 해석한다고 가정하지 않는다.
+- `views/*View.vue`는 route 파라미터·화면 조합·배치를 맡는다. HTTP 검증·금융 계산·구독 제어·대화 workflow는 소유 feature로 분리한다. 컴포넌트는 typed props/emits로 협력한다.
+- `components/ui`는 도메인 규칙 없는 기본 UI, `components/common`은 여러 화면에서 사용하는 앱 공통 UI다. 여러 화면에서 사용해도 시세 차트는 `features/stock/components/PriceChart.vue`, 음성 조정은 `features/accessibility`가 소유한다.
+- `src/api`, `src/domain`, `src/composables`, `src/pages`, `src/shared`를 다시 만들지 않는다. 기존 `model`의 순수 규칙은 feature `utils`, 공유 상태는 feature `stores`, 기존 feature `ui`는 `components`에 둔다.
+- 번들 import 자산은 `src/assets`, `/assets/...` 고정 URL 자산은 `public/assets`에 둔다. 폰트·일러스트의 기존 URL과 PWA 캐시 정책을 보존한다.
+
+## 의존 방향과 위치 선택
+
+`app`·`App.vue`·`views`가 feature와 공통 모듈을 조합하고, feature는 공통 UI·`lib`·`utils`를 사용한다. 공통 UI·lib·utils는 feature·view·router를 역참조하지 않는다. `components/layout`은 앱 셸에서 기능을 조합하는 위치이며, `PwaStatus`처럼 접근성 오디오 중지와 PWA 상태를 함께 다루는 UI를 둔다. feature끼리 재사용할 때는 기존의 작은 타입·함수 계약을 명시적으로 import하고 상대의 내부 상태를 직접 변경하지 않는다. 순환 참조를 피하고 도메인 코드를 편의상 공통 utils로 옮기지 않는다.
+
+| 작업                                 | 찾을 위치                                                                                                                                                        |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 시세 REST/분봉 검증·SSE 연결         | `features/stock/api/market.api.ts`, `quoteStream.ts`                                                                                                             |
+| 종목 상세 수명·요청 경쟁·화면 스냅샷 | `features/stock/composables/useStockMarket.ts`                                                                                                                   |
+| 차트·순수 낭독/음향 규칙             | `features/stock/components`, `features/stock/utils`                                                                                                              |
+| 회원 API·세션·가입 단계              | `features/auth/api`, `stores/session.ts`, `composables/useEnrollment.ts`                                                                                         |
+| 회사 검색·뉴스/공시 요청과 목록      | `features/news/api/documents.api.ts`, `composables`, `components`                                                                                                |
+| 보기 설정·음성 소유권                | `features/accessibility/stores/preferences.ts`, `stores/audio.ts`                                                                                                |
+| 관심 목록·대화 상태                  | `features/watchlist/stores`, `features/agent/stores`                                                                                                             |
+| 앱 공통 알림·설치 상태               | `stores/toast.ts`, `stores/pwa.ts`                                                                                                                               |
+| 종목 타입·목록·예시 뉴스·주문 계산   | `features/stock/types/stock.types.ts`, `features/stock/utils/stockCatalog.ts`, `features/news/constants/sampleNews.ts`, `features/trading/utils/orderPreview.ts` |
+| 공통 fetch 경계·표시 변환            | `lib/http.ts`, `utils/format.ts`                                                                                                                                 |
+
+예를 들어 차트 오류를 고칠 때 `views/StockView.vue`에서 사용 feature를 확인하고 API → composable → 컴포넌트의 소비 경로와 `tests/unit/features/stock` 및 `tests/e2e/app`의 회귀를 함께 찾는다. 새 기능 파일은 소유 도메인부터 정하고 같은 변경 이유와 테스트 경계로 분리한다.
 
 ## 상태 소유권과 데이터 접근
 
-| 상태                                                | 소유 위치                                          |
-| --------------------------------------------------- | -------------------------------------------------- |
-| 모달 열림·입력·선택 등 단일 UI 상태                 | 컴포넌트                                           |
-| 요청 취소·시세 구독·재사용 상호작용                 | feature composable, 생성/정리 책임 명시            |
-| 여러 화면이 소유하는 세션·접근성 설정·관심목록 상태 | 규모가 커지는 기능에서 Pinia를 기본 선택           |
-| 서버 시세·계좌·주문 결과                            | feature API와 단일 조회 상태, 중복 store 복제 금지 |
-| 정렬·탭·종목 등 공유 가능한 탐색 조건               | 필요한 경우 route/query, 개인정보 제외             |
+| 상태                                  | 소유 위치                                          |
+| ------------------------------------- | -------------------------------------------------- |
+| 모달 열림·입력·선택 등 단일 UI 상태   | 컴포넌트                                           |
+| 요청 취소·시세 구독·재사용 상호작용   | feature composable, 생성/정리 책임 명시            |
+| 세션·접근성 설정·관심 목록·대화       | 소유 feature의 stores                              |
+| PWA·토스트                            | 최상위 stores                                      |
+| 서버 시세·계좌·주문 결과              | feature API와 단일 조회 상태, 중복 store 복제 금지 |
+| 정렬·탭·종목 등 공유 가능한 탐색 조건 | 필요한 경우 route/query, 개인정보 제외             |
 
-- Pinia 도입은 의존성·상태 이전·로그아웃 정리·회귀 테스트를 포함한 기능 PR로 한다. 이번 지침만으로 설치/전환됐다고 쓰지 않는다.
-- module-level mutable singleton은 새로 늘리지 않는다. 유지하는 singleton은 소유자·초기화·사용자 전환·dispose 정책을 명시한다. 계좌/대화가 사용자 간 섞이지 않게 한다.
-- HTTP는 shared/api transport에서 상태·오류를 정규화하고 feature/api가 응답을 검증·도메인 데이터로 변환한다. 컴포넌트 안에 fetch·증권사 SDK·토큰 처리를 넣지 않는다.
-- 실시간 구독과 AbortController/타이머/AudioNode를 명시적으로 해제한다. 라우트 전환·재마운트·로그아웃 뒤 중복 수신과 오래된 응답을 검증한다.
-- 서버가 권위 있는 금융 상태를 소유한다. 승인/체결을 낙관적으로 확정하거나 민감 상태를 localStorage/PWA cache에 저장하지 않는다.
-- composable은 useXxx, 컴포넌트는 PascalCase, 순수 함수는 동작을 드러내는 이름을 사용한다. 도메인 타입과 외부 DTO를 분리하고 응답을 unknown에서 검증한다.
-- Tailwind theme/token과 shared UI variant로 일관성을 유지한다. 금융/접근성 의미를 임의 색·클래스에만 맡기지 않는다.
+- `stores`라는 위치는 Pinia 사용을 뜻하지 않는다. 기존 Vue 반응형 상태와 초기화·정리 계약을 유지한다. Pinia 도입은 의존성·사용자 전환·회귀 검사를 포함한 별도 기능 변경에서 결정한다.
+- module-level mutable singleton을 새로 늘리지 않는다. 유지하는 singleton은 소유자·초기화·사용자 전환·dispose 정책을 명시한다. 계좌/대화가 사용자 간 섞이지 않게 한다.
+- `lib/http.ts`는 기존 공통 fetch transport·AppError를 제공한다. feature API의 기존 응답 검증·전용 오류·취소/timeout 처리는 보존한다. 구조 정리를 이유로 시세·뉴스의 요청을 일괄 교체하거나 오류를 하나로 합치지 않는다. 컴포넌트에 fetch·증권사 SDK·토큰 처리를 추가하지 않는다.
+- Access Token은 메모리, Refresh는 HttpOnly 쿠키다. 세션 갱신·CSRF·로그아웃·이메일 verificationId 계약은 [인증 계약](../passkey-auth.md)을 따른다. 민감 상태를 localStorage/PWA cache에 저장하지 않는다.
+- 실시간 구독과 AbortController·타이머·AudioNode를 명시적으로 해제한다. 라우트 전환·재마운트·로그아웃 뒤 중복 수신과 오래된 응답을 검증한다.
+- 서버가 권위 있는 금융 상태를 소유한다. 승인/체결을 낙관적으로 확정하지 않는다.
+- composable은 `useXxx`, 컴포넌트는 PascalCase, 라우트 화면은 `*View.vue`로 이름 짓는다. 도메인 타입과 외부 DTO를 분리하고 응답을 unknown에서 검증한다.
+- Tailwind theme/token과 공통 UI variant로 일관성을 유지한다. 접근성은 모든 feature의 완료 조건이며 폴더 위치가 키보드·이름/역할/상태·초점·오류 안내를 대신 보장하지 않는다.
 
-## 현재 파일의 이동 예와 순서
+## 테스트 배치와 변경 검증
 
-| 현재                                            | 목표 예                                          |
-| ----------------------------------------------- | ------------------------------------------------ |
-| components/PriceChart.vue, domain/chartTrend.ts | features/market/ui, features/market/model        |
-| api/market.ts, composables/stockMarket.ts       | features/market/api, features/market/composables |
-| composables/conversation.ts                     | features/agent/model 또는 composables            |
-| composables/preferences.ts, audio.ts            | features/accessibility/model, composables        |
-| components/BaseDialog.vue                       | shared/ui                                        |
-| router.ts                                       | app/router.ts                                    |
+```text
+tests/
+  unit/                    # src의 소유 기능/역할을 반영
+    features/              # auth·stock·news·accessibility 등
+    components/common/
+    stores/
+    utils/
+    App.test.ts
+  fixtures/
+    stock/                 # 시세 응답·EventSource 대역
+    news/                  # 뉴스 응답·제공/소비 경계 계약
+  e2e/
+    app/                   # 화면·동작·axe·세션 DOM
+    auth/                  # 실제 Spring 회원/가상 인증기
+    auth-binding/          # 공유 쿠키 다중 탭
+    docker/                # Nginx 인증 프록시
+    pwa/                   # 캐시·오프라인
+```
 
-이동은 feature 하나씩 별도 PR로 하고 관련 import·테스트·라우트 lazy import를 함께 수정한다. 기존 E2E selector·URL·키보드 순서·localStorage 설정 버전과 동작을 보존한다. 새 코드를 기존 전역 폴더에 추가해야 하면 사유를 남긴다.
+소스 이동 시 import·router lazy import·테스트·fixture·설정·CI 경로·실행 문서도 함께 수정한다. URL·E2E selector·키보드 순서·localStorage 키/버전은 보존한다. 기존 테스트 발견 개수와 통과/생략 개수를 비교해 경로 이동으로 검사가 누락되지 않았는지 확인한다. 실제 명령은 README와 설정을 기준으로 한다.
 
-테스트는 가까운 *.test.ts(순수 규칙/composable/UI), e2e(사용자 흐름), 실제 모바일 보조기술 검수로 구분한다. 네트워크 경계 fixture와 오류·취소를 포함한다. [성능 기준](performance.md)과 [예외처리 기준](error-handling.md)을 함께 적용한다.
-
-## 도입 도구와 강제 수단
-
-- 공유 업무 상태는 필요 시 Pinia, 로직/UI는 기존 Vitest, 사용자 흐름은 Playwright, 자동 접근성 회귀는 axe를 사용한다. 자동 검사는 VoiceOver/TalkBack 실제 검수를 대체하지 않는다.
-- 폴더 경계가 마련되면 기존 ESLint의 import 제한 등으로 shared의 feature 역참조와 내부 경로 침범을 검사한다. 규칙 도입은 현재 alias와 테스트 경로를 고려해 별도 검증한다.
-- 서버 응답 캐시 도구는 중복 요청·무효화 문제가 실제로 생길 때 검토한다. Pinia를 서버 잔고의 영구 원장이나 승인 권한으로 사용하지 않는다.
+단위 검사는 순수 규칙·API 검증·composable·UI를, E2E는 사용자 흐름과 네트워크 경계·오류·취소를 확인한다. `tests/fixtures`의 합성 자료를 제품 번들로 import하지 않는다. 실제 모바일 보조기술 검수는 자동 axe/데스크톱 에뮬레이션과 구분한다. [검증 기준](quality-gates.md), [성능 기준](performance.md), [예외처리 기준](error-handling.md)을 함께 적용한다.
 
 ## 공식 참고
 
 [Vue composable](https://vuejs.org/guide/reusability/composables.html),
 [Vue 상태 관리](https://vuejs.org/guide/scaling-up/state-management.html).
-[Pinia](https://pinia.vuejs.org/introduction.html).
 위 폴더 규격은 Vue의 강제가 아닌 ImHear의 팀 규칙이다.

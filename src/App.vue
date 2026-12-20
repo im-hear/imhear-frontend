@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, provide, ref, watch, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import AppIcon from './components/AppIcon.vue'
-import ThreeDIcon from './components/ThreeDIcon.vue'
-import BrandMark from './components/BrandMark.vue'
-import { preferences, updatePreferences } from './composables/preferences'
+import AppIcon from '@/components/ui/AppIcon.vue'
+import ThreeDIcon from '@/components/common/ThreeDIcon.vue'
+import BrandMark from '@/components/common/BrandMark.vue'
+import {
+  preferences,
+  updatePreferences,
+} from '@/features/accessibility/stores/preferences'
 import {
   pageReadMessage,
   pageReadEvent,
@@ -12,25 +15,25 @@ import {
   speak,
   speakNavigationLabel,
   stopAudio,
-} from './composables/audio'
-import AccessibilityHelp from './components/AccessibilityHelp.vue'
-import AudioStopButton from './components/AudioStopButton.vue'
-import PageReaderButton from './components/PageReaderButton.vue'
-import AppToast from './components/AppToast.vue'
-import PwaStatus from './components/PwaStatus.vue'
+} from '@/features/accessibility/stores/audio'
+import AccessibilityHelp from '@/features/accessibility/components/AccessibilityHelp.vue'
+import AudioStopButton from '@/features/accessibility/components/AudioStopButton.vue'
+import PageReaderButton from '@/features/accessibility/components/PageReaderButton.vue'
+import AppToast from '@/components/common/AppToast.vue'
+import PwaStatus from '@/components/layout/PwaStatus.vue'
 import {
   toastNotice as toast,
   toastTrigger,
   showToast,
   clearToast,
-} from './composables/toast'
-import { openAccessibilityHelpKey } from './composables/accessibilityHelp'
-import { useFocusNarration } from './composables/focusNarration'
-import { useVoiceNavigation } from './composables/voiceNavigation'
+} from '@/stores/toast'
+import { openAccessibilityHelpKey } from '@/features/accessibility/constants/help'
+import { useFocusNarration } from '@/features/accessibility/composables/useFocusNarration'
+import { useVoiceNavigation } from '@/features/accessibility/composables/useVoiceNavigation'
 import {
   useAgentShortcut,
   requestAgentVoice,
-} from './composables/agentShortcut'
+} from '@/features/agent/composables/useAgentShortcut'
 const route = useRoute()
 const router = useRouter()
 const helpOpen = ref(false)
@@ -186,43 +189,41 @@ watch(
 </script>
 <template>
   <a class="skip-link" href="#main-content">본문 바로가기</a>
+  <header class="app-header">
+    <div class="brand-tools">
+      <RouterLink to="/home" class="brand" aria-label="ImHear 홈"
+        ><BrandMark lockup :size="34"
+      /></RouterLink>
+    </div>
+    <nav class="header-actions" aria-label="상단 메뉴">
+      <RouterLink
+        to="/profile"
+        class="icon-button header-action header-profile"
+        aria-label="내 프로필"
+        ><AppIcon name="UserRound" :size="23" /><span aria-hidden="true"
+          >프로필</span
+        ></RouterLink
+      ><RouterLink
+        to="/search"
+        class="icon-button header-action"
+        aria-label="종목 검색"
+        ><AppIcon name="Search" /><span aria-hidden="true"
+          >검색</span
+        ></RouterLink
+      ><RouterLink
+        to="/notifications"
+        class="icon-button header-action"
+        aria-label="알림"
+        ><AppIcon name="Bell" /><span aria-hidden="true">알림</span></RouterLink
+      >
+      <PageReaderButton />
+      <AudioStopButton icon-only caption="소리중지" />
+    </nav>
+  </header>
   <div
     class="app-layout"
     :class="{ 'app-layout--onboarding': route.meta.onboarding }"
   >
-    <header class="app-header">
-      <div class="brand-tools">
-        <RouterLink to="/home" class="brand" aria-label="ImHear 홈"
-          ><BrandMark lockup :size="34"
-        /></RouterLink>
-      </div>
-      <nav class="header-actions" aria-label="상단 메뉴">
-        <RouterLink
-          to="/profile"
-          class="icon-button header-action header-profile"
-          aria-label="내 프로필"
-          ><AppIcon name="UserRound" :size="23" /><span aria-hidden="true"
-            >프로필</span
-          ></RouterLink
-        ><RouterLink
-          to="/search"
-          class="icon-button header-action"
-          aria-label="종목 검색"
-          ><AppIcon name="Search" /><span aria-hidden="true"
-            >검색</span
-          ></RouterLink
-        ><RouterLink
-          to="/notifications"
-          class="icon-button header-action"
-          aria-label="알림"
-          ><AppIcon name="Bell" /><span aria-hidden="true"
-            >알림</span
-          ></RouterLink
-        >
-        <PageReaderButton />
-        <AudioStopButton icon-only caption="소리중지" />
-      </nav>
-    </header>
     <aside v-if="!route.meta.onboarding" class="desktop-sidebar">
       <p class="sidebar-label">나의 투자</p>
       <nav aria-label="주 메뉴">

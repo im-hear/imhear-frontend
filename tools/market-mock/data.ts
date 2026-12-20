@@ -1,4 +1,7 @@
-import type { MarketBars, MarketQuote } from '../../src/api/market'
+import type {
+  MarketBars,
+  MarketQuote,
+} from '../../src/features/stock/api/market.api'
 
 export type Scenario = 'normal' | 'single' | 'empty' | 'gaps'
 export const dataset = 'replay-kiwoom-demo'

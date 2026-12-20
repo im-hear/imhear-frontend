@@ -20,6 +20,12 @@
 
 뉴스·공시 응답 파서를 변경할 때는 [제공·소비 경계 계약](docs/engineering/documents-boundary-contract.md)을 읽고 서버와 동일 fixture로 공개 파서를 검사한다.
 
+## 파일 배치
+
+[현재 구조와 탐색 기준](docs/engineering/architecture.md)을 따른다. 라우트는 `src/app/router/index.ts`, 화면은 `src/views/*View.vue`, 도메인 코드는 `src/features/<기능>`의 api/components/composables/stores/utils/constants/types 중 필요한 위치에 둔다. 공통 UI는 `src/components/common`·`ui`, 기능을 조합하는 앱 셸 UI는 `src/components/layout`, PWA·토스트는 `src/stores`, 공통 fetch는 `src/lib/http.ts`, 범용 함수는 `src/utils`가 소유한다. stock은 시세·차트를, news는 뉴스·공시와 회사 검색을 소유한다. 전역 api/domain/composables/shared와 feature model/ui를 다시 만들지 않는다.
+
+단위 검사는 `tests/unit`의 해당 소유 기능 경로, fixture는 `tests/fixtures`, 사용자 흐름은 `tests/e2e/{app,auth,auth-binding,docker,pwa}`에 둔다. 이동할 때 import·설정·CI·문서 경로와 테스트 발견 수를 함께 확인한다. `public/assets`의 고정 URL, API·쿠키/토큰·설정 저장 키·접근성·음성·PWA 계약을 보존한다. 폴더 이동에 Pinia·Axios 도입을 섞지 않으며 빈 폴더·재수출 전용 index를 만들지 않는다.
+
 ## 반드시 지킬 경계
 
 - 화면과 낭독은 같은 시세/선택 봉 스냅샷을 사용한다. 비동기 응답이나 자동 갱신이 다른 종목·시각을 섞지 않게 한다.

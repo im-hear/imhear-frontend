@@ -48,15 +48,15 @@
 
 ## 코드와 자원 소유권
 
-- `features/market/model/chartSonification.ts`: 순수 데이터 검사·복사·축약·음높이·안내 생성.
-- `shared/lib/toneSequence.ts`: 하나의 oscillator/gain, 최대 60개 envelope. AudioContext 시계로 예약하고 25ms 타이머는 위치 확인만 수행한다.
-- `composables/audio.ts`: 앱 오디오 소유자. 사용자 클릭에서 resume 후 즉시 음향 시작. 설명 낭독은 별도 버튼으로 분리했다.
+- `src/features/stock/utils/chartSonification.ts`: 순수 데이터 검사·복사·축약·음높이·안내 생성.
+- `src/utils/toneSequence.ts`: 하나의 oscillator/gain, 최대 60개 envelope. AudioContext 시계로 예약하고 25ms 타이머는 위치 확인만 수행한다.
+- `src/features/accessibility/stores/audio.ts`: 앱 오디오 소유자. 사용자 클릭에서 resume 후 즉시 음향 시작. 설명 낭독은 별도 버튼으로 분리했다.
   기존 sequence로 취소된 TTS/늦은 resume을 무효화한다. 모든 종료에서 timer/listener/node를 정리한다.
   안내/오디오 준비 60초, 음향 시작 후 15초 안전 제한. AudioContext 중단은 오류로 끝내고 자동 재개하지 않는다.
   AudioContext는 기존 앱 공통 인스턴스를 재사용하며 재생별 노드만 해제한다.
-- `features/market/ui/ChartSonification.vue`: 버튼·상태·현재 위치 표시, unmount 시 중지.
-- `stockMarket.ts`: rangePlaybackActive 동안 차트 변경만 보류, SSE 현재가 계속 반영.
-- `PriceChart.vue`: 같은 원본 배열의 위치를 선택 마커에 반영. 상세 읽기 `상세 정보을` 조사 오타도 수정.
+- `src/features/stock/components/ChartSonification.vue`: 버튼·상태·현재 위치 표시, unmount 시 중지.
+- `src/features/stock/composables/useStockMarket.ts`: rangePlaybackActive 동안 차트 변경만 보류, SSE 현재가 계속 반영.
+- `src/features/stock/components/PriceChart.vue`: 같은 원본 배열의 위치를 선택 마커에 반영. 상세 읽기 `상세 정보을` 조사 오타도 수정.
 
 ## 로컬 검증
 
@@ -77,7 +77,7 @@ npm test
 npm run lint
 npm run build
 npx playwright test chart-sonification.spec.ts action-feedback.spec.ts chart-guidance.spec.ts market-pipeline.spec.ts agent-market.spec.ts
-RUN_SONIFICATION_BENCHMARK=1 npx vitest run src/features/market/model/chartSonification.perf.test.ts --silent=false
+RUN_SONIFICATION_BENCHMARK=1 npx vitest run tests/unit/features/stock/utils/chartSonification.perf.test.ts --silent=false
 ```
 
 실제 분봉 검증 시 기존 DATA 수집/가공/발행과 BE를 실행하고 기본 `npm run dev`(5173)로 접속한다.

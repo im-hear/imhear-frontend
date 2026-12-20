@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test'
 export default defineConfig({
-  testDir: './pwa-e2e',
+  testDir: './tests/e2e/pwa',
   outputDir: 'test-results-pwa',
   workers: 1,
   fullyParallel: false,

@@ -65,7 +65,7 @@ Content-Type은 application/problem+json, 실제 HTTP status와 body.status는 �
 
 ## Vue 구현 규칙
 
-- shared/api에서 HTTP/네트워크/timeout/응답 스키마 오류를 AppError {code,status?,traceId?,retryable,fieldErrors?}로 정규화한다. error.message 문자열 비교나 HTTP 상태만으로 모든 오류를 MARKET_UNAVAILABLE로 합치지 않는다.
+- 공통 transport는 `src/lib/http.ts`의 AppError {code,status?,traceId?}를 사용하고, feature API는 기존 전용 오류와 응답 검증을 소유한다. 확장 시 HTTP/네트워크/timeout/응답 스키마 오류와 필요한 retryable·fieldErrors 계약을 명시한다. error.message 문자열 비교나 HTTP 상태만으로 모든 오류를 MARKET_UNAVAILABLE로 합치지 않는다.
 - feature api는 알려진 code를 해당 사용자 상태로 매핑한다. 401은 세션 만료 안내·사용자 데이터 정리·재로그인 경로, 403은 접근 불가, 409는 최신 상태 재조회와 재확인, 400/422는 입력 또는 업무 조건 수정, 429는 Retry-After 존중, 5xx/네트워크는 실패·재시도 선택으로 처리한다.
 - AbortError/사용자 중지는 오류 토스트나 자동 재시도로 바꾸지 않는다. 조회 중단과 주문 취소는 별개다. 주문 전송 후 연결 단절은 결과 미확인으로 표시하고 기존 요청의 상태를 조회한다.
 - 조회 empty·stale·failed, 대화 partial·failed·stopped를 구분한다. 실패를 빈 성공 목록·0원·샘플 데이터로 치환하지 않는다.

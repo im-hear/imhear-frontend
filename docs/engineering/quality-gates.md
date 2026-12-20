@@ -1,5 +1,11 @@
 # 결함 재발 방지와 검증 기준
 
+## 검사 파일의 위치
+
+단위 검사는 `tests/unit` 아래 소유 기능·역할의 경로를 반영하고, 시세·뉴스 fixture는 `tests/fixtures/{stock,news}`에 둔다. Playwright는 `tests/e2e/app`(화면·axe), `auth`(실제 회원 API), `auth-binding`(공유 쿠키 두 탭), `docker`(Nginx), `pwa`(캐시·오프라인)로 나눈다. 실행 명령과 Playwright 프로젝트 선택은 기존 package.json·설정을 따른다.
+
+폴더 이동 PR도 아래 필수 검사 범위를 유지한다. 이전·이후 경로의 CI 분류와 실제 발견한 테스트 개수·통과/생략 개수를 비교하고, 소스 import뿐 아니라 Vitest include·Playwright testDir·Docker runner·CI 계약 도구·fixture 경로를 확인한다. 이동으로 누락된 검사는 통과로 간주하지 않는다. 기존 URL·쿠키/토큰·API·접근성·PWA 계약의 회귀 결과와 미실행 범위를 남긴다.
+
 ## 구현 전에 정할 것
 
 요구사항에서 **관찰 가능한 결과와 깨지면 안 되는 조건**을 먼저 적는다. 구현 함수 이름을 기대값으로 복사하지 않는다. 변경한 경계의 제공자·소비자·상태 소유자·배포 경로를 확인하고, 해당 조건을 가장 직접 검증하는 계층을 선택한다.
@@ -29,7 +35,7 @@ PR에는 대상 커밋/서로 맞춘 버전, 실제 실행 명령·환경·통�
 
 ## CI의 강제 범위
 
-PR마다 `scope`가 Git 병합 결과와 기준 커밋을 비교하고 분류기 자체 검사를 실행한다. `.github/ci_scope.py`의 설명 문서만 바뀌면 `docs`, 일반 시세·뉴스·공시 등 지정한 안전 경로는 `fast`, 인증·권한·배포·공통 의존성 또는 알 수 없는 경로는 `full`이다. `fast`는 market/documents 기능의 TS·Vue, 명시한 시세·뉴스 화면/차트/목록·읽기 composable/API/값 객체, 비인증 단위 테스트, 공개 정적 이미지·폰트 및 명시한 일반 E2E 네 파일에 한정한다. App/router·공통 transport/UI/style·인증/프로필·의존성·CI/Docker/PWA 설정은 `full`을 유지한다. 정확한 파일 목록은 분류기 코드가 기준이다. 이름 변경은 이전·이후 경로를 모두 검사한다. 비교 오류·빈 결과·main/develop 푸시·수동 실행은 `full`이다.
+PR마다 `scope`가 Git 병합 결과와 기준 커밋을 비교하고 분류기 자체 검사를 실행한다. `.github/ci_scope.py`의 설명 문서만 바뀌면 `docs`, 일반 시세·뉴스·공시 등 지정한 안전 경로는 `fast`, 인증·권한·배포·공통 의존성 또는 알 수 없는 경로는 `full`이다. `fast`는 stock/news 기능의 TS·Vue, 명시한 시세·뉴스 화면/차트/목록·읽기 composable/API/값 객체, 비인증 단위 테스트, 공개 정적 이미지·폰트 및 명시한 일반 E2E 네 파일에 한정한다. App/router·공통 transport/UI/style·인증/프로필·의존성·CI/Docker/PWA 설정은 `full`을 유지한다. 정확한 파일 목록은 분류기 코드가 기준이다. 이름 변경은 이전·이후 경로를 모두 검사한다. 비교 오류·빈 결과·main/develop 푸시·수동 실행은 `full`이다.
 
 | 범위                        | quality                                | auth-regression                   |
 | --------------------------- | -------------------------------------- | --------------------------------- |
@@ -54,15 +60,15 @@ CI 경량화는 로컬 검증을 생략하는 이유가 아니다. 개발자는 
 
 ## 반복 결함 → 실행 검사
 
-| 결함                                                                    | 실행 검사                                                                        | CI 경로                                       |
-| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------- | --------------------------------------------- |
-| 갱신 뒤 늦은 회원/보안 정보가 로그아웃·새 로그인 상태를 덮음            | `src/features/auth/model/session.test.ts`, `e2e/auth-session.spec.ts`            | quality의 `npm test` + full의 auth-regression |
-| 확정 refresh 401 뒤 개인정보 유지, 실패한 서버 로그아웃을 성공으로 표시 | 위 테스트의 만료·로그아웃 실패·재시도/DOM 확인                                   | quality + full의 auth-regression              |
-| 다른 탭의 CSRF 변경 후 오래된 헤더 사용                                 | `src/features/auth/api/auth.test.ts`, 실제 다중 탭 재설정                        | quality + auth-regression                     |
-| Docker 인증 404·민감 응답 캐시                                          | `e2e-docker/auth-proxy.spec.ts`의 실제 Nginx HTTP                                | auth-regression                               |
-| 공유 쿠키가 다른 이메일의 최종 가입/재설정을 선택                       | `e2e-auth-binding/multitab.spec.ts`의 공유 context 두 페이지                     | auth-regression                               |
-| 확인 응답 계약 변경 후 접근성 fixture가 오래됨                          | `e2e/accessibility-guidance.spec.ts`, `e2e/page-reader.spec.ts`와 실제 가입/복구 | quality + auth-regression                     |
-| 필수 인증 테스트가 skip·누락돼도 성공 처리                              | `tools/auth-ci-contract.test.mjs`                                                | 두 job의 `npm run test:ci-tools`              |
+| 결함                                                                    | 실행 검사                                                                                            | CI 경로                                       |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| 갱신 뒤 늦은 회원/보안 정보가 로그아웃·새 로그인 상태를 덮음            | `tests/unit/features/auth/stores/session.test.ts`, `tests/e2e/app/auth-session.spec.ts`              | quality의 `npm test` + full의 auth-regression |
+| 확정 refresh 401 뒤 개인정보 유지, 실패한 서버 로그아웃을 성공으로 표시 | 위 테스트의 만료·로그아웃 실패·재시도/DOM 확인                                                       | quality + full의 auth-regression              |
+| 다른 탭의 CSRF 변경 후 오래된 헤더 사용                                 | `tests/unit/features/auth/api/auth.test.ts`, 실제 다중 탭 재설정                                     | quality + auth-regression                     |
+| Docker 인증 404·민감 응답 캐시                                          | `tests/e2e/docker/auth-proxy.spec.ts`의 실제 Nginx HTTP                                              | auth-regression                               |
+| 공유 쿠키가 다른 이메일의 최종 가입/재설정을 선택                       | `tests/e2e/auth-binding/multitab.spec.ts`의 공유 context 두 페이지                                   | auth-regression                               |
+| 확인 응답 계약 변경 후 접근성 fixture가 오래됨                          | `tests/e2e/app/accessibility-guidance.spec.ts`, `tests/e2e/app/page-reader.spec.ts`와 실제 가입/복구 | quality + auth-regression                     |
+| 필수 인증 테스트가 skip·누락돼도 성공 처리                              | `tools/auth-ci-contract.test.mjs`                                                                    | 두 job의 `npm run test:ci-tools`              |
 
 ## 로컬 실행
 
