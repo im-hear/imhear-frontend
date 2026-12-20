@@ -222,20 +222,20 @@ test('search filters do not silently hide the watchlist after navigation', async
 })
 
 for (const width of [320, 390, 1440]) {
-  test(`screens have no horizontal page overflow at ${width}px`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width, height: 960 })
-    for (const path of [
-      '/home',
-      '/search',
-      '/stocks/005930',
-      '/settings',
-      '/agent',
-      '/login',
-      '/assets',
-      '/news',
-    ]) {
+  for (const path of [
+    '/home',
+    '/search',
+    '/stocks/005930',
+    '/settings',
+    '/agent',
+    '/login',
+    '/assets',
+    '/news',
+  ]) {
+    test(`screens have no horizontal page overflow at ${width}px on ${path}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 960 })
       await page.goto(path, { waitUntil: 'domcontentloaded' })
       await expect(page.locator('main h1').first()).toBeVisible()
       await page.evaluate(() => document.fonts.ready)
@@ -245,8 +245,8 @@ for (const width of [320, 390, 1440]) {
         ),
         `${width}px ${path}`,
       ).toBe(true)
-    }
-  })
+    })
+  }
 }
 
 test('large text reflows and fonts are served locally', async ({ page }) => {
