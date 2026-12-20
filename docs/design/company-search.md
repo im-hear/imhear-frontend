@@ -80,13 +80,13 @@ sequenceDiagram
 
 ## 코드에서 확인할 위치
 
-| 파일                                                        | 책임                                                  |
-| ----------------------------------------------------------- | ----------------------------------------------------- |
-| [CompanySearch.vue](../../src/components/CompanySearch.vue) | 입력·한글 조합·후보 버튼·확정 선택·제출 문맥·초점     |
-| [companySearch.ts](../../src/composables/companySearch.ts)  | 디바운스·취소·요청 번호·시간 초과·오프라인 상태       |
-| [documents.ts](../../src/api/documents.ts)                  | 검색 API 호출·검색값/응답 검증·DTO                    |
-| [NewsPage.vue](../../src/pages/NewsPage.vue)                | 선택 코드와 자료 탭을 URL 및 기존 DocumentFeed에 연결 |
-| [nginx.conf](../../nginx.conf)                              | 회사 검색 API의 Spring 프록시와 응답 캐시 헤더        |
+| 파일                                                                           | 책임                                                  |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------- |
+| [CompanySearch.vue](../../src/features/news/components/CompanySearch.vue)      | 입력·한글 조합·후보 버튼·확정 선택·제출 문맥·초점     |
+| [useCompanySearch.ts](../../src/features/news/composables/useCompanySearch.ts) | 디바운스·취소·요청 번호·시간 초과·오프라인 상태       |
+| [documents.api.ts](../../src/features/news/api/documents.api.ts)               | 검색 API 호출·검색값/응답 검증·DTO                    |
+| [NewsView.vue](../../src/views/NewsView.vue)                                   | 선택 코드와 자료 탭을 URL 및 기존 DocumentFeed에 연결 |
+| [nginx.conf](../../nginx.conf)                                                 | 회사 검색 API의 Spring 프록시와 응답 캐시 헤더        |
 
 [사용자 흐름·실제 DB·성능 검증](../verification/2026-12-14-company-search.md)에 결과와 한계를 남겼습니다.
 이번 설명 추가는 문서 변경으로 실행 경로·의존성은 동일하며 성능 재측정은 해당 없음입니다.

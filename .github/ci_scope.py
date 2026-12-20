@@ -24,47 +24,57 @@ def classify(path):
         return "docs"
     # Shared auth, navigation, transport, styles and deployment fall through to full.
     if path.startswith(
-        ("src/features/market/", "src/features/documents/")
+        ("src/features/stock/", "src/features/news/")
     ) and path.endswith((".ts", ".vue")):
         return "fast"
     if path in {
-        "src/pages/StockPage.vue",
-        "src/pages/MarketPage.vue",
-        "src/pages/NewsPage.vue",
-        "src/components/PriceChart.vue",
-        "src/components/StockList.vue",
-        "src/components/DocumentFeed.vue",
-        "src/components/CompanySearch.vue",
-        "src/composables/stockMarket.ts",
-        "src/composables/stockStream.ts",
-        "src/composables/marketQuotes.ts",
-        "src/composables/companySearch.ts",
-        "src/composables/documents.ts",
-        "src/api/market.ts",
-        "src/api/documents.ts",
-        "src/domain/market.ts",
-        "src/domain/quote.ts",
-        "src/domain/finance.ts",
-        "src/domain/chartTrend.ts",
+        "src/views/StockView.vue",
+        "src/views/MarketView.vue",
+        "src/views/NewsView.vue",
+        "tests/unit/components/common/AppToast.test.ts",
+        "tests/unit/features/accessibility/stores/audioSequence.test.ts",
+        "tests/unit/features/accessibility/stores/preferences.test.ts",
+        "tests/unit/features/accessibility/utils/pageNarration.test.ts",
+        "tests/unit/features/agent/composables/useAgentShortcut.test.ts",
+        "tests/unit/features/agent/stores/conversation.test.ts",
+        "tests/unit/features/news/api/companies.test.ts",
+        "tests/unit/features/news/api/documents.api.test.ts",
+        "tests/unit/features/news/api/documents.contract.test.ts",
+        "tests/unit/features/news/composables/useCompanySearch.test.ts",
+        "tests/unit/features/news/composables/useDocuments.test.ts",
+        "tests/unit/features/stock/api/kiwoom.test.ts",
+        "tests/unit/features/stock/api/market.api.test.ts",
+        "tests/unit/features/stock/api/quoteStream.test.ts",
+        "tests/unit/features/stock/components/ChartSonification.test.ts",
+        "tests/unit/features/stock/components/PriceChart.narration.test.ts",
+        "tests/unit/features/stock/components/PriceChart.navigation.test.ts",
+        "tests/unit/features/stock/components/PriceChart.test.ts",
+        "tests/unit/features/stock/composables/stockStream.test.ts",
+        "tests/unit/features/stock/composables/useMarketQuotes.test.ts",
+        "tests/unit/features/stock/composables/useStockMarket.test.ts",
+        "tests/unit/features/stock/testing/demo.test.ts",
+        "tests/unit/features/stock/utils/candleNarration.test.ts",
+        "tests/unit/features/stock/utils/chartSonification.perf.test.ts",
+        "tests/unit/features/stock/utils/chartSonification.test.ts",
+        "tests/unit/features/stock/utils/chartTrend.test.ts",
+        "tests/unit/features/stock/utils/kiwoomQuote.test.ts",
+        "tests/unit/features/stock/utils/quote.test.ts",
+        "tests/unit/features/stock/utils/quotePerformance.test.ts",
+        "tests/unit/features/stock/utils/quoteState.test.ts",
+        "tests/unit/stores/pwa.test.ts",
+        "tests/unit/utils/format.test.ts",
+        "tests/unit/utils/tripleTap.test.ts",
     }:
         return "fast"
-    if path.startswith(
-        ("src/api/", "src/domain/", "src/components/", "src/composables/")
-    ) and path.endswith(".test.ts"):
-        if not any(
-            word in path.lower()
-            for word in ("auth", "profile", "security", "password", "recovery", "token")
-        ):
-            return "fast"
     if path.startswith("src/assets/") and path.endswith(
         (".png", ".webp", ".jpg", ".woff2")
     ):
         return "fast"
     if path in {
-        "e2e/chart-guidance.spec.ts",
-        "e2e/chart-sonification.spec.ts",
-        "e2e/company-search.spec.ts",
-        "e2e/documents.spec.ts",
+        "tests/e2e/app/chart-guidance.spec.ts",
+        "tests/e2e/app/chart-sonification.spec.ts",
+        "tests/e2e/app/company-search.spec.ts",
+        "tests/e2e/app/documents.spec.ts",
     }:
         return "fast"
     return "full"

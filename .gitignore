@@ -8,6 +8,8 @@ playwright-report/
 test-results/
 test-results-pwa/
 *.tsbuildinfo
+__pycache__/
+*.py[cod]
 var/
 .superpowers/
 .auth-peer/

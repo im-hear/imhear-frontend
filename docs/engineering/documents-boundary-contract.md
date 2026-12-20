@@ -3,7 +3,7 @@
 Backend #26 / Frontend #40의 출처 URL·해시·기업코드 계약이다. 제공자와 소비자는 같은 42개 fixture를 사용한다.
 
 - 원본: backend src/test/resources/contracts/document-boundary-v1.json
-- 소비자 복사본: frontend src/test-support/contracts/document-boundary-v1.json
+- 소비자 복사본: frontend tests/fixtures/news/contracts/document-boundary-v1.json
 - SHA-256: 1a09a365c43e50f9233eeb443d9b0474d4c10877c37fe01931e54526c2735ab8
 
 HTTP(S) 출처 URL은 최대 2048자, 실제 호스트와 0~65535 포트만 허용한다. 명시한 빈 포트, userinfo(빈 userinfo 포함), raw 공백·제어문자·백슬래시·부적절한 URI 문자, percent-encoded 호스트 및 zone ID는 제외한다.
@@ -40,8 +40,7 @@ retryable=true는 유효한 DOCUMENTS_UNAVAILABLE 응답에서만 보존한다. 
 회사 검색도 400/500/데이터 오류를 구분하고, 입력값·초점을 유지한다.
 선택 문자열과 스냅샷의 null은 기존 계약대로 허용하며 공시 제목 상한은 서버와 같은 1,000자다.
 
-이번 변경은 진행 중인 기능의 api/composables/components 파일을 유지한다.
-기능별 features 구조로의 이동이나 전역 transport 교체, Pinia 도입은 함께 수행하지 않는다.
+당시 경계 계약 변경은 기존 API·composable·컴포넌트를 유지했다. 현재 파일은 `src/features/news`의 api/composables/components와 `tests/fixtures/news/contracts`에 있다. #45 폴더 정리에서도 이 계약과 fixture 바이트, 기존 fetch·전용 오류 처리를 유지하며 Pinia 도입은 포함하지 않는다.
 
 ## 연결 검증
 

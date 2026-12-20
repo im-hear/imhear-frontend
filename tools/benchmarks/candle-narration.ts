@@ -1,7 +1,7 @@
 // Run with Node >=26: node tools/benchmarks/candle-narration.ts
 // Baseline: PriceChart.readSelected at #30 commit 1e7672c; same candle and clock.
 import { performance } from 'node:perf_hooks'
-import { candleNarration } from '../../src/features/market/model/candleNarration.ts'
+import { candleNarration } from '../../src/features/stock/utils/candleNarration.ts'
 const input = {
   stock: { symbol: '005930', name: '삼성전자' },
   candle: {

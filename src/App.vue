@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, provide, ref, watch, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import AppIcon from './components/AppIcon.vue'
-import ThreeDIcon from './components/ThreeDIcon.vue'
-import BrandMark from './components/BrandMark.vue'
-import { preferences, updatePreferences } from './composables/preferences'
+import AppIcon from '@/components/ui/AppIcon.vue'
+import ThreeDIcon from '@/components/common/ThreeDIcon.vue'
+import BrandMark from '@/components/common/BrandMark.vue'
+import {
+  preferences,
+  updatePreferences,
+} from '@/features/accessibility/stores/preferences'
 import {
   pageReadMessage,
   pageReadEvent,
@@ -12,25 +15,25 @@ import {
   speak,
   speakNavigationLabel,
   stopAudio,
-} from './composables/audio'
-import AccessibilityHelp from './components/AccessibilityHelp.vue'
-import AudioStopButton from './components/AudioStopButton.vue'
-import PageReaderButton from './components/PageReaderButton.vue'
-import AppToast from './components/AppToast.vue'
-import PwaStatus from './components/PwaStatus.vue'
+} from '@/features/accessibility/stores/audio'
+import AccessibilityHelp from '@/features/accessibility/components/AccessibilityHelp.vue'
+import AudioStopButton from '@/features/accessibility/components/AudioStopButton.vue'
+import PageReaderButton from '@/features/accessibility/components/PageReaderButton.vue'
+import AppToast from '@/components/common/AppToast.vue'
+import PwaStatus from '@/components/layout/PwaStatus.vue'
 import {
   toastNotice as toast,
   toastTrigger,
   showToast,
   clearToast,
-} from './composables/toast'
-import { openAccessibilityHelpKey } from './composables/accessibilityHelp'
-import { useFocusNarration } from './composables/focusNarration'
-import { useVoiceNavigation } from './composables/voiceNavigation'
+} from '@/stores/toast'
+import { openAccessibilityHelpKey } from '@/features/accessibility/constants/help'
+import { useFocusNarration } from '@/features/accessibility/composables/useFocusNarration'
+import { useVoiceNavigation } from '@/features/accessibility/composables/useVoiceNavigation'
 import {
   useAgentShortcut,
   requestAgentVoice,
-} from './composables/agentShortcut'
+} from '@/features/agent/composables/useAgentShortcut'
 const route = useRoute()
 const router = useRouter()
 const helpOpen = ref(false)

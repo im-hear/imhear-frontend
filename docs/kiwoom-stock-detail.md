@@ -2,14 +2,14 @@
 
 ## 사용자 흐름과 계약
 
-두 홈 목록은 `/stocks/:symbol`의 공통 StockPage로 이동한다. 최초 현재가는 Spring REST로 조회하고 키움 dataset을 확인한 뒤 같은 origin의 `/api/v1/quotes/{symbol}/stream`을 연다. `snapshot`과 `quote.updated`는 별도 DTO로 검증한다. REST의 eventId/policyVersion/previousClose를 SSE에 만들어 넣지 않는다.
+두 홈 목록은 `/stocks/:symbol`의 공통 StockView로 이동한다. 최초 현재가는 Spring REST로 조회하고 키움 dataset을 확인한 뒤 같은 origin의 `/api/v1/quotes/{symbol}/stream`을 연다. `snapshot`과 `quote.updated`는 별도 DTO로 검증한다. REST의 eventId/policyVersion/previousClose를 SSE에 만들어 넣지 않는다.
 
-- `src/api/market.ts`: KIS 호환을 유지한 키움 REST/분봉/SSE 검증.
-- `src/features/market/api/quoteStream.ts`: 연결 하나의 수명·초기화·제한 재시도.
-- `src/features/market/model/quoteState.ts`: dataset/symbol 경계·문자열 orderKey·시세 지연 판단.
-- `src/composables/stockMarket.ts`: 화면 수명, REST/SSE 경쟁, 분봉 조회 및 음성 스냅샷.
+- `src/features/stock/api/market.api.ts`: KIS 호환을 유지한 키움 REST/분봉/SSE 검증.
+- `src/features/stock/api/quoteStream.ts`: 연결 하나의 수명·초기화·제한 재시도.
+- `src/features/stock/utils/quoteState.ts`: dataset/symbol 경계·문자열 orderKey·시세 지연 판단.
+- `src/features/stock/composables/useStockMarket.ts`: 화면 수명, REST/SSE 경쟁, 분봉 조회 및 음성 스냅샷.
 
-새 파일은 기능 폴더에 배치했고 기존 API/composable의 전체 이동은 하지 않았다. 응답을 검증하는 경계와 호출자 변경을 한 이슈에서 추적하기 위한 점진 전환이다.
+당시 키움 연동은 새 파일만 기능 폴더에 배치하는 점진 전환이었다. 현재 #45에서는 기존 API/composable도 위 `features/stock` 경로로 모았으며, REST/SSE 검증과 화면 수명 계약은 유지한다.
 
 같은 dataset/symbol의 36자리 orderKey를 문자열로 비교한다. 중복·과거 이벤트와 늦은 REST 응답은 최신 시세를 덮지 않는다. 같은 순서의 가격·원천 ID·시각 충돌은 자동 재시도를 중단한다. 키움 REST 보완 시세는 원천 시각/정렬 키가 없어 미검증 상태로 표시하며 이미 받은 ordered tick을 덮지 않는다. 누적량이 없는 기존 KIS tick은 원천/수신 시각을 비교하여 호환한다.
 
@@ -70,7 +70,7 @@ Node 26.13.1 / npm 11.20.0 / macOS arm64. 비밀 없는 합성 시세로 검증�
 200건 warmup 이후 같은 종목 1,000건 × 3회 JSON 파싱·검증·최신값 적용을 측정했다. 최종 단위 측정 p95 **0.00250 / 0.00217 / 0.00204ms**, 제안한 로컬 5ms 예산 이내다. 브라우저 렌더링·네트워크·DB 지연·운영 처리량은 제외한다. 보류 상태는 최신 한 건이며 홈→상세→목록 탐색 테스트에서 열린 상세 SSE가 1→0으로 정리되는지 확인한다.
 
 ```sh
-FE_MARKET_BENCHMARK=1 npx vitest run src/features/market/model/quotePerformance.test.ts --silent=false
+FE_MARKET_BENCHMARK=1 npx vitest run tests/unit/features/stock/utils/quotePerformance.test.ts --silent=false
 ```
 
 실제 키움 신규 수신, 실기기 VoiceOver/TalkBack, 운영 LB/장시간·다중 사용자 부하 검증은 별도 수행 대상이다. 실제 BE를 켜지 않은 일부 기존 E2E에서 proxy ECONNREFUSED 로그가 발생할 수 있으며, 합성 API 테스트와 실연동 테스트를 구분한다.
