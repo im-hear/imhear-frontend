@@ -1,3 +1,4 @@
+import { intervals, type PeriodChart } from './periodChart'
 import type { MarketBars, QuoteView } from '@/features/stock/api/market.api'
 import { formatTime, formatWon } from '@/utils/format'
 
@@ -50,4 +51,23 @@ export function livePriceChange(
   )
     return 0
   return Number(next.price) - Number(previous.price)
+}
+
+export function historyTrend(data: PeriodChart | null, name: string) {
+  if (!data?.bars.length)
+    return `${name}. 수집된 이력이 없어 3개월 경향을 계산할 수 없어요.`
+  const first = data.bars[0]!,
+    last = data.bars.at(-1)!
+  const span = `${name} ${intervals[data.interval]} ${data.bars.length}개. ${first.startDate}부터 ${last.endDate}까지 수집된 구간 기준이에요.`
+  if (first === last) return span + ' 경향을 비교하려면 봉이 2개 이상 필요해요.'
+  const delta = BigInt(last.close) - BigInt(first.open)
+  const move =
+    delta === 0n
+      ? '보합이에요.'
+      : formatWon(String(delta < 0n ? -delta : delta)) +
+        (delta > 0n ? ' 상승했어요.' : ' 하락했어요.')
+  return (
+    span +
+    ` 첫 시가 ${formatWon(first.open)}에서 마지막 종가 ${formatWon(last.close)}로 ${move} 잠정 집계이며 전체 이력은 확인되지 않았어요.`
+  )
 }

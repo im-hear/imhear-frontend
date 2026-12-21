@@ -77,3 +77,18 @@ export function validWindow(
     bar.partial === (from !== start || to !== end)
   )
 }
+
+export function periodLabel(bar: PeriodBar) {
+  return bar.startDate === bar.endDate
+    ? bar.startDate
+    : bar.startDate + ' ~ ' + bar.endDate
+}
+export function observation(bar: PeriodBar) {
+  return [
+    `${bar.observedDays}일 관측`,
+    bar.partial ? '부분 집계' : '',
+    bar.inProgress ? '진행 중' : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
