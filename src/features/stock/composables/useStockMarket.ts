@@ -1,3 +1,4 @@
+import { usePeriodChart } from './usePeriodChart'
 import { computed, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
 import {
   getQuote,
@@ -6,8 +7,8 @@ import {
   isRestQuote,
   MarketApiError,
   type QuoteView,
+  type MarketBars,
 } from '@/features/stock/api/market.api'
-import { getDailyBars, type ChartBars } from '@/features/stock/api/dailyBars'
 import {
   speechMode,
   rangePlaybackActive,
@@ -24,7 +25,7 @@ export function useStockMarket(
   { quoteOnly = false } = {},
 ) {
   const displayed = shallowRef<QuoteView | null>(null)
-  const chart = shallowRef<ChartBars | null>(null)
+  const chart = shallowRef<MarketBars | null>(null)
   const holdChart = computed(
     () => speechMode.value !== 'idle' || rangePlaybackActive.value,
   )
@@ -34,11 +35,12 @@ export function useStockMarket(
     loading = ref(true),
     refreshing = ref(false),
     error = ref('')
+  const historyState = usePeriodChart(quote, period)
   const chartLoading = ref(false),
     chartError = ref('')
   const connection = ref<StreamState | 'idle'>('idle')
   let latest: QuoteView | null = null,
-    pendingChart: ChartBars | undefined
+    pendingChart: MarketBars | undefined
   let generation = 0,
     quoteRequest = 0,
     barRequest = 0,
@@ -135,17 +137,17 @@ export function useStockMarket(
     clearTimeout(barDeadline)
     pendingChart = undefined
     chartError.value = ''
-    const daily = range === '3개월'
+    if (range === '3개월') {
+      chart.value = null
+      chartLoading.value = false
+      return
+    }
     const anchor = isRestQuote(snapshot)
       ? 'chartAsOf' in snapshot
         ? snapshot.chartAsOf
         : null
       : snapshot.asOf
-    if (
-      daily
-        ? !snapshot.source.startsWith('kiwoom-') || snapshot.sample
-        : !anchor
-    ) {
+    if (!anchor) {
       chart.value = null
       chartLoading.value = false
       return
@@ -158,26 +160,19 @@ export function useStockMarket(
     chartLoading.value = true
     chartError.value = ''
     try {
-      let result: ChartBars
-      if (daily) {
-        result = await getDailyBars(code, snapshot.dataset, abort.signal)
-      } else {
-        const interval = range === '1주' ? 60 : 1,
-          step = interval * 60000
-        const end = new Date(
-          Math.floor(Date.parse(anchor!) / step) * step + step,
-        )
-        const start = new Date(
-          end.valueOf() - (range === '1주' ? 7 : 1) * 86400000,
-        )
-        result = await getBars(
-          code,
-          start.toISOString(),
-          end.toISOString(),
-          interval,
-          abort.signal,
-        )
-      }
+      const interval = range === '1주' ? 60 : 1,
+        step = interval * 60000
+      const end = new Date(Math.floor(Date.parse(anchor) / step) * step + step)
+      const start = new Date(
+        end.valueOf() - (range === '1주' ? 7 : 1) * 86400000,
+      )
+      const result = await getBars(
+        code,
+        start.toISOString(),
+        end.toISOString(),
+        interval,
+        abort.signal,
+      )
       if (!active()) return
       if (
         result.dataset !== snapshot.dataset ||
@@ -324,8 +319,17 @@ export function useStockMarket(
     loading,
     refreshing,
     error,
-    chartLoading,
-    chartError,
+    history: historyState.history,
+    interval: historyState.interval,
+    retryHistory: historyState.retryHistory,
+    chartLoading: computed(() =>
+      period.value === '3개월'
+        ? historyState.pending.value
+        : chartLoading.value,
+    ),
+    chartError: computed(() =>
+      period.value === '3개월' ? historyState.failure.value : chartError.value,
+    ),
     connection,
     refresh,
     reconnect,

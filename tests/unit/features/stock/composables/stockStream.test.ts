@@ -161,7 +161,7 @@ it('uses arrival time for subsecond ticks instead of the previous aging timer', 
   })
   expect(state.quote.value?.status).toBe('fresh')
 })
-it('clears an old error before loading daily history and reports a failed request', async () => {
+it('starts a separate period request when switching away from failed minute bars', async () => {
   const { state } = await start()
   vi.stubGlobal(
     'fetch',
@@ -174,7 +174,7 @@ it('clears an old error before loading daily history and reports a failed reques
   expect(state.chartError.value).toBe('')
   expect(state.chartLoading.value).toBe(true)
   await vi.advanceTimersByTimeAsync(0)
-  expect(state.chartError.value).not.toBe('')
+  expect(state.chartError.value).toContain('장기 차트')
   expect(state.chartLoading.value).toBe(false)
 })
 it('loads the first chart while an unrelated focus announcement is active', async () => {
@@ -340,4 +340,65 @@ it('accepts corrected reference data on a manual refresh of the same trade', asy
     direction: 'FLAT',
     previousClose: '70000',
   })
+})
+
+it('cancels obsolete history and never polls it with quotes or minute bars', async () => {
+  const { state, symbol, scope } = await start()
+  const pending: Request[] = []
+  vi.mocked(fetch).mockImplementation(
+    (req) =>
+      new Promise<Response>(() => {
+        pending.push(req as Request)
+      }),
+  )
+  state.period.value = '3개월'
+  await nextTick()
+  expect(pending[0]?.url).toContain('/charts/005930?interval=DAY')
+  state.interval.value = 'WEEK'
+  await nextTick()
+  expect(pending[0]?.signal.aborted).toBe(true)
+  expect(pending[1]?.url).toContain('interval=WEEK')
+  last().message('snapshot', update(112))
+  await vi.advanceTimersByTimeAsync(15000)
+  expect(pending).toHaveLength(2)
+  symbol.value = '000660'
+  expect(pending[1]?.signal.aborted).toBe(true)
+  expect(state.history.value).toBeNull()
+  scope.stop()
+})
+
+it('ignores late day data after the weekly request completes', async () => {
+  const { state } = await start()
+  let release!: (response: Response) => void
+  const response = (interval: string) =>
+    Response.json({
+      symbol: '005930',
+      dataset: tick.dataset,
+      schemaVersion: 1,
+      interval,
+      start: '2026-09-10',
+      end: '2026-12-10',
+      currency: 'KRW',
+      source: 'kiwoom-rest-daily',
+      adjusted: false,
+      coverage: 'unknown',
+      bars: [],
+    })
+  vi.mocked(fetch)
+    .mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          release = resolve
+        }),
+    )
+    .mockResolvedValueOnce(response('WEEK'))
+  state.period.value = '3개월'
+  await nextTick()
+  state.interval.value = 'WEEK'
+  await vi.advanceTimersByTimeAsync(0)
+  expect(state.history.value?.interval).toBe('WEEK')
+  release(response('DAY'))
+  await vi.advanceTimersByTimeAsync(0)
+  expect(state.history.value?.interval).toBe('WEEK')
+  expect(state.chartError.value).toBe('')
 })

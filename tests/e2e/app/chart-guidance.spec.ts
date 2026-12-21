@@ -80,7 +80,9 @@ test('trend speech matches the visible observed interval and states history limi
     ),
   ).toBe(await summary.textContent())
   await page.getByRole('button', { name: '3개월', exact: true }).click()
-  await expect(summary).toContainText('3개월 경향을 계산할 수 없어요')
+  await expect(summary).toContainText(
+    '차트 조회에 실패해 경향을 확인할 수 없어요',
+  )
 })
 
 test('list and detail use the same Spring price and unavailable symbols have no sample price', async ({

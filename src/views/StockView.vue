@@ -19,7 +19,13 @@ import {
 } from '@/features/accessibility/stores/audio'
 import { usePreferencesStore } from '@/features/accessibility/stores/preferences'
 import { useToastStore } from '@/stores/toast'
-import { chartTrend, livePriceChange } from '@/features/stock/utils/chartTrend'
+import PeriodChart from '@/features/stock/components/PeriodChart.vue'
+import { intervals, type Interval } from '@/features/stock/utils/periodChart'
+import {
+  historyTrend,
+  chartTrend,
+  livePriceChange,
+} from '@/features/stock/utils/chartTrend'
 import { useStockMarket } from '@/features/stock/composables/useStockMarket'
 import {
   compactMarketQuoteNarration,
@@ -51,6 +57,9 @@ const {
   quote,
   chart,
   period,
+  history,
+  interval,
+  retryHistory,
   loading,
   refreshing,
   error,
@@ -66,7 +75,9 @@ const change = computed(() =>
   quote.value ? describeChange(quote.value) : null,
 )
 const trend = computed(() =>
-  chartTrend(chart.value, stock.value.name, period.value),
+  period.value === '3개월'
+    ? historyTrend(history.value, stock.value.name)
+    : chartTrend(chart.value, stock.value.name, period.value),
 )
 function readTrend() {
   speak(trend.value, {
@@ -164,6 +175,19 @@ function readQuote() {
     title: '현재가 읽기',
     message: `${stock.value.name}의 시세와 기준 시각을 읽고 있어요.`,
   })
+}
+function selectTab(item: string) {
+  stopAudio()
+  tab.value = item
+}
+function chooseInterval(value: Interval) {
+  stopAudio()
+  interval.value = value
+}
+function retryChart() {
+  stopAudio()
+  if (period.value === '3개월' && quote.value) retryHistory()
+  else void refresh(true)
 }
 function selectPeriod(value: string) {
   stopAudio()
@@ -316,7 +340,7 @@ function refreshQuote() {
           v-for="item in ['차트', '종목 정보', '뉴스·공시']"
           :key="item"
           :aria-pressed="tab === item"
-          @click="tab = item"
+          @click="selectTab(item)"
         >
           {{ item }}
         </button>
@@ -336,10 +360,22 @@ function refreshQuote() {
             {{ item }}
           </button>
         </div>
-        <GuideNote v-if="period === '3개월'" title="차트 기준">
-          한국 시간 기준 최근 3개월 · 키움 KRX 일봉이에요. 수집한 날의 수정 전
-          가격만 표시해요.
-        </GuideNote>
+        <template v-if="period === '3개월'">
+          <div class="filter-tabs" role="group" aria-label="봉 단위">
+            <button
+              v-for="(title, unit) in intervals"
+              :key="unit"
+              :aria-pressed="interval === unit"
+              @click="chooseInterval(unit)"
+            >
+              {{ title }}
+            </button>
+          </div>
+          <GuideNote title="차트 기준">
+            키움 비수정주가 · 한국 시간 기준 잠정 집계예요. 빈 구간은 휴장과
+            수집 누락을 구분할 수 없어요.
+          </GuideNote>
+        </template>
         <GuideNote v-else title="차트 기준">
           {{
             period === '1주'
@@ -366,15 +402,21 @@ function refreshQuote() {
             </p>
             <button
               class="text-button"
-              :disabled="chartLoading || loading || !!chartError"
+              :disabled="chartLoading || loading || !quote || !!chartError"
               @click="readTrend"
             >
               <AppIcon name="Volume2" :size="19" />경향 읽기
             </button>
           </div>
         </section>
+        <PeriodChart
+          v-if="period === '3개월' && history?.bars.length"
+          :key="symbol + interval"
+          :data="history"
+          :name="stock.name"
+        />
         <PriceChart
-          v-if="candles.length && chart"
+          v-else-if="candles.length && chart && period !== '3개월'"
           :key="`${symbol}:${period}`"
           :stock="stock"
           :candles="candles"
@@ -390,28 +432,30 @@ function refreshQuote() {
           "
           :interval-minutes="chart.intervalMinutes"
         />
-        <div
-          v-else
-          class="empty-state"
-          :role="chartError ? 'status' : undefined"
-        >
+        <div v-else class="empty-state" role="status">
           <AppIcon name="ChartNoAxesCombined" :size="42" />
           <h2>
             {{
               chartLoading || loading
                 ? '차트를 준비하고 있어요'
                 : chartError ||
-                  (period === '3개월'
-                    ? '해당 기간에 수집된 일봉이 없어요'
-                    : '해당 기간에 수집된 분봉이 없어요')
+                  (!quote
+                    ? '시세를 확인한 후 차트를 조회할 수 있어요'
+                    : period === '3개월'
+                      ? '해당 기간에 수집된 ' +
+                        intervals[interval] +
+                        '이 없어요'
+                      : '해당 기간에 수집된 분봉이 없어요')
             }}
           </h2>
-          <p>수집되지 않은 구간을 가상의 봉으로 채우지 않아요.</p>
+          <p v-if="!chartLoading && !loading && !chartError">
+            수집되지 않은 구간을 가상의 봉으로 채우지 않아요.
+          </p>
           <button
-            v-if="chartError"
+            v-if="chartError || (!quote && !loading)"
             class="text-button"
-            :disabled="refreshing"
-            @click="refreshQuote"
+            :disabled="refreshing && !quote"
+            @click="retryChart"
           >
             <AppIcon name="RefreshCw" />차트 다시 확인
           </button>
