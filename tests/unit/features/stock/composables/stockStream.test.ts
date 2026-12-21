@@ -218,3 +218,97 @@ it('buffers a completed chart request through intro and tone playback, then appl
   expect(state.chart.value).not.toBe(before)
   expect(state.chart.value?.dataset).toBe(before?.dataset)
 })
+
+const flat = {
+  previousClose: '70000',
+  previousCloseDate: '2026-12-09',
+  previousCloseStatus: 'AVAILABLE',
+  changeAmount: '0',
+  changeRate: '0.00',
+  direction: 'FLAT',
+}
+function initialFlat() {
+  vi.mocked(fetch).mockResolvedValueOnce(
+    Response.json({ ...restQuote, ...flat }),
+  )
+}
+it('keeps the displayed comparison paired with its price through speech and symbol changes', async () => {
+  initialFlat()
+  const { state, symbol } = await start()
+  last().message('snapshot', tick)
+  speechMode.value = 'brief'
+  await nextTick()
+  last().message('quote.updated', { ...update(101), previousClose: '1' })
+  expect(state.quote.value?.direction).toBe('FLAT')
+  speechMode.value = 'idle'
+  await nextTick()
+  expect(state.quote.value).toMatchObject({
+    price: '71000',
+    changeRate: '1.43',
+    direction: 'UP',
+  })
+  last().message('quote.updated', update(102, '69000'))
+  expect(state.quote.value).toMatchObject({
+    changeRate: '-1.43',
+    direction: 'DOWN',
+  })
+  expect(fetch).toHaveBeenCalledTimes(2)
+  symbol.value = '000660'
+  expect(state.quote.value).toBeNull()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(state.quote.value?.previousClose).toBeNull()
+})
+it('refreshes a reference on reconnect even for the same order key', async () => {
+  const { state } = await start()
+  last().message('snapshot', tick)
+  state.reconnect()
+  initialFlat()
+  last().message('snapshot', tick)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(vi.mocked(fetch).mock.calls.at(-1)?.[0]).toMatchObject({
+    url: expect.stringContaining('/quotes/005930/snapshot'),
+  })
+  expect(state.quote.value?.direction).toBe('FLAT')
+})
+it('clears yesterday’s reference immediately and applies the delayed snapshot to the latest trade once', async () => {
+  initialFlat()
+  const { state } = await start()
+  last().message('snapshot', tick)
+  vi.setSystemTime(new Date('2026-12-10T15:00:01Z'))
+  let release!: (r: Response) => void
+  vi.mocked(fetch).mockImplementationOnce(
+    () =>
+      new Promise((r) => {
+        release = r
+      }),
+  )
+  const tomorrow = {
+    ...tick,
+    asOf: '2026-12-10T15:00:00Z',
+    receivedAt: '2026-12-10T15:00:01Z',
+    orderKey: '202612101500000000000000000000000101',
+  }
+  last().message('quote.updated', tomorrow)
+  expect(state.quote.value?.previousClose).toBeNull()
+  last().message('quote.updated', {
+    ...tomorrow,
+    orderKey: '202612101500000000000000000000000102',
+    price: '72000',
+  })
+  release(
+    Response.json({
+      ...restQuote,
+      ...tomorrow,
+      ...flat,
+      previousCloseDate: '2026-12-10',
+    }),
+  )
+  await vi.advanceTimersByTimeAsync(0)
+  expect(state.quote.value).toMatchObject({
+    previousCloseDate: '2026-12-10',
+    price: '72000',
+    changeAmount: '2000',
+    changeRate: '2.86',
+  })
+  expect(fetch).toHaveBeenCalledTimes(3)
+})

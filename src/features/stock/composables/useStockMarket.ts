@@ -1,6 +1,7 @@
 import { computed, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
 import {
   getQuote,
+  getQuoteSnapshot,
   getBars,
   isRestQuote,
   MarketApiError,
@@ -15,6 +16,7 @@ import {
   watchQuoteStream,
   type StreamState,
 } from '@/features/stock/api/quoteStream'
+import { absent, tradingDay, withReference } from '../utils/quoteChange'
 import { ageQuote, newerQuote } from '@/features/stock/utils/quoteState'
 
 export function useStockMarket(symbol: Ref<string>) {
@@ -43,9 +45,12 @@ export function useStockMarket(symbol: Ref<string>) {
   let quoteDeadline: ReturnType<typeof setTimeout> | undefined,
     barDeadline: ReturnType<typeof setTimeout> | undefined
   let stopStream: (() => void) | undefined
-  function accept(next: QuoteView) {
+  let recovery: AbortController | undefined
+  let seenStream = false
+
+  function publish(next: QuoteView) {
     now.value = Date.now()
-    latest = newerQuote(latest, next)
+    latest = next
     if (
       rangePlaybackActive.value ||
       speechMode.value === 'idle' ||
@@ -54,6 +59,33 @@ export function useStockMarket(symbol: Ref<string>) {
       displayed.value = latest
     error.value = ''
     loading.value = false
+  }
+  async function recoverReference() {
+    recovery?.abort()
+    const controller = new AbortController()
+    recovery = controller
+    try {
+      const snapshot = await getQuoteSnapshot(symbol.value, controller.signal)
+      if (controller.signal.aborted || !latest) return
+      // DB 응답을 기다리는 동안 수신한 체결은 유지하고 같은 거래일의 기준가만 적용한다.
+      const selected = newerQuote(latest, snapshot)
+      if (selected === snapshot) publish(snapshot)
+      else if (
+        tradingDay(latest) &&
+        tradingDay(latest) === tradingDay(snapshot)
+      )
+        publish(withReference(latest, snapshot))
+    } catch {
+      if (
+        !controller.signal.aborted &&
+        latest &&
+        tradingDay(latest) &&
+        latest.previousCloseStatus !== 'AVAILABLE'
+      )
+        publish({ ...latest, ...absent('UNAVAILABLE') })
+    } finally {
+      if (recovery === controller) recovery = undefined
+    }
   }
   function reconnect() {
     stopStream?.()
@@ -68,7 +100,16 @@ export function useStockMarket(symbol: Ref<string>) {
       latest.dataset,
       (next) => {
         if (epoch !== generation || disposed) return
-        accept(next)
+        if (!latest) return
+        const resumed = seenStream && connection.value !== 'connected'
+        const advanced = newerQuote(latest, next) === next
+        const changedDay = advanced && tradingDay(next) !== tradingDay(latest)
+        if (advanced) {
+          if (changedDay) recovery?.abort()
+          publish(withReference(next, latest))
+        }
+        seenStream = true
+        if (resumed || (changedDay && tradingDay(next))) void recoverReference()
       },
       (state) => {
         if (epoch === generation && !disposed) connection.value = state
@@ -169,7 +210,16 @@ export function useStockMarket(symbol: Ref<string>) {
     try {
       const result = await getQuote(code, abort.signal)
       if (!active()) return
-      accept(result)
+      const selected = newerQuote(latest, result)
+      if (
+        selected === result ||
+        (latest === acceptedBefore &&
+          result.orderKey &&
+          result.orderKey === selected.orderKey)
+      ) {
+        recovery?.abort()
+        publish(result)
+      }
       if (!stopStream) reconnect()
       await refreshBars(force)
     } catch (cause) {
@@ -189,6 +239,8 @@ export function useStockMarket(symbol: Ref<string>) {
   }
   function reset() {
     generation++
+    recovery?.abort()
+    seenStream = false
     stopStream?.()
     stopStream = undefined
     quoteAbort?.abort()
@@ -238,6 +290,8 @@ export function useStockMarket(symbol: Ref<string>) {
   onScopeDispose(() => {
     disposed = true
     generation++
+    recovery?.abort()
+    seenStream = false
     stopStream?.()
     quoteAbort?.abort()
     barAbort?.abort()
