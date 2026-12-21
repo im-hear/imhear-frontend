@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import { splitPageNarration } from '@/features/accessibility/utils/pageNarration'
-import { showToast } from '@/stores/toast'
+import type { ToastOptions } from '@/stores/toast'
 import { scheduleTones, type ToneStep } from '@/utils/toneSequence'
 
 export const audioMessage = ref('')
@@ -16,6 +16,34 @@ let oscillator: OscillatorNode | undefined
 let sequence = 0
 let interruptedReading: number | undefined
 let stopRecognition: (() => void) | undefined
+type NotificationBinding = {
+  handler: (message: string, options?: ToastOptions) => void
+}
+let notificationBinding: NotificationBinding | undefined
+
+// The browser has one audio controller; its notifications bind to the owning app.
+export function bindAudioNotifications(
+  handler: (message: string, options?: ToastOptions) => void,
+) {
+  const binding = { handler }
+  notificationBinding = binding
+  stopAudio()
+  return () => {
+    if (notificationBinding !== binding) return
+    notificationBinding = undefined
+    stopAudio()
+  }
+}
+function captureNotifications() {
+  const binding = notificationBinding
+  const isCurrent = () => notificationBinding === binding
+  return {
+    isCurrent,
+    showToast(message: string, options?: ToastOptions) {
+      if (isCurrent()) binding?.handler(message, options)
+    },
+  }
+}
 
 export function registerRecognitionStop(stop?: () => void) {
   stopRecognition = stop
@@ -67,11 +95,15 @@ export function speakNavigationLabel(text: string) {
   interruptedReading = reading
 }
 export function stopAudioWithFeedback() {
+  const notifications = captureNotifications()
   stopAudio()
-  showToast('음성 안내와 효과음, 진행 중인 음성 인식을 중지했어요.', {
-    title: '소리 중지',
-    icon: 'Check',
-  })
+  notifications.showToast(
+    '음성 안내와 효과음, 진행 중인 음성 인식을 중지했어요.',
+    {
+      title: '소리 중지',
+      icon: 'Check',
+    },
+  )
 }
 export function readPage(blocks: string[]) {
   startSpeech(splitPageNarration(blocks), 'page')
@@ -82,18 +114,27 @@ function startSpeech(
   feedback?: SpeechFeedback,
   keepPlayback = false,
 ) {
+  const notifications = captureNotifications()
   const trigger =
     document.activeElement instanceof HTMLElement
       ? document.activeElement
       : null
   if (!keepPlayback) stopAudio()
+  const current = sequence
+  const active = () => current === sequence && notifications.isCurrent()
+  if (!active()) return
   const report = (message: string) => {
+    if (!active()) return
     audioMessage.value = message
     if (mode === 'page') {
       pageReadMessage.value = message
       pageReadEvent.value++
     } else if (feedback)
-      showToast(message, { title: feedback.title, icon: 'Volume2', trigger })
+      notifications.showToast(message, {
+        title: feedback.title,
+        icon: 'Volume2',
+        trigger,
+      })
   }
   if (
     !window.speechSynthesis ||
@@ -110,7 +151,6 @@ function startSpeech(
     report('현재 화면에 읽을 내용이 없어요.')
     return
   }
-  const current = sequence
   speechMode.value = mode
   report(
     mode === 'page'
@@ -118,10 +158,11 @@ function startSpeech(
       : (feedback?.message ?? '읽고 있어요.'),
   )
   function play(index: number) {
-    if (current !== sequence) return
+    if (!active()) return
     const text = chunks[index]
     if (text === undefined) {
       feedback?.onComplete?.()
+      if (!active()) return
       speechMode.value = 'idle'
       report(
         mode === 'page'
@@ -138,12 +179,12 @@ function startSpeech(
       utterance.lang = 'ko-KR'
       utterance.rate = 0.95
       utterance.onend = () => {
-        if (finished || current !== sequence) return
+        if (finished || !active()) return
         finished = true
         play(index + 1)
       }
       utterance.onerror = (event) => {
-        if (finished || current !== sequence) return
+        if (finished || !active()) return
         finished = true
         speechMode.value = 'idle'
         feedback?.onError?.()
@@ -157,6 +198,7 @@ function startSpeech(
       }
       window.speechSynthesis.speak(utterance)
     } catch {
+      if (!active()) return
       finished = true
       speechMode.value = 'idle'
       feedback?.onError?.()
@@ -168,24 +210,32 @@ function startSpeech(
   play(0)
 }
 export async function enableLiveSound() {
+  const notifications = captureNotifications()
   stopAudio()
   const current = sequence
+  const active = () => current === sequence && notifications.isCurrent()
+  if (!active()) return false
   try {
     context ??= new AudioContext()
     await context.resume()
-    if (current !== sequence) return false
+    if (!active()) return false
     liveSoundArmed.value = true
     return true
   } catch {
-    showToast('효과음을 시작하지 못했어요. 가격을 글로 확인해주세요.', {
-      title: '시세 변화음',
-      icon: 'CircleAlert',
-    })
+    if (!active()) return false
+    notifications.showToast(
+      '효과음을 시작하지 못했어요. 가격을 글로 확인해주세요.',
+      {
+        title: '시세 변화음',
+        icon: 'CircleAlert',
+      },
+    )
     return false
   }
 }
 export async function playTone(change: number, live = false) {
   if (change === 0) return
+  const notifications = captureNotifications()
   if (live) {
     if (
       !liveSoundArmed.value ||
@@ -197,17 +247,22 @@ export async function playTone(change: number, live = false) {
       return
     stopPlayback()
   } else stopAudio()
+  const current = sequence
+  const active = () => current === sequence && notifications.isCurrent()
+  if (!active()) return
   if (!('AudioContext' in window)) {
     audioMessage.value =
       '효과음이 지원되지 않아요. 선택한 가격을 글로 확인해주세요.'
-    showToast(audioMessage.value, { title: '차트 소리', icon: 'CircleAlert' })
+    notifications.showToast(audioMessage.value, {
+      title: '차트 소리',
+      icon: 'CircleAlert',
+    })
     return
   }
-  const current = sequence
   try {
     context ??= new AudioContext()
     await context.resume()
-    if (sequence !== current) return
+    if (!active()) return
     const tone = context.createOscillator()
     const gain = context.createGain()
     tone.type = 'sine'
@@ -224,10 +279,13 @@ export async function playTone(change: number, live = false) {
       if (oscillator === tone) oscillator = undefined
     }
   } catch {
-    if (current !== sequence) return
+    if (!active()) return
     liveSoundArmed.value = false
     audioMessage.value = '효과음을 시작하지 못했어요. 가격을 글로 확인해주세요.'
-    showToast(audioMessage.value, { title: '차트 소리', icon: 'CircleAlert' })
+    notifications.showToast(audioMessage.value, {
+      title: '차트 소리',
+      icon: 'CircleAlert',
+    })
   }
 }
 

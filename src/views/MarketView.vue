@@ -2,10 +2,13 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { searchStocks } from '@/features/stock/utils/stockCatalog'
-import { watched } from '@/features/watchlist/stores/watchlist'
+import { useWatchlistStore } from '@/features/watchlist/stores/watchlist'
+import { storeToRefs } from 'pinia'
 import StockList from '@/features/stock/components/StockList.vue'
 import ThreeDIcon from '@/components/common/ThreeDIcon.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
+const watchlistStore = useWatchlistStore()
+const { watched } = storeToRefs(watchlistStore)
 const route = useRoute()
 const query = ref('')
 watch(

@@ -4,7 +4,8 @@ import { useAuthSession } from '@/features/auth/stores/session'
 import { authMessage } from '@/features/auth/utils/messages'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import ThreeDIcon from '@/components/common/ThreeDIcon.vue'
-import { preferences } from '@/features/accessibility/stores/preferences'
+import { usePreferencesStore } from '@/features/accessibility/stores/preferences'
+const { preferences } = usePreferencesStore()
 
 const auth = useAuthSession()
 const member = computed(() => auth.state.member)

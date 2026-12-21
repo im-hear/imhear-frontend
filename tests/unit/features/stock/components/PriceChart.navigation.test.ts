@@ -1,8 +1,9 @@
 import { createApp, nextTick } from 'vue'
+import { createPinia } from 'pinia'
 import { expect, it, vi } from 'vitest'
 import PriceChart from '@/features/stock/components/PriceChart.vue'
 import { speak, speechMode } from '@/features/accessibility/stores/audio'
-import { updatePreferences } from '@/features/accessibility/stores/preferences'
+import { usePreferencesStore } from '@/features/accessibility/stores/preferences'
 
 it('previous/next interrupts and reads the new bar in the current mode, but not after stop or other speech', async () => {
   const utterances: SpeechSynthesisUtterance[] = []
@@ -18,6 +19,8 @@ it('previous/next interrupts and reads the new bar in the current mode, but not 
       utterances.push(u)
     },
   })
+  const pinia = createPinia()
+  const { updatePreferences } = usePreferencesStore(pinia)
   updatePreferences({ sound: false })
   const host = document.createElement('div')
   document.body.append(host)
@@ -34,6 +37,7 @@ it('previous/next interrupts and reads the new bar in the current mode, but not 
       status: 'provisional' as const,
     })),
   })
+  app.use(pinia)
   app.mount(host)
   const click = async (label: string) => {
     const button = [...host.querySelectorAll('button')].find(

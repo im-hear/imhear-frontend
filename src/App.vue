@@ -1,13 +1,19 @@
 <script setup lang="ts">
-import { computed, nextTick, provide, ref, watch, watchEffect } from 'vue'
+import {
+  computed,
+  nextTick,
+  onScopeDispose,
+  provide,
+  ref,
+  watch,
+  watchEffect,
+} from 'vue'
+import { storeToRefs } from 'pinia'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import ThreeDIcon from '@/components/common/ThreeDIcon.vue'
 import BrandMark from '@/components/common/BrandMark.vue'
-import {
-  preferences,
-  updatePreferences,
-} from '@/features/accessibility/stores/preferences'
+import { usePreferencesStore } from '@/features/accessibility/stores/preferences'
 import {
   pageReadMessage,
   pageReadEvent,
@@ -15,18 +21,14 @@ import {
   speak,
   speakNavigationLabel,
   stopAudio,
+  bindAudioNotifications,
 } from '@/features/accessibility/stores/audio'
 import AccessibilityHelp from '@/features/accessibility/components/AccessibilityHelp.vue'
 import AudioStopButton from '@/features/accessibility/components/AudioStopButton.vue'
 import PageReaderButton from '@/features/accessibility/components/PageReaderButton.vue'
 import AppToast from '@/components/common/AppToast.vue'
 import PwaStatus from '@/components/layout/PwaStatus.vue'
-import {
-  toastNotice as toast,
-  toastTrigger,
-  showToast,
-  clearToast,
-} from '@/stores/toast'
+import { useToastStore } from '@/stores/toast'
 import { openAccessibilityHelpKey } from '@/features/accessibility/constants/help'
 import { useFocusNarration } from '@/features/accessibility/composables/useFocusNarration'
 import { useVoiceNavigation } from '@/features/accessibility/composables/useVoiceNavigation'
@@ -34,6 +36,11 @@ import {
   useAgentShortcut,
   requestAgentVoice,
 } from '@/features/agent/composables/useAgentShortcut'
+const { preferences, updatePreferences } = usePreferencesStore()
+const toastStore = useToastStore()
+const { notice: toast } = storeToRefs(toastStore)
+const { showToast, clearToast, getTrigger } = toastStore
+onScopeDispose(bindAudioNotifications(showToast))
 const route = useRoute()
 const router = useRouter()
 const helpOpen = ref(false)
@@ -115,8 +122,8 @@ provide(openAccessibilityHelpKey, openHelp)
 function restoreToastFocus() {
   const target = helpOpen.value
     ? document.querySelector<HTMLElement>('dialog[open] h2')
-    : toastTrigger.value?.isConnected
-      ? toastTrigger.value
+    : getTrigger()?.isConnected
+      ? getTrigger()
       : document.querySelector<HTMLElement>('main h1')
   target?.focus({ preventScroll: true })
 }

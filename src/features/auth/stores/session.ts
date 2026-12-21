@@ -1,4 +1,5 @@
-import { inject, reactive, readonly, type InjectionKey } from 'vue'
+import { inject, readonly, type InjectionKey } from 'vue'
+import { createPinia, defineStore, type Pinia } from 'pinia'
 import {
   createAuthApi,
   type Tokens,
@@ -17,13 +18,32 @@ type RefreshFlight = {
 const unauthorized = (error: unknown) =>
   error instanceof AppError && error.status === 401
 
-export function createAuthSession() {
+type AuthState = {
+  member: Member | null
+  security: { passkeyRegistered: boolean; passwordEnabled: boolean } | null
+  status: 'anonymous' | 'loading' | 'authenticated'
+}
+
+// 인증값을 받는 메서드는 Pinia action/devtools에 노출하지 않는다.
+const useAuthStateStore = defineStore('auth-session', {
+  state: (): AuthState => ({
+    member: null,
+    security: null,
+    status: 'anonymous',
+  }),
+})
+const sessions = new WeakMap<Pinia, AuthSession>()
+
+export function createAuthSession(pinia = createPinia()): AuthSession {
+  const existing = sessions.get(pinia)
+  if (existing) return existing
+  const session = createSessionController(useAuthStateStore(pinia).$state)
+  sessions.set(pinia, session)
+  return session
+}
+
+function createSessionController(state: AuthState) {
   const api = createAuthApi()
-  const state = reactive<{
-    member: Member | null
-    security: { passkeyRegistered: boolean; passwordEnabled: boolean } | null
-    status: 'anonymous' | 'loading' | 'authenticated'
-  }>({ member: null, security: null, status: 'anonymous' })
   // 세대로 비동기 응답의 소유자를 구분한다. 인증 값은 영구 저장하지 않는다.
   let accessToken: string | undefined,
     refreshFlight: RefreshFlight | undefined,
@@ -201,7 +221,7 @@ export function createAuthSession() {
     },
   }
 }
-export type AuthSession = ReturnType<typeof createAuthSession>
+export type AuthSession = ReturnType<typeof createSessionController>
 export const authSessionKey: InjectionKey<AuthSession> = Symbol('auth-session')
 export function useAuthSession(): AuthSession {
   const auth = inject(authSessionKey)

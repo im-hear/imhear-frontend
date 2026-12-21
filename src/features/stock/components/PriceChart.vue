@@ -2,10 +2,7 @@
 import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import type { Candle, Stock } from '@/features/stock/types/stock.types'
 import { formatTime, formatWon } from '@/utils/format'
-import {
-  preferences,
-  updatePreferences,
-} from '@/features/accessibility/stores/preferences'
+import { usePreferencesStore } from '@/features/accessibility/stores/preferences'
 import {
   playTone,
   speak,
@@ -13,13 +10,15 @@ import {
   stopAudioWithFeedback,
   speechMode,
 } from '@/features/accessibility/stores/audio'
-import { showToast } from '@/stores/toast'
+import { useToastStore } from '@/stores/toast'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import ChartSonification from '@/features/stock/components/ChartSonification.vue'
 import {
   candleNarration,
   type NarrationContext,
 } from '@/features/stock/utils/candleNarration'
+const { preferences, updatePreferences } = usePreferencesStore()
+const { showToast } = useToastStore()
 const props = withDefaults(
   defineProps<{
     candles: Candle[]

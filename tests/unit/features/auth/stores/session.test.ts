@@ -1,4 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
+import { createApp } from 'vue'
+import { createPinia } from 'pinia'
 import { createAuthSession } from '@/features/auth/stores/session'
 import { AppError } from '@/lib/http'
 import type { Tokens } from '@/features/auth/api/auth'
@@ -49,6 +51,69 @@ it('keeps the access token out of Vue state and browser persistent storage', () 
   expect(save).not.toHaveBeenCalled()
   session.dispose()
   expect(session.state.member).toBeNull()
+})
+it('shares one controller within a Pinia without sharing accounts across Pinia instances', () => {
+  const firstPinia = createPinia()
+  const secondPinia = createPinia()
+  const first = createAuthSession(firstPinia)
+  const second = createAuthSession(secondPinia)
+  expect(createAuthSession(firstPinia)).toBe(first)
+  expect(second).not.toBe(first)
+  first.accept(tokens())
+  second.accept(tokens(nextMember))
+  first.dispose()
+  expect(first.state.member).toBeNull()
+  expect(second.state.member).toEqual(nextMember)
+  expect(secondPinia.state.value['auth-session']).toMatchObject({
+    member: nextMember,
+    status: 'authenticated',
+  })
+  second.dispose()
+})
+it('never exposes passwords or tokens through Pinia state or instrumented action arguments', async () => {
+  const pinia = createPinia()
+  const action = vi.fn()
+  pinia.use(({ store }) => {
+    store.$onAction(action)
+  })
+  const app = createApp({})
+  app.use(pinia)
+  const save = vi.spyOn(Storage.prototype, 'setItem')
+  const session = createAuthSession(pinia)
+  const password = 'fixture-private-password'
+  vi.spyOn(session.api, 'passwordLogin').mockResolvedValue(tokens())
+  await session.passwordLogin(member.email, password)
+  expect(pinia.state.value['auth-session']).toEqual({
+    member,
+    security: null,
+    status: 'authenticated',
+  })
+  const serialized = JSON.stringify(pinia.state.value)
+  expect(serialized).not.toContain('fixture-access-token')
+  expect(serialized).not.toContain(password)
+  expect(action).not.toHaveBeenCalled()
+  expect(save).not.toHaveBeenCalled()
+  session.dispose()
+  expect(pinia.state.value['auth-session']).toEqual({
+    member: null,
+    security: null,
+    status: 'anonymous',
+  })
+})
+it('drops an in-flight password login after disposing its Pinia-bound session', async () => {
+  const pinia = createPinia()
+  const session = createAuthSession(pinia)
+  const pending = deferred<Tokens>()
+  vi.spyOn(session.api, 'passwordLogin').mockReturnValue(pending.promise)
+  const login = session.passwordLogin(member.email, 'fixture-password')
+  session.dispose()
+  pending.resolve(tokens())
+  await expect(login).rejects.toMatchObject({ status: 401 })
+  expect(pinia.state.value['auth-session']).toMatchObject({
+    member: null,
+    security: null,
+    status: 'anonymous',
+  })
 })
 it('drops a late member response after refresh and logout', async () => {
   locks()

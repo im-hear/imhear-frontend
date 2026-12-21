@@ -1,4 +1,5 @@
 import { createApp } from 'vue'
+import { createPinia } from 'pinia'
 import { expect, it } from 'vitest'
 import PriceChart from '@/features/stock/components/PriceChart.vue'
 
@@ -38,6 +39,7 @@ it('keeps brief reading short after cancellation and failure, and cancels change
   })
   const { h } = await import('vue')
   const app = createApp({ render: () => h(PriceChart, props) })
+  app.use(createPinia())
   app.mount(host)
   const click = async (label: string) => {
     const button = [...host.querySelectorAll('button')].find(

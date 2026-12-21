@@ -24,7 +24,17 @@
 
 [현재 구조와 탐색 기준](docs/engineering/architecture.md)을 따른다. 라우트는 `src/app/router/index.ts`, 화면은 `src/views/*View.vue`, 도메인 코드는 `src/features/<기능>`의 api/components/composables/stores/utils/constants/types 중 필요한 위치에 둔다. 공통 UI는 `src/components/common`·`ui`, 기능을 조합하는 앱 셸 UI는 `src/components/layout`, PWA·토스트는 `src/stores`, 공통 fetch는 `src/lib/http.ts`, 범용 함수는 `src/utils`가 소유한다. stock은 시세·차트를, news는 뉴스·공시와 회사 검색을 소유한다. 전역 api/domain/composables/shared와 feature model/ui를 다시 만들지 않는다.
 
-단위 검사는 `tests/unit`의 해당 소유 기능 경로, fixture는 `tests/fixtures`, 사용자 흐름은 `tests/e2e/{app,auth,auth-binding,docker,pwa}`에 둔다. 이동할 때 import·설정·CI·문서 경로와 테스트 발견 수를 함께 확인한다. `public/assets`의 고정 URL, API·쿠키/토큰·설정 저장 키·접근성·음성·PWA 계약을 보존한다. 폴더 이동에 Pinia·Axios 도입을 섞지 않으며 빈 폴더·재수출 전용 index를 만들지 않는다.
+단위 검사는 `tests/unit`의 해당 소유 기능 경로, fixture는 `tests/fixtures`, 사용자 흐름은 `tests/e2e/{app,auth,auth-binding,docker,pwa}`에 둔다. 이동할 때 import·설정·CI·문서 경로와 테스트 발견 수를 함께 확인한다. `public/assets`의 고정 URL, API·쿠키/토큰·설정 저장 키·접근성·음성·PWA 계약을 보존한다. Pinia 전환은 이슈 #48의 별도 상태 변경이며 폴더 이동과 구분한다. Axios·빈 폴더·재수출 전용 index는 추가하지 않는다.
+
+## 공유 상태와 Pinia
+
+앱마다 `createPinia()`를 생성·설치하고, 공유 상태는 소유 기능의 `defineStore()`로 관리한다. 설정·관심 목록·인증 UI는 feature, 토스트·PWA UI는 공통 stores가 소유한다. 컴포넌트 setup에서 스토어를 얻고 상태를 분해할 때 `storeToRefs()`를 사용한다. import 시점에 스토어를 실행하거나 다른 앱의 active Pinia에 의존하지 않는다. 비동기 작업은 시작 시점의 스토어 인스턴스를 캡처한다.
+
+Access Token·비밀번호·인증 응답·WebAuthn 값·갱신 Promise는 인증 컨트롤러의 비공개 런타임에 둔다. 민감 인자를 받는 인증 메서드를 Pinia action으로 바꾸지 않는다. Pinia `$state`·직렬화·devtools action 인수에 비밀값이 없는지 검사한다. DOM·설치 Event·AudioContext·AbortController와 정리 함수도 직렬화할 상태가 아니다. `skipHydrate`·`markRaw`를 저장/노출 방지 장치로 간주하지 않는다.
+
+기존 설정/관심 저장 키에 허용한 값만 저장하며 범용 persist 플러그인은 사용하지 않는다. 페이지 전용 대화·시세 요청과 오디오 실행 자원은 해당 수명을 유지한다. 전환 시 서로 다른 Pinia의 격리, 로그아웃/만료 후 늦은 응답, 저장 실패와 종료 정리를 회귀 검사로 확인한다.
+
+오디오 작업은 시작 시 알림 바인딩을 캡처하고 성공·실패·TTS 완료 경로에서 소유권과 sequence를 함께 확인한다. 콜백이 새 작업을 시작할 수 있으므로 콜백 뒤 상태 변경 전에도 유효성을 재확인한다. 바인딩은 handler 함수가 같아도 별도 수명이며, 현재 App의 바인딩 해제만 오디오를 정리한다. 이전 앱의 cleanup에서 전역 오디오를 무조건 중지하지 않는다. 두 Pinia의 실제 토스트와 늦은 resume/TTS 응답을 회귀 검사한다.
 
 ## 반드시 지킬 경계
 

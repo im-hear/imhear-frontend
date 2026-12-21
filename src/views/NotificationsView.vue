@@ -2,7 +2,8 @@
 import { ref } from 'vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import ThreeDIcon from '@/components/common/ThreeDIcon.vue'
-import { showToast } from '@/stores/toast'
+import { useToastStore } from '@/stores/toast'
+const { showToast } = useToastStore()
 const tab = ref('알림 내역')
 const priceAlerts = ref(true)
 const tradeAlerts = ref(true)

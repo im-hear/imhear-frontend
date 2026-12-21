@@ -1,7 +1,39 @@
-import { describe, expect, it } from 'vitest'
-import { readPreferences } from '@/features/accessibility/stores/preferences'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createPinia } from 'pinia'
+import {
+  readPreferences,
+  usePreferencesStore,
+} from '@/features/accessibility/stores/preferences'
+
+beforeEach(() => localStorage.clear())
+afterEach(() => vi.restoreAllMocks())
 
 describe('persistent viewing preferences', () => {
+  it('owns independent settings for each app and persists only the existing settings schema', () => {
+    const first = usePreferencesStore(createPinia())
+    const second = usePreferencesStore(createPinia())
+    first.updatePreferences({ mode: 'voice', fontScale: 1.5 })
+    expect(second.preferences.mode).toBe('large')
+    expect(second.preferences.fontScale).toBe(1)
+    expect(JSON.parse(localStorage.getItem('imhear.preferences.v1')!)).toEqual(
+      first.preferences,
+    )
+    const reloaded = usePreferencesStore(createPinia())
+    expect(reloaded.preferences.mode).toBe('voice')
+    expect(reloaded.preferences.fontScale).toBe(1.5)
+  })
+  it('retains usable in-memory settings when persistent storage is unavailable', () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked')
+    })
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked')
+    })
+    const store = usePreferencesStore(createPinia())
+    expect(store.preferences.theme).toBe('default')
+    expect(() => store.updatePreferences({ theme: 'dark' })).not.toThrow()
+    expect(store.preferences.theme).toBe('dark')
+  })
   it('recovers from corrupted storage', () => {
     expect(readPreferences({ getItem: () => '{broken' }).theme).toBe('default')
   })

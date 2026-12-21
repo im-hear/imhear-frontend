@@ -1,10 +1,8 @@
 <script setup lang="ts">
-import {
-  preferences,
-  updatePreferences,
-} from '@/features/accessibility/stores/preferences'
+import { usePreferencesStore } from '@/features/accessibility/stores/preferences'
 import OperationHelpButton from '@/features/accessibility/components/OperationHelpButton.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
+const { preferences, updatePreferences } = usePreferencesStore()
 </script>
 <template>
   <div class="mode-switch" role="group" aria-label="이용 모드">

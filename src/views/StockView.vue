@@ -4,7 +4,8 @@ import { isRestQuote, providerName } from '@/features/stock/api/market.api'
 import { useRoute } from 'vue-router'
 import { findStock } from '@/features/stock/utils/stockCatalog'
 import { formatWon, formatTime } from '@/utils/format'
-import { watched, toggleWatch } from '@/features/watchlist/stores/watchlist'
+import { useWatchlistStore } from '@/features/watchlist/stores/watchlist'
+import { storeToRefs } from 'pinia'
 import {
   speak,
   stopAudio,
@@ -13,11 +14,8 @@ import {
   enableLiveSound,
   liveSoundArmed,
 } from '@/features/accessibility/stores/audio'
-import {
-  preferences,
-  updatePreferences,
-} from '@/features/accessibility/stores/preferences'
-import { showToast } from '@/stores/toast'
+import { usePreferencesStore } from '@/features/accessibility/stores/preferences'
+import { useToastStore } from '@/stores/toast'
 import { chartTrend, livePriceChange } from '@/features/stock/utils/chartTrend'
 import { useStockMarket } from '@/features/stock/composables/useStockMarket'
 import { compactMarketQuoteNarration } from '@/features/stock/utils/quote'
@@ -25,6 +23,11 @@ import AppIcon from '@/components/ui/AppIcon.vue'
 import PriceChart from '@/features/stock/components/PriceChart.vue'
 import DocumentFeed from '@/features/news/components/DocumentFeed.vue'
 import type { DocumentKind } from '@/features/news/api/documents.api'
+const { preferences, updatePreferences } = usePreferencesStore()
+const watchlistStore = useWatchlistStore()
+const { watched } = storeToRefs(watchlistStore)
+const { toggleWatch } = watchlistStore
+const { showToast } = useToastStore()
 
 const route = useRoute()
 const symbol = computed(() => String(route.params.symbol))

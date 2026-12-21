@@ -6,8 +6,9 @@ import SocialLoginButtons from '@/features/auth/components/SocialLoginButtons.vu
 import AuthNotice from '@/features/auth/components/AuthNotice.vue'
 import PasswordField from '@/features/auth/components/PasswordField.vue'
 import { useAuthSession } from '@/features/auth/stores/session'
-import { authFailure, authSuccess } from '@/features/auth/utils/feedback'
+import { useAuthFeedback } from '@/features/auth/utils/feedback'
 import { AppError } from '@/lib/http'
+const { authFailure, authSuccess } = useAuthFeedback()
 const auth = useAuthSession(),
   router = useRouter(),
   email = ref(''),

@@ -5,8 +5,9 @@ import AppIcon from '@/components/ui/AppIcon.vue'
 import AuthNotice from '@/features/auth/components/AuthNotice.vue'
 import { emailProofKey } from '@/features/auth/utils/emailLink'
 import { useAuthSession } from '@/features/auth/stores/session'
-import { authFailure } from '@/features/auth/utils/feedback'
+import { useAuthFeedback } from '@/features/auth/utils/feedback'
 import { AppError } from '@/lib/http'
+const { authFailure } = useAuthFeedback()
 import type { Flow } from '@/features/auth/api/auth'
 const proof = inject(emailProofKey, {}),
   auth = useAuthSession(),

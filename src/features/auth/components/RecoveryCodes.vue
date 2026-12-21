@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { announceAuth } from '@/features/auth/utils/announce'
+import { useAuthAnnouncement } from '@/features/auth/utils/announce'
+const announceAuth = useAuthAnnouncement()
 const props = defineProps<{ codes: readonly string[] }>()
 defineEmits<{ done: [] }>()
 const message = ref('')
