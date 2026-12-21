@@ -111,11 +111,16 @@ async function confirm() {
     <RouterLink
       id="confirmation-resend"
       to="/signup"
-      class="text-button full-width"
-      >가입 메일 다시 받기</RouterLink
+      class="button button-secondary full-width"
+      ><AppIcon name="Mail" />가입 메일 다시 받기</RouterLink
     >
-    <RouterLink to="/recover" class="text-button full-width"
-      >비밀번호 찾기</RouterLink
+    <RouterLink to="/recover" class="button button-secondary full-width"
+      ><AppIcon name="CircleHelp" />비밀번호 찾기</RouterLink
     >
   </div>
 </template>
+<style scoped>
+.button + .button {
+  margin-top: 12px;
+}
+</style>

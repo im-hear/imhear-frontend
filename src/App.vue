@@ -224,7 +224,7 @@ watch(
         ><AppIcon name="Bell" /><span aria-hidden="true">알림</span></RouterLink
       >
       <PageReaderButton />
-      <AudioStopButton icon-only caption="소리중지" />
+      <AudioStopButton icon-only caption="소리 중지" />
     </nav>
   </header>
   <div
@@ -262,18 +262,18 @@ watch(
       </p>
       <PwaStatus />
       <RouterView />
+      <RouterLink
+        v-if="!route.meta.onboarding && route.name !== 'agent'"
+        to="/agent?voice=1"
+        class="agent-fab"
+        aria-label="투자 에이전트"
+        :aria-keyshortcuts="canUseAgentKey ? 'A' : undefined"
+        ><span class="fab-icon"><ThreeDIcon kind="agent" :size="48" /></span
+        ><span class="fab-full-label" aria-hidden="true"
+          >투자 에이전트</span
+        ></RouterLink
+      >
     </main>
-    <RouterLink
-      v-if="!route.meta.onboarding && route.name !== 'agent'"
-      to="/agent?voice=1"
-      class="agent-fab"
-      aria-label="투자 에이전트"
-      :aria-keyshortcuts="canUseAgentKey ? 'A' : undefined"
-      ><span class="fab-icon"><ThreeDIcon kind="agent" :size="48" /></span
-      ><span class="fab-full-label" aria-hidden="true"
-        >투자 에이전트</span
-      ></RouterLink
-    >
     <nav
       v-if="!route.meta.onboarding"
       class="bottom-nav"

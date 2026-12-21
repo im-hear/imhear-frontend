@@ -52,29 +52,32 @@ const labels = {
     <p v-else class="account-card-description" role="status">
       {{ labels[state] || error }}
     </p>
-    <RouterLink v-if="state === 'login'" to="/login" class="account-card-action"
+    <RouterLink
+      v-if="state === 'login'"
+      to="/login"
+      class="button button-secondary account-action"
       >로그인하기<AppIcon name="ChevronRight" :size="18"
     /></RouterLink>
     <RouterLink
       v-else-if="state === 'passkey'"
       to="/security"
-      class="account-card-action"
+      class="button button-secondary account-action"
       >간편인증 설정<AppIcon name="ChevronRight" :size="18"
     /></RouterLink>
     <div v-else class="actions">
       <RouterLink
         v-if="balance && !slots.default"
         to="/assets"
-        class="account-card-action"
+        class="button button-secondary account-action"
         >포트폴리오 보기<AppIcon name="ChevronRight" :size="18"
       /></RouterLink>
       <button
         type="button"
-        class="account-card-action"
+        class="button button-secondary account-action"
         :disabled="busy"
         @click="load"
       >
-        <AppIcon name="RefreshCw" :size="17" />{{
+        <AppIcon name="RefreshCw" :size="22" />{{
           busy ? '조회 중' : error ? '다시 시도' : '새로고침'
         }}
       </button>
@@ -91,7 +94,7 @@ const labels = {
 }
 .summary dt {
   color: var(--muted);
-  font-size: 1rem;
+  font-size: 1.0625rem;
 }
 .summary dd {
   margin: 0;
@@ -114,10 +117,17 @@ const labels = {
 .actions {
   border-top: 1px solid var(--line);
   margin-top: 16px;
-  padding-top: 6px;
+  padding-top: 16px;
 }
-.actions button {
-  margin-left: auto;
+.account-action {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.actions .account-action {
+  width: auto;
+  padding-inline: 12px;
 }
 .actions button:disabled {
   color: var(--muted);

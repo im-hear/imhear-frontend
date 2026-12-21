@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { toRef } from 'vue'
+import GuideNote from '@/components/ui/GuideNote.vue'
 import RecoveryCodes from '@/features/auth/components/RecoveryCodes.vue'
 import AuthNotice from '@/features/auth/components/AuthNotice.vue'
 import PasswordField from '@/features/auth/components/PasswordField.vue'
@@ -58,6 +59,7 @@ const {
     </div>
     <AuthNotice
       v-if="error"
+      id="enrollment-error"
       kind="error"
       title="다시 확인해 주세요"
       :message="error"
@@ -216,8 +218,8 @@ const {
       >
         {{ passwordError }}
       </p>
-      <p v-else id="auth-password-hint" class="fine-print">
-        8자 이상 · 붙여넣기 가능
+      <p v-else id="auth-password-hint" class="password-rule">
+        <AppIcon name="CircleHelp" />8자 이상 · 붙여넣기 가능
       </p>
       <details class="auth-policy">
         <summary>이용약관·개인정보 안내 보기</summary>
@@ -246,6 +248,9 @@ const {
           type="checkbox"
           required
           :aria-invalid="submitted && !terms"
+          :aria-describedby="
+            submitted && error && !terms ? 'enrollment-error' : undefined
+          "
         /><span>서비스 이용 안내에 동의해요 <small>(필수)</small></span></label
       >
       <label class="auth-check"
@@ -255,6 +260,9 @@ const {
           type="checkbox"
           required
           :aria-invalid="submitted && !privacy"
+          :aria-describedby="
+            submitted && error && !privacy ? 'enrollment-error' : undefined
+          "
         /><span
           >개인정보 처리 안내에 동의해요 <small>(필수)</small></span
         ></label
@@ -322,9 +330,13 @@ const {
       >
         {{ passwordError }}
       </p>
-      <p v-else id="auth-password-hint" class="fine-print">
-        8자 이상 · 기존 로그인은 종료돼요.
-      </p>
+      <GuideNote
+        v-else
+        id="auth-password-hint"
+        icon="ShieldCheck"
+        title="비밀번호 변경 안내"
+        >8자 이상 · 기존 로그인은 종료돼요.</GuideNote
+      >
       <button
         class="button button-primary full-width"
         :disabled="busy"
@@ -375,10 +387,16 @@ const {
           required
           data-read-exclude
           :aria-invalid="submitted && !recoveryCode.trim()"
+          :aria-describedby="
+            submitted && error ? 'enrollment-error' : 'recovery-hint'
+          "
       /></label>
-      <p class="fine-print">
-        새 패스키를 등록하면 이전 패스키와 로그인 연결은 종료돼요.
-      </p>
+      <GuideNote
+        id="recovery-hint"
+        title="새 패스키 등록 전 확인"
+        icon="CircleAlert"
+        >새 패스키를 등록하면 이전 패스키와 로그인 연결은 종료돼요.</GuideNote
+      >
       <button
         class="button button-primary full-width"
         :disabled="busy"
@@ -386,10 +404,13 @@ const {
       >
         {{ busy ? '기기 인증을 기다리고 있어요' : '새 패스키 등록하기' }}
       </button>
-      <p class="fine-print">
-        복구 코드가 없다면 동기화된 패스키나 기존 기기에서 로그인을 시도해
-        주세요. 이메일만으로 복구할 수는 없어요.
-      </p>
+      <details class="auth-policy">
+        <summary>복구 코드가 없나요?</summary>
+        <p>
+          동기화된 패스키나 기존 기기에서 로그인을 시도해 주세요. 이메일만으로
+          복구할 수는 없어요.
+        </p>
+      </details>
     </form>
     <RecoveryCodes
       v-else
@@ -405,10 +426,65 @@ const {
       "
       class="auth-links"
     >
-      <RouterLink to="/login">로그인</RouterLink
-      ><RouterLink :to="recovery ? '/signup' : '/recover'">{{
-        recovery ? '회원가입' : '비밀번호 찾기'
-      }}</RouterLink>
+      <RouterLink to="/login" class="button button-secondary">로그인</RouterLink
+      ><RouterLink
+        class="button button-secondary"
+        :to="recovery ? '/signup' : '/recover'"
+        >{{ recovery ? '회원가입' : '비밀번호 찾기' }}</RouterLink
+      >
     </div>
   </div>
 </template>
+
+<style scoped>
+.auth-check {
+  gap: 12px;
+  margin: 12px 0;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--control-line);
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+.auth-check:has(:checked) {
+  background: var(--blue-soft);
+  border-color: var(--focus);
+}
+.auth-check:has([aria-invalid='true']) {
+  border-color: var(--up);
+}
+.auth-check small {
+  font-size: 1em;
+  color: var(--ink);
+  font-weight: 700;
+  white-space: normal;
+}
+.auth-check input {
+  width: max(24px, 1.25rem);
+  height: max(24px, 1.25rem);
+}
+.auth-policy summary {
+  min-height: 48px;
+  padding: 12px 0;
+  font-size: 1.125rem;
+}
+.password-rule {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 1.125rem;
+  line-height: 1.6;
+}
+.password-rule svg {
+  flex: none;
+}
+.auth-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 12px;
+}
+.auth-links .button {
+  text-decoration: none;
+  margin: 0;
+}
+</style>
