@@ -312,3 +312,29 @@ it('clears yesterday’s reference immediately and applies the delayed snapshot 
   })
   expect(fetch).toHaveBeenCalledTimes(3)
 })
+
+it('keeps a recovered price even when the DB comparison request fails', async () => {
+  const { state } = await start()
+  last().message('snapshot', tick)
+  state.reconnect()
+  vi.mocked(fetch).mockResolvedValueOnce(new Response('{}', { status: 503 }))
+  last().message('snapshot', update(110, '81000'))
+  await vi.advanceTimersByTimeAsync(0)
+  expect(state.quote.value).toMatchObject({
+    price: '81000',
+    previousCloseStatus: 'UNAVAILABLE',
+    changeRate: null,
+  })
+  expect(state.error.value).toBe('')
+  expect(state.connection.value).toBe('connected')
+})
+it('accepts corrected reference data on a manual refresh of the same trade', async () => {
+  const { state } = await start()
+  last().message('snapshot', tick)
+  initialFlat()
+  await state.refresh(true)
+  expect(state.quote.value).toMatchObject({
+    direction: 'FLAT',
+    previousClose: '70000',
+  })
+})
