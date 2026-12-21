@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import GuideNote from '@/components/ui/GuideNote.vue'
+
 import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { isRestQuote, providerName } from '@/features/stock/api/market.api'
 import { useRoute } from 'vue-router'
@@ -244,27 +246,27 @@ function refreshQuote() {
           loading ? '시세를 확인하고 있어요…' : '확인할 수 있는 시세가 없어요'
         }}
       </p>
-      <div class="quote-actions">
+      <div class="quote-actions" role="group" aria-label="현재가와 소리 조작">
         <button
-          class="text-button"
+          class="button button-secondary"
           :aria-pressed="liveSoundArmed"
           @click="toggleLiveSound"
         >
-          <AppIcon name="Volume2" :size="19" />시세 변화음
+          <AppIcon name="AudioLines" />시세 변화음
           {{ liveSoundArmed ? '켜짐' : '시작' }}
         </button>
-        <button class="text-button" @click="readQuote">
-          <AppIcon name="Volume2" :size="19" />현재가 읽기
+        <button class="button button-secondary" @click="readQuote">
+          <AppIcon name="Volume2" />현재가 읽기
         </button>
-        <button class="text-button" @click="stopAudioWithFeedback">
-          소리 중지
+        <button class="button button-secondary" @click="stopAudioWithFeedback">
+          <AppIcon name="Square" />소리 중지
         </button>
         <button
-          class="text-button"
+          class="button button-secondary"
           :disabled="refreshing"
           @click="refreshQuote"
         >
-          <AppIcon name="RefreshCw" :size="18" />{{
+          <AppIcon name="RefreshCw" />{{
             refreshing ? '확인 중' : '시세 다시 확인'
           }}
         </button>
@@ -289,7 +291,7 @@ function refreshQuote() {
           class="text-button"
           @click="retryStream"
         >
-          실시간 다시 연결
+          <AppIcon name="RefreshCw" />실시간 다시 연결
         </button>
       </div>
     </section>
@@ -338,20 +340,17 @@ function refreshQuote() {
             {{ item }}
           </button>
         </div>
-        <p v-if="period !== '3개월'" class="section-caption">
+        <GuideNote v-if="period !== '3개월'" title="차트 기준">
           {{
             period === '1주'
               ? '마지막 시세 기준 최근 7일 · 60분 간격'
               : '마지막 시세 기준 최근 24시간 · 1분 간격'
           }}
           · 수집된 구간만 표시해요.
-        </p>
-        <p
-          v-if="chart?.source.endsWith('-rest-minute')"
-          class="section-caption"
-        >
-          분봉과 현재가의 기준 시각이 다를 수 있어요.
-        </p>
+          <span v-if="chart?.source.endsWith('-rest-minute')"
+            >분봉과 현재가의 기준 시각이 다를 수 있어요.</span
+          >
+        </GuideNote>
         <section class="status-notice" aria-labelledby="trend-title">
           <AppIcon name="ChartNoAxesCombined" />
           <div>
@@ -419,7 +418,7 @@ function refreshQuote() {
             :disabled="refreshing"
             @click="refreshQuote"
           >
-            차트 다시 확인
+            <AppIcon name="RefreshCw" />차트 다시 확인
           </button>
         </div>
       </template>
@@ -479,7 +478,7 @@ function refreshQuote() {
     </section>
     <section class="order-entry panel">
       <div>
-        <strong>키움 모의계좌 · 주문 초안</strong>
+        <h2><AppIcon name="Wallet" />키움 모의계좌 · 주문 초안</h2>
         <p>
           {{
             canDraft
@@ -513,3 +512,34 @@ function refreshQuote() {
     >
   </div>
 </template>
+
+<style scoped>
+.quote-actions {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+}
+.quote-actions .button {
+  padding: 12px 8px;
+  min-height: 56px;
+  overflow-wrap: anywhere;
+}
+.quote-actions .button[aria-pressed='true'] {
+  background: var(--brand);
+  color: white;
+}
+.quote-actions svg,
+.order-entry svg {
+  flex: none;
+}
+.order-entry > div:first-child p {
+  font-size: 1.125rem;
+  color: var(--ink);
+}
+.order-entry h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.25rem;
+}
+</style>

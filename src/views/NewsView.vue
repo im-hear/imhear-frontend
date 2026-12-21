@@ -6,6 +6,7 @@ import ThreeDIcon from '@/components/common/ThreeDIcon.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import DocumentFeed from '@/features/news/components/DocumentFeed.vue'
 import CompanySearch from '@/features/news/components/CompanySearch.vue'
+import GuideNote from '@/components/ui/GuideNote.vue'
 const route = useRoute(),
   router = useRouter()
 const article = computed(() => news.find((item) => item.id === route.params.id))
@@ -51,15 +52,16 @@ function selectCompany(company: { symbol: string }) {
         <p class="section-caption">{{ article.minutes }}</p>
         <ThreeDIcon kind="news" :size="168" />
         <p class="article-body">{{ article.summary }}</p>
-        <div class="status-notice">
-          <AppIcon name="CircleHelp" />
-          <p>실제 뉴스·공시가 아닌 화면 예시예요.</p>
-        </div>
+        <GuideNote title="교육용 콘텐츠"
+          >실제 뉴스·공시가 아닌 화면 예시예요.</GuideNote
+        >
       </article>
     </template>
     <template v-else-if="route.name === 'article'">
       <h1>자료를 찾을 수 없어요</h1>
-      <RouterLink to="/news" class="text-button">목록으로 돌아가기</RouterLink>
+      <RouterLink to="/news" class="button button-secondary"
+        ><AppIcon name="ArrowLeft" />목록으로 돌아가기</RouterLink
+      >
     </template>
     <template v-else>
       <div class="page-heading"><h1>뉴스·공시</h1></div>

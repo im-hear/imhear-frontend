@@ -33,6 +33,6 @@ function toggle() {
     @click="toggle"
   >
     <AppIcon :name="reading ? 'Square' : 'Volume2'" />
-    <span aria-hidden="true">{{ reading ? '읽기중지' : '전체읽기' }}</span>
+    <span aria-hidden="true">{{ reading ? '읽기 중지' : '전체 읽기' }}</span>
   </button>
 </template>

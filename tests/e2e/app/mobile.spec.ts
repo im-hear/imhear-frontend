@@ -1,7 +1,7 @@
 import { expect, test, quoteFixture } from './fixtures'
 import AxeBuilder from '@axe-core/playwright'
 
-test('mobile agent stays an icon-only floating action above the four-item footer', async ({
+test('mobile agent uses a dedicated space between footer links without covering content', async ({
   page,
 }) => {
   await page.goto('/home')
@@ -15,10 +15,18 @@ test('mobile agent stays an icon-only floating action above the four-item footer
     await expect(agent).toHaveJSProperty('innerText', '')
     const navBox = await footer.boundingBox()
     const fabBox = await agent.boundingBox()
-    expect(fabBox!.y + fabBox!.height).toBeLessThan(navBox!.y)
+    expect(fabBox!.y).toBeGreaterThanOrEqual(navBox!.y)
+    expect(fabBox!.y + fabBox!.height).toBeLessThanOrEqual(
+      navBox!.y + navBox!.height,
+    )
     expect(fabBox!.width).toBeGreaterThanOrEqual(48)
     expect(fabBox!.height).toBeGreaterThanOrEqual(48)
-    expect(fabBox!.x).toBeGreaterThan(width / 2)
+    expect(fabBox!.x + fabBox!.width / 2).toBeCloseTo(width / 2, 0)
+    const links = footer.getByRole('link')
+    const left = await links.nth(1).boundingBox()
+    const right = await links.nth(2).boundingBox()
+    expect(left!.x + left!.width).toBeLessThanOrEqual(fabBox!.x)
+    expect(right!.x).toBeGreaterThanOrEqual(fabBox!.x + fabBox!.width)
   }
   await page.locator('.agent-fab').click()
   await expect(page.getByRole('dialog')).toBeVisible()
@@ -383,4 +391,27 @@ test('capture implementation screens and reject runtime errors', async ({
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.screenshot({ path: 'test-results/screenshots/voice-mobile.png' })
   expect(errors).toEqual([])
+})
+
+test('stock names and codes fit at intermediate magnification on narrow screens', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 740 })
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'imhear.preferences.v1',
+      JSON.stringify({ mode: 'large', fontScale: 1.25 }),
+    ),
+  )
+  for (const path of ['/search', '/watchlist']) {
+    await page.goto(path)
+    const rows = page.locator('.stock-identity')
+    await expect(rows.first()).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    expect(
+      await rows.evaluateAll((items) =>
+        items.every((item) => item.scrollWidth <= item.clientWidth),
+      ),
+    ).toBe(true)
+  }
 })

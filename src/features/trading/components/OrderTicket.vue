@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import GuideNote from '@/components/ui/GuideNote.vue'
+import { findStock } from '@/features/stock/utils/stockCatalog'
+import { speak, stopAudio } from '@/features/accessibility/stores/audio'
+import { onUnmounted, ref, watch } from 'vue'
 import { formatDecimal as number } from '@/features/portfolio/utils/formatDecimal'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { useOrderDraft } from '../composables/useOrderDraft'
@@ -18,10 +21,12 @@ const emit = defineEmits<{
 }>()
 const confirmed = ref(false)
 function recheckDraft() {
+  stopReview()
   confirmed.value = false
   void check()
 }
 function editConditions() {
+  stopReview()
   emit('reset')
   edit()
 }
@@ -35,6 +40,7 @@ function submit() {
   )
     return
   confirmed.value = false
+  stopReview()
   emit('submit', draft.value)
 }
 const {
@@ -79,11 +85,52 @@ const clock = new Intl.DateTimeFormat('ko-KR', {
   hour12: false,
 })
 const time = (iso: string) => clock.format(new Date(iso))
+let isReading: (() => boolean) | undefined
+function stopReview() {
+  if (isReading?.()) stopAudio()
+  isReading = undefined
+}
+onUnmounted(stopReview)
+watch(expired, (value) => {
+  if (value) stopReview()
+})
+function readOrder() {
+  const order = draft.value
+  if (!order) return
+  const sideLabel = order.side === 'BUY' ? '매수' : '매도'
+  const priceLabel = order.orderType === 'LIMIT' ? '지정가' : '시장가 기준 가격'
+  const summary = [
+    '키움 모의투자 주문 초안',
+    [findStock(order.symbol)?.name, order.symbol.split('').join(' ')].join(' '),
+    number(order.quantity) + '주 ' + sideLabel,
+    priceLabel + ' ' + number(order.referencePrice) + '원',
+    '예상 금액 ' +
+      number(order.estimatedAmount) +
+      '원. 수수료와 세금은 별도예요',
+    order.orderType === 'MARKET' ? '시장가는 체결 가격이 달라질 수 있어요' : '',
+    expired.value
+      ? '만료된 초안이에요'
+      : '한국 시간 ' +
+        time(order.expiresAt) +
+        ' 만료. 패스키로 인증하면 주문이 전송돼요',
+  ]
+    .filter(Boolean)
+    .join('. ')
+  isReading = speak(summary, {
+    title: '주문 내용 듣기',
+    message: '모의주문 조건을 읽고 있어요.',
+  })
+}
 </script>
 <template>
   <section class="panel ticket" :aria-busy="busy || approving">
     <template v-if="!draft">
       <h2 ref="heading" tabindex="-1">주문 조건</h2>
+      <GuideNote icon="ShieldCheck" title="초안만 만들면 주문되지 않아요"
+        >초안은 현금이나 주식을 묶어 두지 않아요. 다음 화면에서 조건을 확인하고
+        패스키로 인증하면 모의주문이 전송돼요.</GuideNote
+      >
+      <strong>매매 구분</strong>
       <div role="radiogroup" aria-label="매매 구분" class="choices">
         <label
           ><input
@@ -104,6 +151,7 @@ const time = (iso: string) => clock.format(new Date(iso))
           />매도</label
         >
       </div>
+      <strong>가격 유형</strong>
       <div role="radiogroup" aria-label="가격 유형" class="choices">
         <label
           ><input
@@ -132,17 +180,23 @@ const time = (iso: string) => clock.format(new Date(iso))
           autocomplete="off"
           placeholder="1주당 가격 입력"
           :disabled="busy"
+          :aria-describedby="price && !validPrice ? 'price-error' : undefined"
           :aria-invalid="!!price && !validPrice"
         />
       </label>
-      <p v-else class="fine-print">
+      <GuideNote v-else title="시장가 주문 안내">
         서버에서 조회한 현재가를 기준으로 계산해요. 시세에 따라 예상 금액이
         달라질 수 있어요.
         <span v-if="side === 'BUY'"
           >매수 가능 수량은 당일 상한가를 기준으로 정해요.</span
         >
-      </p>
-      <p v-if="!validPrice && price" class="error-text" role="alert">
+      </GuideNote>
+      <p
+        v-if="!validPrice && price"
+        id="price-error"
+        class="error-text"
+        role="alert"
+      >
         지정가는 1원 이상, 12자리 이내의 숫자로 입력해 주세요.
       </p>
       <button
@@ -150,7 +204,7 @@ const time = (iso: string) => clock.format(new Date(iso))
         :disabled="busy || !validPrice"
         @click="lookup"
       >
-        주문 가능 금액·수량 조회
+        <AppIcon name="Wallet" />주문 가능 금액·수량 조회
       </button>
       <div aria-live="polite">
         <div v-if="capacity" class="limits">
@@ -190,6 +244,9 @@ const time = (iso: string) => clock.format(new Date(iso))
             inputmode="numeric"
             autocomplete="off"
             :disabled="busy"
+            :aria-describedby="
+              !validQuantity || exceeds ? 'quantity-error' : undefined
+            "
             :aria-invalid="!validQuantity || exceeds"
           /><span>주</span>
           <button
@@ -202,10 +259,20 @@ const time = (iso: string) => clock.format(new Date(iso))
           </button>
         </div>
       </div>
-      <p v-if="!validQuantity" class="error-text" role="alert">
+      <p
+        v-if="!validQuantity"
+        id="quantity-error"
+        class="error-text"
+        role="alert"
+      >
         수량은 1주 이상, 12자리 이내의 숫자로 입력해 주세요.
       </p>
-      <p v-else-if="exceeds" class="error-text" role="alert">
+      <p
+        v-else-if="exceeds"
+        id="quantity-error"
+        class="error-text"
+        role="alert"
+      >
         주문 가능 수량을 초과했어요.
       </p>
       <p v-else-if="capacity" class="total">
@@ -221,15 +288,27 @@ const time = (iso: string) => clock.format(new Date(iso))
         :disabled="!canCreate"
         @click="create"
       >
-        초안 만들기
+        초안 만들기<AppIcon name="ArrowRight" />
       </button>
     </template>
     <template v-else>
       <h2 ref="heading" tabindex="-1">주문 초안</h2>
-      <p class="total">
-        {{ draft.side === 'BUY' ? '매수' : '매도' }} 예상 금액
-        <strong>{{ number(draft.estimatedAmount) }}원</strong>
-      </p>
+      <div class="estimate">
+        <p class="total">
+          {{ draft.side === 'BUY' ? '매수' : '매도' }} 예상 금액
+          <strong>{{ number(draft.estimatedAmount) }}원</strong>
+        </p>
+        <p class="fees">
+          <AppIcon name="CircleAlert" />수수료와 세금은 별도예요.
+        </p>
+      </div>
+      <button
+        class="button button-secondary"
+        :disabled="busy || approving"
+        @click="readOrder"
+      >
+        <AppIcon name="Volume2" :size="26" />주문 내용 듣기
+      </button>
       <dl class="detail-list">
         <div>
           <dt>계좌</dt>
@@ -258,7 +337,7 @@ const time = (iso: string) => clock.format(new Date(iso))
           <dd>{{ time(draft.expiresAt) }} KST</dd>
         </div>
       </dl>
-      <p class="fine-print">예상 금액에는 수수료와 세금이 포함되지 않아요.</p>
+
       <p v-if="expired" role="status">
         초안이 만료됐어요. 조건을 다시 확인해 주세요.
       </p>
@@ -269,17 +348,27 @@ const time = (iso: string) => clock.format(new Date(iso))
         저장된 초안과 내용이 일치해요.
       </p>
       <template v-if="!expired">
-        <p v-if="draft.orderType === 'MARKET'" class="fine-print">
-          시장가는 실제 체결 가격이 표시된 기준가와 다를 수 있어요.
-        </p>
         <div class="approval">
-          <p>
-            패스키 인증을 마치면 위 조건으로 키움 모의투자에
-            {{ draft.side === 'BUY' ? '매수' : '매도' }} 주문이 전송돼요.
-          </p>
+          <GuideNote
+            id="send-warning"
+            icon="ShieldCheck"
+            title="패스키 인증 즉시 전송"
+          >
+            키움 모의투자에
+            <strong
+              >{{ findStock(draft.symbol)?.name || draft.symbol }}
+              {{ number(draft.quantity) }}주
+              {{ draft.side === 'BUY' ? '매수' : '매도' }}</strong
+            >
+            주문을 보내요.
+            <span v-if="draft.orderType === 'MARKET'"
+              >시장가는 실제 체결 가격이 표시된 기준가와 다를 수 있어요.</span
+            >
+          </GuideNote>
           <label
             ><input
               v-model="confirmed"
+              aria-describedby="send-warning"
               type="checkbox"
               :disabled="busy || approving"
             />주문 조건을 확인했어요</label
@@ -289,7 +378,7 @@ const time = (iso: string) => clock.format(new Date(iso))
             :disabled="busy || approving || !confirmed"
             @click="submit"
           >
-            패스키로 모의주문 제출
+            <AppIcon name="ShieldCheck" :size="26" />패스키로 모의주문 제출
           </button>
         </div>
       </template>
@@ -305,14 +394,14 @@ const time = (iso: string) => clock.format(new Date(iso))
         :disabled="busy || approving"
         @click="recheckDraft"
       >
-        초안 다시 확인
+        <AppIcon name="RefreshCw" />초안 다시 확인
       </button>
       <button
-        class="text-button"
+        class="button button-secondary"
         :disabled="busy || approving"
         @click="editConditions"
       >
-        조건 수정하기
+        <AppIcon name="SlidersHorizontal" />조건 수정하기
       </button>
     </template>
     <p v-if="busy" role="status">서버에서 확인하고 있어요.</p>
@@ -323,27 +412,33 @@ const time = (iso: string) => clock.format(new Date(iso))
 .approval {
   display: grid;
   gap: 12px;
-  background: var(--soft);
-  border-radius: 16px;
-  padding: 16px;
+  border-top: 2px solid var(--line);
+  padding-top: 20px;
   grid-template-columns: minmax(0, 1fr);
 }
 .approval label {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 48px;
+  min-height: 64px;
+  padding: 12px;
+  border: 2px solid var(--control-line);
+  border-radius: 12px;
   font-weight: 600;
   cursor: pointer;
 }
 .approval input {
-  width: 24px;
-  height: 24px;
+  width: 30px;
+  height: 30px;
+  margin: 0;
   flex: none;
   accent-color: var(--focus);
 }
 
 .ticket {
+  font-size: 1.125rem;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
@@ -355,7 +450,7 @@ const time = (iso: string) => clock.format(new Date(iso))
 }
 .choices {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6em), 1fr));
   gap: 8px;
 }
 .choices label {
@@ -369,16 +464,18 @@ const time = (iso: string) => clock.format(new Date(iso))
   cursor: pointer;
 }
 .choices input {
-  width: 18px;
-  height: 18px;
+  width: 24px;
+  height: 24px;
   accent-color: var(--focus);
   margin: 0;
 }
+.approval label:has(:checked),
 .choices label:has(:checked) {
   background: var(--blue-soft);
   border-color: var(--focus);
   font-weight: 700;
 }
+.approval label:has(:focus-visible),
 .choices label:has(:focus-visible) {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
@@ -402,7 +499,52 @@ const time = (iso: string) => clock.format(new Date(iso))
 .quantity-control input {
   min-width: 0;
 }
-.detail-list dt {
-  flex-shrink: 0;
+
+.estimate {
+  padding: 16px;
+  background: var(--soft);
+  border-radius: 16px;
+}
+.estimate .total {
+  display: grid;
+  font-weight: 650;
+}
+.estimate strong {
+  font-size: 1.875rem;
+  line-height: 1.3;
+  color: var(--down);
+  font-variant-numeric: tabular-nums;
+}
+.ticket .fees {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--control-line);
+  font-weight: 550;
+}
+.fees svg {
+  flex: none;
+  margin-top: 0.15em;
+}
+.ticket .button {
+  min-height: 58px;
+  padding-inline: 12px;
+}
+.ticket .button-primary {
+  font-size: 1.25rem;
+}
+.ticket .icon-button {
+  background: var(--soft);
+  border: 1px solid var(--control-line);
+}
+.ticket .detail-list dt {
+  font-size: 1.125rem;
+}
+@media (width < 420px) {
+  .ticket {
+    padding: 16px;
+  }
 }
 </style>

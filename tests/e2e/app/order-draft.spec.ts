@@ -21,7 +21,12 @@ const session = {
 const draftId = '30000000-0000-4000-8000-000000000001'
 const base = '/api/v1/accounts/' + account.accountId
 
-async function openOrder(page: Page, side: 'BUY' | 'SELL', failFirst = false) {
+async function openOrder(
+  page: Page,
+  side: 'BUY' | 'SELL',
+  failFirst = false,
+  fontScale = 1,
+) {
   const keys: string[] = []
   const unexpected: string[] = []
   const query = {
@@ -31,12 +36,12 @@ async function openOrder(page: Page, side: 'BUY' | 'SELL', failFirst = false) {
     ...(side === 'BUY' && { limitPrice: '70000' }),
   }
   const terms = { ...query, limitPrice: query.limitPrice ?? null }
-  await page.addInitScript(() => {
+  await page.addInitScript((scale) => {
     localStorage.setItem(
       'imhear.preferences.v1',
-      JSON.stringify({ mode: 'large', autoHelp: false }),
+      JSON.stringify({ mode: 'large', autoHelp: false, fontScale: scale }),
     )
-  })
+  }, fontScale)
   // All requests stay in the browser fixture, including unexpected order writes.
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request()
@@ -505,4 +510,52 @@ test('a concurrent claim shows the other pending order without attaching this dr
   await expect(page.locator('main')).not.toContainText('005930')
   await expect(submit).toHaveCount(0)
   expect(writes).toHaveLength(2)
+})
+
+test('keyboard users can review a draft at 200% and hear its terms without authorizing it', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 740 })
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'speechSynthesis', {
+      value: {
+        cancel() {},
+        speak(utterance: SpeechSynthesisUtterance) {
+          document.documentElement.dataset.spoken = utterance.text
+          utterance.onend?.(new SpeechSynthesisEvent('end', { utterance }))
+        },
+      },
+    })
+  })
+  const { quantity, create, unexpected } = await openOrder(
+    page,
+    'BUY',
+    false,
+    2,
+  )
+  await expect(page.locator('html')).toHaveAttribute('data-large-text', 'true')
+  await quantity.fill('2')
+  await create.click()
+  await expect(page.getByRole('heading', { name: '주문 초안' })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(
+    page.getByRole('button', { name: '주문 내용 듣기' }),
+  ).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('html')).toHaveAttribute(
+    'data-spoken',
+    /2주 매수.*70,000원.*140,000원.*수수료.*패스키/,
+  )
+  const confirm = page.getByRole('checkbox', { name: '주문 조건을 확인했어요' })
+  await expect(confirm).toHaveAccessibleDescription(/인증 즉시 전송.*2주 매수/)
+  const submit = page.getByRole('button', { name: '패스키로 모의주문 제출' })
+  await expect(submit).toBeDisabled()
+  await confirm.press('Space')
+  await expect(submit).toBeEnabled()
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320)
+  await page.getByRole('button', { name: '조건 수정하기' }).click()
+  await expect(page.getByRole('heading', { name: '주문 조건' })).toBeFocused()
+  expect(unexpected).toEqual([])
 })

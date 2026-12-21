@@ -4,6 +4,8 @@ import { findStock } from '@/features/stock/utils/stockCatalog'
 import { formatDecimal } from '@/features/portfolio/utils/formatDecimal'
 import { useOrderAccount } from '../composables/useOrderAccount'
 import { useOrderExecution } from '../composables/useOrderExecution'
+import AppIcon from '@/components/ui/AppIcon.vue'
+import GuideNote from '@/components/ui/GuideNote.vue'
 import OrderTicket from './OrderTicket.vue'
 
 defineProps<{ symbol?: string; initialSide?: 'BUY' | 'SELL' }>()
@@ -95,10 +97,14 @@ const clock = new Intl.DateTimeFormat('ko-KR', {
         키움 모의투자에서 주문을 접수했어요. 체결 여부는 키움에서 확인해 주세요.
       </p>
       <p v-else-if="receipt?.status === 'REJECTED'">{{ rejection }}</p>
-      <p v-else>
-        같은 주문을 다시 제출하지 마세요. 기록을 다시 확인하고 결과가 계속
-        불분명하면 키움 모의투자 주문 내역과 대조해 주세요.
-      </p>
+      <GuideNote
+        v-else
+        icon="CircleAlert"
+        title="같은 주문을 다시 제출하지 마세요"
+      >
+        제출 기록을 다시 확인해 주세요. 결과가 계속 불분명하면 키움 모의투자
+        주문 내역과 대조해 주세요.
+      </GuideNote>
       <dl class="detail-list">
         <div>
           <dt>모의계좌</dt>
@@ -133,17 +139,13 @@ const clock = new Intl.DateTimeFormat('ko-KR', {
       </dl>
       <p v-if="error" class="error-text" role="alert">{{ error }}</p>
       <button :disabled="busy" class="button button-primary" @click="recheck">
-        제출 기록 다시 확인
+        <AppIcon name="RefreshCw" />제출 기록 다시 확인
       </button>
       <RouterLink class="button button-secondary" to="/assets"
         >내 자산 보기</RouterLink
       >
     </section>
     <template v-else-if="symbol && initialSide">
-      <p class="section-caption">
-        초안은 자산을 예약하지 않아요. 제출하려면 주문 조건을 확인하고 패스키로
-        인증해 주세요.
-      </p>
       <OrderTicket
         :account-id="accountId"
         :symbol="symbol"
@@ -155,7 +157,7 @@ const clock = new Intl.DateTimeFormat('ko-KR', {
         @access-lost="load"
       />
       <RouterLink class="back-link" :to="'/stocks/' + symbol"
-        >종목으로 돌아가기</RouterLink
+        ><AppIcon name="ArrowLeft" />종목으로 돌아가기</RouterLink
       >
     </template>
     <section v-else class="panel order-info">
@@ -165,7 +167,7 @@ const clock = new Intl.DateTimeFormat('ko-KR', {
         체결 내역은 키움 모의투자에서 확인해 주세요.
       </p>
       <button class="button button-secondary" @click="load">
-        미확정 주문 다시 확인
+        <AppIcon name="RefreshCw" />미확정 주문 다시 확인
       </button>
       <RouterLink to="/search" class="button button-primary"
         >종목 살펴보기</RouterLink
@@ -183,7 +185,7 @@ const clock = new Intl.DateTimeFormat('ko-KR', {
   margin: 0;
 }
 .order-info dt {
-  flex-shrink: 0;
+  overflow-wrap: anywhere;
 }
 .back-link {
   margin-top: 20px;
