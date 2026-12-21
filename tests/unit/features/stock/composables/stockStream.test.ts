@@ -161,7 +161,7 @@ it('uses arrival time for subsecond ticks instead of the previous aging timer', 
   })
   expect(state.quote.value?.status).toBe('fresh')
 })
-it('clears a failed chart when switching to unsupported history', async () => {
+it('clears an old error before loading daily history and reports a failed request', async () => {
   const { state } = await start()
   vi.stubGlobal(
     'fetch',
@@ -172,6 +172,9 @@ it('clears a failed chart when switching to unsupported history', async () => {
   state.period.value = '3개월'
   await nextTick()
   expect(state.chartError.value).toBe('')
+  expect(state.chartLoading.value).toBe(true)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(state.chartError.value).not.toBe('')
   expect(state.chartLoading.value).toBe(false)
 })
 it('loads the first chart while an unrelated focus announcement is active', async () => {

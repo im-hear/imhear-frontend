@@ -79,8 +79,15 @@ const timeLabelIndices = computed(() => [
     props.candles.length - 1,
   ]),
 ])
+const daily = computed(() => props.intervalMinutes === 1440)
+const dateLabel = new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'Asia/Seoul',
+  month: 'numeric',
+  day: 'numeric',
+})
 const candleTime = (value: string) =>
-  `${new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' }).format(new Date(value))} ${formatTime(value)}`
+  dateLabel.format(new Date(value)) +
+  (daily.value ? '' : ' ' + formatTime(value))
 let selectedReading:
   { mode: 'brief' | 'detail'; active: () => boolean } | undefined
 function choose(index: number, continueReading = false) {
@@ -195,8 +202,8 @@ watch(
   <div class="price-chart">
     <div class="chart-toolbar">
       <span class="section-caption"
-        >{{ sample ? '예시' : '수집 시세' }} · {{ intervalMinutes }}분 간격 ·
-        잠정 집계</span
+        >{{ sample ? '예시' : '수집 시세' }} ·
+        {{ daily ? '일봉' : intervalMinutes + '분 간격' }} · 잠정 집계</span
       >
       <div
         v-if="visualVisible"
@@ -416,12 +423,13 @@ watch(
             sample ? '예시' : '수집 시세'
           }}
           {{
-            intervalMinutes
-          }}분봉 · 잠정 집계
+            daily ? '일봉' : intervalMinutes + '분봉'
+          }}
+          · 잠정 집계
         </caption>
         <thead>
           <tr>
-            <th scope="col">기준 시각</th>
+            <th scope="col">{{ daily ? '거래일' : '기준 시각' }}</th>
             <th scope="col">시가</th>
             <th scope="col">고가</th>
             <th scope="col">저가</th>

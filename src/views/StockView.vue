@@ -5,6 +5,7 @@ import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { isRestQuote, providerName } from '@/features/stock/api/market.api'
 import { useRoute } from 'vue-router'
 import { findStock } from '@/features/stock/utils/stockCatalog'
+import StockLogo from '@/features/stock/components/StockLogo.vue'
 import { formatWon, formatTime } from '@/utils/format'
 import { useWatchlistStore } from '@/features/watchlist/stores/watchlist'
 import { storeToRefs } from 'pinia'
@@ -182,12 +183,7 @@ function refreshQuote() {
     <section class="panel stock-summary" :aria-busy="loading">
       <div class="section-heading">
         <div class="stock-title">
-          <span
-            class="company-mark"
-            :style="{ backgroundColor: stock.color }"
-            aria-hidden="true"
-            >{{ stock.initial }}</span
-          >
+          <StockLogo :stock="stock" />
           <div>
             <h1>{{ stock.name }}</h1>
             <span class="section-caption"
@@ -340,7 +336,11 @@ function refreshQuote() {
             {{ item }}
           </button>
         </div>
-        <GuideNote v-if="period !== '3개월'" title="차트 기준">
+        <GuideNote v-if="period === '3개월'" title="차트 기준">
+          한국 시간 기준 최근 3개월 · 키움 KRX 일봉이에요. 수집한 날의 수정 전
+          가격만 표시해요.
+        </GuideNote>
+        <GuideNote v-else title="차트 기준">
           {{
             period === '1주'
               ? '마지막 시세 기준 최근 7일 · 60분 간격'
@@ -374,7 +374,7 @@ function refreshQuote() {
           </div>
         </section>
         <PriceChart
-          v-if="candles.length && chart && period !== '3개월'"
+          v-if="candles.length && chart"
           :key="`${symbol}:${period}`"
           :stock="stock"
           :candles="candles"
@@ -398,20 +398,15 @@ function refreshQuote() {
           <AppIcon name="ChartNoAxesCombined" :size="42" />
           <h2>
             {{
-              period === '3개월'
-                ? '3개월 이력 연결을 준비하고 있어요'
-                : chartLoading || loading
-                  ? '차트를 준비하고 있어요'
-                  : chartError || '해당 기간에 수집된 분봉이 없어요'
+              chartLoading || loading
+                ? '차트를 준비하고 있어요'
+                : chartError ||
+                  (period === '3개월'
+                    ? '해당 기간에 수집된 일봉이 없어요'
+                    : '해당 기간에 수집된 분봉이 없어요')
             }}
           </h2>
-          <p>
-            {{
-              period === '3개월'
-                ? '과거 일봉과 실시간 분봉은 아직 연결되지 않았어요.'
-                : '수집되지 않은 구간을 가상의 봉으로 채우지 않아요.'
-            }}
-          </p>
+          <p>수집되지 않은 구간을 가상의 봉으로 채우지 않아요.</p>
           <button
             v-if="chartError"
             class="text-button"
