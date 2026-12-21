@@ -120,7 +120,11 @@ function createSessionController(state: AuthState) {
     try {
       await refresh()
     } catch (error) {
-      if (current === generation) clearLocal()
+      if (current === generation) {
+        clearLocal()
+        // 세션 복구가 네트워크 오류로 실패했다면 다음 명시적 조회에서 다시 시도한다.
+        restored = unauthorized(error)
+      }
       if (!unauthorized(error)) throw error
     }
   }
@@ -153,6 +157,7 @@ function createSessionController(state: AuthState) {
   return {
     api,
     state: readonly(state),
+    readPrivate,
     accept,
     clearLocal,
     restore,
