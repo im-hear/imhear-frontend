@@ -188,7 +188,7 @@ const times = computed(() => [
   overflow-wrap: anywhere;
 }
 .section-heading a {
-  color: var(--brand);
+  color: var(--focus);
   font-size: 1rem;
   font-weight: 600;
 }
@@ -282,7 +282,7 @@ button:hover {
 }
 .rank {
   min-width: 1em;
-  color: var(--brand);
+  color: var(--focus);
 }
 .more span {
   position: absolute;
