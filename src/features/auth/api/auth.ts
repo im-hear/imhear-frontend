@@ -161,6 +161,7 @@ export function createAuthApi() {
     }
   }
   return {
+    csrfToken,
     clearCsrf() {
       csrf = undefined
     },

@@ -83,6 +83,14 @@ async function toggleLiveSound() {
       { title: '시세 변화음 켜짐', icon: 'Volume2' },
     )
 }
+const canDraft = computed(
+  () =>
+    !error.value &&
+    !loading.value &&
+    quote.value?.symbol === symbol.value &&
+    !quote.value.sample &&
+    quote.value.status === 'fresh',
+)
 watch(quote, (next, previous) => {
   if (next && !error.value && preferences.sound && liveSoundArmed.value)
     void playTone(livePriceChange(previous, next), true)
@@ -471,10 +479,28 @@ function refreshQuote() {
     </section>
     <section class="order-entry panel">
       <div>
-        <strong>모의계좌 · 미연결</strong>
-        <p>계좌 연결 후 주문할 수 있어요.</p>
+        <strong>키움 모의계좌 · 주문 초안</strong>
+        <p>
+          {{
+            canDraft
+              ? '주문 한도를 조회하고 초안을 만들 수 있어요.'
+              : '최신 시세가 확인되면 초안을 만들 수 있어요.'
+          }}
+        </p>
       </div>
-      <div class="button-row">
+      <div v-if="canDraft" class="button-row">
+        <RouterLink
+          :to="'/order/' + symbol + '?side=sell'"
+          class="button button-secondary"
+          >모의 매도</RouterLink
+        >
+        <RouterLink
+          :to="'/order/' + symbol + '?side=buy'"
+          class="button button-primary"
+          >모의 매수</RouterLink
+        >
+      </div>
+      <div v-else class="button-row">
         <button class="button button-secondary" disabled>모의 매도</button
         ><button class="button button-primary" disabled>모의 매수</button>
       </div>
