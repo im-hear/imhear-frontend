@@ -35,7 +35,7 @@ createServer(async (request, response) => {
     response.end(
       JSON.stringify({
         privateMarker: 'PWA_TEST_PRIVATE',
-        providers: { google: false, kakao: false, passkey: false },
+        providers: { passkey: false },
         authenticated: false,
         user: null,
         accountReadAllowed: false,

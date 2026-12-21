@@ -39,12 +39,15 @@ test('choosing a mode opens login directly and ordinary signup has only email', 
   await expect(
     page.getByRole('heading', { name: '로그인', exact: true }),
   ).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: '패스키로 로그인' }),
+  ).toBeVisible()
   await page.getByRole('link', { name: '이메일로 회원가입' }).click()
   await expect(page.getByLabel('이메일', { exact: true })).toBeVisible()
   await expect(page.locator('input[type="password"]')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /카카오|Google/ })).toHaveCount(
-    0,
-  )
+  await expect(
+    page.getByRole('button', { name: /카카오|구글|Google/ }),
+  ).toHaveCount(0)
   await page.getByLabel('이메일', { exact: true }).focus()
   await page.keyboard.type('invalid')
   await page.keyboard.press('Enter')

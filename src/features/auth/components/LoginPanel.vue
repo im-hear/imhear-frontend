@@ -2,7 +2,6 @@
 import { nextTick, onBeforeUnmount, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppIcon from '@/components/ui/AppIcon.vue'
-import SocialLoginButtons from '@/features/auth/components/SocialLoginButtons.vue'
 import AuthNotice from '@/features/auth/components/AuthNotice.vue'
 import PasswordField from '@/features/auth/components/PasswordField.vue'
 import { useAuthSession } from '@/features/auth/stores/session'
@@ -47,15 +46,12 @@ async function login(device = false) {
     if (alive) busy.value = false
   }
 }
-function unavailable(message: string) {
-  error.value = message
-}
 </script>
 <template>
   <div class="auth-portal">
     <div class="page-heading">
       <h1>로그인</h1>
-      <p>이메일로 시작하고, 간편인증은 선택하세요.</p>
+      <p>패스키가 없으면 이메일과 비밀번호로 로그인하세요.</p>
     </div>
     <AuthNotice
       v-if="error"
@@ -63,6 +59,18 @@ function unavailable(message: string) {
       title="다시 확인해 주세요"
       :message="error"
     />
+    <button
+      class="button button-primary full-width"
+      :disabled="busy"
+      type="button"
+      aria-describedby="passkey-hint"
+      @click="login(true)"
+    >
+      <AppIcon name="ShieldCheck" />패스키로 로그인
+    </button>
+    <p id="passkey-hint" class="fine-print auth-device-hint">
+      등록한 기기의 얼굴·지문·PIN·패턴으로 인증해요.
+    </p>
     <form novalidate :aria-busy="busy" @submit.prevent="login()">
       <label for="login-email" class="form-field"
         ><span>이메일</span
@@ -83,7 +91,7 @@ function unavailable(message: string) {
         <RouterLink to="/recover">비밀번호 찾기</RouterLink>
       </div>
       <button
-        class="button button-primary full-width"
+        class="button button-secondary full-width"
         :disabled="busy"
         type="submit"
       >
@@ -91,19 +99,11 @@ function unavailable(message: string) {
         }}<AppIcon name="ArrowRight" :size="20" />
       </button>
     </form>
-    <button
-      class="button button-secondary full-width"
-      :disabled="busy"
-      @click="login(true)"
+    <RouterLink to="/recover/passkey" class="text-button full-width"
+      >복구 코드로 패스키 재설정</RouterLink
     >
-      <AppIcon name="ShieldCheck" />패스키로 로그인
-    </button>
-    <p class="fine-print auth-device-hint">
-      등록한 기기의 얼굴·지문·PIN·패턴으로 인증해요.
-    </p>
     <RouterLink to="/signup" class="text-button full-width"
       >이메일로 회원가입</RouterLink
     >
-    <SocialLoginButtons @unavailable="unavailable" />
   </div>
 </template>
