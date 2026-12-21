@@ -159,14 +159,22 @@ function createSessionController(state: AuthState) {
     state: readonly(state),
     readPrivate,
     // 쓰기는 명시적인 사용자 요청 한 번만 전송한다. CSRF 대기 중 세션이 바뀌면 중단한다.
-    async writePrivate<T>(write: (token: string, csrf: string) => Promise<T>) {
+    async writePrivate<T>(
+      write: (
+        token: string,
+        csrf: string,
+        assertCurrent: () => void,
+      ) => Promise<T>,
+    ) {
       if (!accessToken) throw new AppError('AUTHENTICATION_REQUIRED', 401)
       const current = generation
       try {
         const csrf = await api.csrfToken()
         requireCurrent(current)
         if (!csrf.trim()) throw new AppError('INVALID_RESPONSE')
-        const result = await write(accessToken, csrf)
+        const result = await write(accessToken, csrf, () =>
+          requireCurrent(current),
+        )
         requireCurrent(current)
         return result
       } catch (error) {

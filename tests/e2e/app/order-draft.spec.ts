@@ -54,6 +54,8 @@ async function openOrder(page: Page, side: 'BUY' | 'SELL', failFirst = false) {
       )
     if (operation === 'GET /api/v1/accounts')
       return route.fulfill({ json: [account] })
+    if (operation === 'GET ' + base + '/pending-execution')
+      return route.fulfill({ status: 204 })
     if (operation === 'GET ' + base + '/order-capacity') {
       expect(Object.fromEntries(searchParams)).toEqual(query)
       return route.fulfill({
@@ -248,4 +250,259 @@ test('market sell omits limit price and reuses the intent key only on explicit r
   await expect(page.getByRole('heading', { name: '주문 초안' })).toBeVisible()
   expect(keys).toEqual([keys[0], keys[0]])
   expect(unexpected).toEqual([])
+})
+
+const ceremonyId = 'A'.repeat(43)
+const orderPath = base + '/order-drafts/' + draftId
+function receipt(status: 'ACCEPTED' | 'SUBMITTING' | 'UNKNOWN') {
+  return {
+    draftId,
+    status,
+    updatedAt: new Date().toISOString(),
+    orderNumber: status === 'ACCEPTED' ? '0012345' : null,
+  }
+}
+
+async function prepareSubmission(
+  page: Page,
+  outcome:
+    | 'ACCEPTED'
+    | 'UNKNOWN'
+    | 'lost'
+    | 'cancelled'
+    | 'missing'
+    | 'rejected'
+    | 'disabled'
+    | 'busy',
+) {
+  // Exercise the real browser adapter and serialization without touching a device.
+  await page.addInitScript((cancel) => {
+    Object.defineProperty(navigator.credentials, 'get', {
+      value: async (options: CredentialRequestOptions) => {
+        if (cancel) throw new DOMException('Cancelled', 'NotAllowedError')
+        if (options.publicKey?.userVerification !== 'required')
+          throw new Error('Missing verification')
+        const bytes = new Uint8Array([1, 2, 3]).buffer
+        const response = Object.create(
+          AuthenticatorAssertionResponse.prototype,
+          {
+            clientDataJSON: { value: bytes },
+            authenticatorData: { value: bytes },
+            signature: { value: bytes },
+            userHandle: { value: null },
+          },
+        )
+        return Object.create(PublicKeyCredential.prototype, {
+          id: { value: 'AQID' },
+          rawId: { value: bytes },
+          type: { value: 'public-key' },
+          response: { value: response },
+          getClientExtensionResults: { value: () => ({}) },
+        })
+      },
+    })
+  }, outcome === 'cancelled')
+  const { keys, quantity, create, unexpected } = await openOrder(page, 'BUY')
+  const writes: string[] = []
+  const attempts: string[] = []
+  await page.route('**' + orderPath + '/**', async (route) => {
+    const req = route.request()
+    const path = new URL(req.url()).pathname.slice(orderPath.length)
+    expect(req.headers().authorization).toBe('Bearer ' + session.accessToken)
+    if (req.method() === 'GET' && path === '/execution') {
+      attempts.push(path)
+      if (outcome === 'missing')
+        return route.fulfill({
+          status: 404,
+          json: { code: 'ORDER_EXECUTION_NOT_FOUND' },
+        })
+      if (outcome === 'rejected')
+        return route.fulfill({
+          json: {
+            ...receipt('UNKNOWN'),
+            status: 'REJECTED',
+            failureCode: 'ORDER_CAPACITY_EXCEEDED',
+          },
+        })
+      return route.fulfill({
+        json: receipt(outcome === 'UNKNOWN' ? 'UNKNOWN' : 'ACCEPTED'),
+      })
+    }
+    expect(req.method()).toBe('POST')
+    expect(req.headers()['x-csrf-token']).toBe('test-csrf')
+    writes.push(path)
+    if (path === '/approval/options') {
+      expect(req.postData()).toBeFalsy()
+      if (outcome === 'disabled')
+        return route.fulfill({
+          status: 503,
+          json: { code: 'ORDER_EXECUTION_DISABLED' },
+        })
+      return route.fulfill({
+        json: {
+          ceremonyId,
+          publicKey: {
+            challenge: 'B'.repeat(43),
+            rpId: new URL(req.url()).hostname,
+            allowCredentials: [{ type: 'public-key', id: 'AQID' }],
+            userVerification: 'required',
+            timeout: 60000,
+          },
+        },
+      })
+    }
+    expect(path).toBe('/execute')
+    const key = req.headers()['idempotency-key']
+    expect(key).toMatch(/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i)
+    expect(key).not.toBe(keys[0])
+    expect(req.postDataJSON()).toEqual({
+      ceremonyId,
+      credential: expect.objectContaining({
+        type: 'public-key',
+        id: 'AQID',
+        response: expect.objectContaining({ signature: 'AQID' }),
+      }),
+    })
+    if (outcome === 'busy') {
+      await page.route('**' + base + '/pending-execution', (r) =>
+        r.fulfill({
+          json: {
+            ...receipt('SUBMITTING'),
+            draftId: '30000000-0000-4000-8000-000000000099',
+          },
+        }),
+      )
+      return route.fulfill({
+        status: 409,
+        json: { code: 'ORDER_ACCOUNT_BUSY' },
+      })
+    }
+    if (outcome === 'missing')
+      return route.fulfill({
+        status: 503,
+        json: { code: 'ORDER_RESULT_UNCONFIRMED' },
+      })
+    if (outcome === 'rejected')
+      return route.fulfill({
+        status: 422,
+        json: { code: 'ORDER_CAPACITY_EXCEEDED' },
+      })
+    if (outcome === 'lost') return route.abort('connectionreset')
+    if (outcome === 'cancelled')
+      throw new Error('Cancelled approval must not submit')
+    return route.fulfill({
+      status: outcome === 'UNKNOWN' ? 202 : 200,
+      json: receipt(outcome),
+    })
+  })
+  await quantity.fill('2')
+  await create.click()
+  const submit = page.getByRole('button', { name: '패스키로 모의주문 제출' })
+  await expect(submit).toBeDisabled()
+  await page.getByRole('checkbox', { name: '주문 조건을 확인했어요' }).check()
+  await expect(submit).toBeEnabled()
+  expect(writes).toEqual([])
+  await submit.click()
+  return { submit, writes, attempts, unexpected }
+}
+
+test('explicit confirmation submits one signed request with a separate key and distinguishes receipt from fill', async ({
+  page,
+}) => {
+  const { submit, writes, unexpected } = await prepareSubmission(
+    page,
+    'ACCEPTED',
+  )
+  await expect(page.getByRole('heading', { name: '주문 접수' })).toBeVisible()
+  await expect(page.locator('main')).toContainText('체결')
+  await expect(page.locator('main')).toContainText('0012345')
+  await page.setViewportSize({ width: 320, height: 844 })
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true)
+  const report = await new AxeBuilder({ page })
+    .include('main')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+    .analyze()
+  expect(report.violations.map((v) => v.id)).toEqual([])
+  await expect(submit).toHaveCount(0)
+  expect(writes).toEqual(['/approval/options', '/execute'])
+  expect(unexpected).toEqual([])
+})
+
+test('cancelling WebAuthn does not submit an order', async ({ page }) => {
+  const { writes, unexpected } = await prepareSubmission(page, 'cancelled')
+  await expect(page.locator('main')).toContainText('취소')
+  expect(writes).toEqual(['/approval/options'])
+  expect(unexpected).toEqual([])
+})
+
+test('202 unknown never retries and pending status is recovered after navigation', async ({
+  page,
+}) => {
+  const { writes, submit, unexpected } = await prepareSubmission(
+    page,
+    'UNKNOWN',
+  )
+  await expect(page.getByRole('heading', { name: '결과 미확정' })).toBeVisible()
+  await expect(submit).toHaveCount(0)
+  await page.route('**' + base + '/pending-execution', (route) => {
+    expect(route.request().method()).toBe('GET')
+    return route.fulfill({ json: receipt('SUBMITTING') })
+  })
+  await page.goto('/orders')
+  await expect(page.getByRole('heading', { name: '전송 중' })).toBeVisible()
+  await page.getByRole('button', { name: '제출 기록 다시 확인' }).click()
+  await expect(page.getByRole('heading', { name: '결과 미확정' })).toBeVisible()
+  expect(writes).toEqual(['/approval/options', '/execute'])
+  expect(unexpected).toEqual([])
+})
+
+test('lost execute response recovers by reading the record without replay', async ({
+  page,
+}) => {
+  const { writes, attempts, unexpected } = await prepareSubmission(page, 'lost')
+  const accepted = page.getByRole('heading', { name: '주문 접수' })
+  await expect(accepted).toBeVisible()
+  expect(attempts).toEqual(['/execution'])
+  expect(writes).toEqual(['/approval/options', '/execute'])
+  expect(unexpected).toEqual([])
+})
+
+test('a 404 after an uncertain result never enables another submission', async ({
+  page,
+}) => {
+  const { writes, attempts, submit } = await prepareSubmission(page, 'missing')
+  await expect(page.getByRole('alert')).toContainText('아직')
+  await expect(submit).toHaveCount(0)
+  await page.getByRole('button', { name: '제출 기록 다시 확인' }).click()
+  await expect(page.getByRole('alert')).toContainText('아직')
+  expect(attempts).toHaveLength(2)
+  expect(writes).toEqual(['/approval/options', '/execute'])
+})
+test('a rejected preflight displays the stored reason without resubmission', async ({
+  page,
+}) => {
+  const { submit, writes } = await prepareSubmission(page, 'rejected')
+  await expect(page.getByRole('heading', { name: '주문 거절' })).toBeVisible()
+  await expect(page.locator('main')).toContainText('초과')
+  await expect(submit).toHaveCount(0)
+  expect(writes).toHaveLength(2)
+})
+test('disabled paper trading stops before execution', async ({ page }) => {
+  const { writes, submit } = await prepareSubmission(page, 'disabled')
+  await expect(page.getByRole('alert')).toContainText('꺼져')
+  await expect(submit).toBeDisabled()
+  expect(writes).toEqual(['/approval/options'])
+})
+test('a concurrent claim shows the other pending order without attaching this draft', async ({
+  page,
+}) => {
+  const { writes, submit } = await prepareSubmission(page, 'busy')
+  await expect(page.getByRole('heading', { name: '전송 중' })).toBeVisible()
+  await expect(page.locator('main')).not.toContainText('005930')
+  await expect(submit).toHaveCount(0)
+  expect(writes).toHaveLength(2)
 })

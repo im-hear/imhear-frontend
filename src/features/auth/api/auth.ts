@@ -16,6 +16,17 @@ export type Ceremony = {
   ceremonyId: string
   publicKey: Record<string, unknown>
 }
+export function parseCeremony(value: unknown): Ceremony {
+  const data = record(value)
+  const publicKey = record(data?.publicKey)
+  if (
+    typeof data?.ceremonyId !== 'string' ||
+    !/^[A-Za-z0-9_-]{43}$/.test(data.ceremonyId) ||
+    !publicKey
+  )
+    throw new AppError('INVALID_RESPONSE')
+  return { ceremonyId: data.ceremonyId, publicKey }
+}
 export function parseMember(value: unknown): Member {
   const data = record(value)
   if (
@@ -95,18 +106,7 @@ export function createAuthApi() {
     })
   }
   async function ceremony(path: string, body?: unknown): Promise<Ceremony> {
-    const data = record(await post(path, body))
-    if (
-      !data ||
-      typeof data.ceremonyId !== 'string' ||
-      !/^[A-Za-z0-9_-]{43}$/.test(data.ceremonyId) ||
-      !record(data.publicKey)
-    )
-      throw new AppError('INVALID_RESPONSE')
-    return {
-      ceremonyId: data.ceremonyId,
-      publicKey: data.publicKey as Record<string, unknown>,
-    }
+    return parseCeremony(await post(path, body))
   }
   function flow(value: unknown): Flow {
     const data = record(value)
