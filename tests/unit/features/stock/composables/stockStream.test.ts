@@ -366,3 +366,39 @@ it('cancels obsolete history and never polls it with quotes or minute bars', asy
   expect(state.history.value).toBeNull()
   scope.stop()
 })
+
+it('ignores late day data after the weekly request completes', async () => {
+  const { state } = await start()
+  let release!: (response: Response) => void
+  const response = (interval: string) =>
+    Response.json({
+      symbol: '005930',
+      dataset: tick.dataset,
+      schemaVersion: 1,
+      interval,
+      start: '2026-09-10',
+      end: '2026-12-10',
+      currency: 'KRW',
+      source: 'kiwoom-rest-daily',
+      adjusted: false,
+      coverage: 'unknown',
+      bars: [],
+    })
+  vi.mocked(fetch)
+    .mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          release = resolve
+        }),
+    )
+    .mockResolvedValueOnce(response('WEEK'))
+  state.period.value = '3개월'
+  await nextTick()
+  state.interval.value = 'WEEK'
+  await vi.advanceTimersByTimeAsync(0)
+  expect(state.history.value?.interval).toBe('WEEK')
+  release(response('DAY'))
+  await vi.advanceTimersByTimeAsync(0)
+  expect(state.history.value?.interval).toBe('WEEK')
+  expect(state.chartError.value).toBe('')
+})
