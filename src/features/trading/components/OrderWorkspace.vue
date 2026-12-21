@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { findStock } from '@/features/stock/utils/stockCatalog'
+import OrderQuote from '@/features/stock/components/OrderQuote.vue'
 import { formatDecimal } from '@/features/portfolio/utils/formatDecimal'
 import { useOrderAccount } from '../composables/useOrderAccount'
 import { useOrderExecution } from '../composables/useOrderExecution'
@@ -10,6 +11,7 @@ import OrderTicket from './OrderTicket.vue'
 
 defineProps<{ symbol?: string; initialSide?: 'BUY' | 'SELL' }>()
 const { accountId, state, pending, load } = useOrderAccount()
+const livePrice = ref<string>()
 const { submission, busy, error, submit, recheck, reset } = useOrderExecution(
   accountId,
   pending,
@@ -53,6 +55,11 @@ const clock = new Intl.DateTimeFormat('ko-KR', {
       <h1 v-else>주문·체결 내역</h1>
       <span class="badge">키움 모의</span>
     </div>
+    <OrderQuote
+      v-if="symbol && !submission"
+      :symbol="symbol"
+      @price="livePrice = $event"
+    />
     <section v-if="state !== 'ready'" class="panel order-info">
       <p v-if="state === 'loading'" role="status">
         계좌와 처리 중인 주문을 확인하고 있어요.
@@ -147,6 +154,7 @@ const clock = new Intl.DateTimeFormat('ko-KR', {
     </section>
     <template v-else-if="symbol && initialSide">
       <OrderTicket
+        :live-price="livePrice"
         :account-id="accountId"
         :symbol="symbol"
         :initial-side="initialSide"
