@@ -228,9 +228,11 @@ export async function getBars(
       typeof b.revision !== 'string' ||
       // Spring aggregates every interval into a digest. Legacy Kiwoom snapshots used a numeric revision.
       (!/^[a-f0-9]{64}$/.test(b.revision) &&
-        !(n.source === 'kiwoom-rest-minute' &&
+        !(
+          n.source === 'kiwoom-rest-minute' &&
           /^(0|[1-9]\d{0,18})$/.test(b.revision) &&
-          BigInt(b.revision) <= 9223372036854775807n)) ||
+          BigInt(b.revision) <= 9223372036854775807n
+        )) ||
       b.source !== n.source ||
       b.status !== 'provisional' ||
       b.coverage !== 'unknown'
