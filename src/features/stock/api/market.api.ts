@@ -1,3 +1,12 @@
+import {
+  intervals,
+  validDay,
+  validWindow,
+  type ChartRange,
+  type Interval,
+  type PeriodBar,
+  type PeriodChart,
+} from '../utils/periodChart'
 import { validateChange, type QuoteChange } from '../utils/quoteChange'
 import { requestResponse } from '@/lib/http'
 
@@ -280,4 +289,80 @@ export function parseStreamQuote(
   )
     throw invalid()
   return n as StreamQuote
+}
+
+export async function getPeriodChart(
+  symbol: string,
+  dataset: string,
+  interval: Interval,
+  range: ChartRange,
+  signal?: AbortSignal,
+): Promise<PeriodChart> {
+  const { start, end } = range
+  if (
+    !/^\d{6}$/.test(symbol) ||
+    !Object.hasOwn(intervals, interval) ||
+    !validDay(start) ||
+    !validDay(end) ||
+    start > end ||
+    Date.parse(end) - Date.parse(start) >= 3660 * 86400000
+  )
+    throw new MarketApiError('CHART_RANGE_INVALID')
+  if (!/^live-kiwoom-(paper|real)$/.test(dataset))
+    throw new MarketApiError('CHART_SOURCE_DISABLED')
+  const response = await requestResponse(
+    '/api/v1/charts/' +
+      symbol +
+      '?' +
+      new URLSearchParams({ interval, start, end }),
+    { signal },
+  )
+  const body: unknown = await response.json().catch(() => null)
+  if (!response.ok) {
+    if (response.status === 400) throw new MarketApiError('CHART_RANGE_INVALID')
+    if (
+      response.status === 503 &&
+      body &&
+      typeof body === 'object' &&
+      'code' in body &&
+      body.code === 'CHART_SOURCE_DISABLED'
+    )
+      throw new MarketApiError('CHART_SOURCE_DISABLED')
+    throw new MarketApiError('MARKET_UNAVAILABLE')
+  }
+  const n = object(body)
+  if (
+    n.schemaVersion !== 1 ||
+    n.symbol !== symbol ||
+    n.dataset !== dataset ||
+    n.start !== start ||
+    n.end !== end ||
+    n.interval !== interval ||
+    n.source !== 'kiwoom-rest-daily' ||
+    n.coverage !== 'unknown' ||
+    n.adjusted !== false ||
+    n.currency !== 'KRW' ||
+    !Array.isArray(n.bars) ||
+    n.bars.length > 3660
+  )
+    throw invalid()
+  let previous = ''
+  for (const raw of n.bars) {
+    const b = object(raw) as PeriodBar
+    if (
+      !validWindow(b, range, interval) ||
+      b.startDate <= previous ||
+      b.status !== 'provisional' ||
+      typeof b.inProgress !== 'boolean' ||
+      !time(b.fetchedAt) ||
+      ![b.open, b.high, b.low, b.close].every(price) ||
+      Number(b.low) > Math.min(Number(b.open), Number(b.close)) ||
+      Number(b.high) < Math.max(Number(b.open), Number(b.close)) ||
+      !Number.isSafeInteger(b.volume) ||
+      b.volume < 0
+    )
+      throw invalid()
+    previous = b.endDate
+  }
+  return n as PeriodChart
 }
