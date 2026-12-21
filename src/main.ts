@@ -9,6 +9,27 @@ import {
   authSessionKey,
 } from '@/features/auth/stores/session'
 import { readEmailProof, emailProofKey } from '@/features/auth/utils/emailLink'
+// 같은 localhost 포트에서 이전 배포판을 실행했다면 개발 중에도 구버전 셸이 열릴 수 있다.
+if (
+  import.meta.env.DEV &&
+  location.origin === 'http://localhost:5173' &&
+  'serviceWorker' in navigator
+) {
+  const root = location.origin + '/'
+  void navigator.serviceWorker
+    .getRegistration(root)
+    .then((registration) => {
+      if (
+        registration?.scope === root &&
+        registration.active?.scriptURL === root + 'sw.js'
+      )
+        return registration.unregister()
+    })
+    .catch(() =>
+      console.warn('개발 서버에서 이전 앱 등록을 해제하지 못했어요.'),
+    )
+}
+
 const proof = readEmailProof(window.location, window.history)
 // 이메일 fragment를 제거한 다음 Router가 최초 주소를 읽게 한다.
 void import('@/app/router/index').then(({ router }) => {

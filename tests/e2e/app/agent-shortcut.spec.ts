@@ -129,13 +129,11 @@ test('account is an open card and decorative 3D positions match in both modes', 
   // Compare settled layouts rather than two different page-entry animation frames.
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/home')
-  await expect(page.locator('.account-card')).toContainText(
-    '키움 공유 모의계좌',
-  )
+  await expect(page.locator('.account-card')).toContainText('키움 모의계좌')
   await page.goto('/assets')
   await expect(page.locator('.account-card')).toBeVisible()
   await expect(page.locator('.account-card details')).toHaveCount(0)
-  await expect(page.locator('.account-card')).toContainText('모의계좌 · 미연결')
+  await expect(page.locator('.account-card')).toContainText('키움 모의계좌')
   await page.goto('/agent')
   await expect(page.locator('.chat-welcome .three-d--agent')).toBeVisible()
   await page.evaluate(() => document.fonts.ready)

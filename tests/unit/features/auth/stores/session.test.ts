@@ -271,3 +271,16 @@ it('shares refresh for concurrent private reads in the same generation', async (
   expect(refresh).toHaveBeenCalledTimes(1)
   expect(session.state.member).toEqual(member)
 })
+
+it('retries session restoration after a network failure', async () => {
+  locks()
+  const session = createAuthSession()
+  vi.spyOn(session.api, 'refresh')
+    .mockRejectedValueOnce(new AppError('NETWORK_ERROR'))
+    .mockResolvedValueOnce(tokens())
+  await expect(session.restore()).rejects.toMatchObject({
+    code: 'NETWORK_ERROR',
+  })
+  await session.restore()
+  expect(session.state.member?.id).toBe(member.id)
+})
