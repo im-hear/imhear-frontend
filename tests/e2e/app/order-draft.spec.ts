@@ -1,5 +1,7 @@
+import { createServer, type ServerResponse } from 'node:http'
 import { expect, test, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
+import { restQuote, tick } from '../../fixtures/stock/fixtures'
 
 const account = {
   accountId: '20000000-0000-4000-8000-000000000001',
@@ -26,6 +28,7 @@ async function openOrder(
   side: 'BUY' | 'SELL',
   failFirst = false,
   fontScale = 1,
+  streamUrl?: string,
 ) {
   const keys: string[] = []
   const unexpected: string[] = []
@@ -47,6 +50,21 @@ async function openOrder(
     const request = route.request()
     const { pathname, searchParams } = new URL(request.url())
     const operation = request.method() + ' ' + pathname
+    if (streamUrl && operation === 'GET /api/v1/quotes/005930/stream')
+      return route.continue({ url: streamUrl })
+    if (streamUrl && operation === 'GET /api/v1/quotes/005930')
+      return route.fulfill({ json: restQuote })
+    if (operation === 'GET /api/v1/quotes/005930')
+      return route.fulfill({
+        json: {
+          ...restQuote,
+          source: 'kiwoom-rest-price',
+          asOf: null,
+          status: 'unverified',
+          sourceEventId: null,
+          orderKey: null,
+        },
+      })
     if (operation === 'GET /api/v1/auth/csrf')
       return route.fulfill({
         json: { headerName: 'X-CSRF-TOKEN', token: 'test-csrf' },
@@ -558,4 +576,60 @@ test('keyboard users can review a draft at 200% and hear its terms without autho
   await page.getByRole('button', { name: '조건 수정하기' }).click()
   await expect(page.getByRole('heading', { name: '주문 조건' })).toBeFocused()
   expect(unexpected).toEqual([])
+})
+
+test('live price changes leave entered limits and confirmed draft amounts intact', async ({
+  page,
+}) => {
+  let stream: ServerResponse | undefined
+  const server = createServer((_req, res) => {
+    stream = res
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream',
+      'Access-Control-Allow-Origin': '*',
+    })
+    res.write('event: snapshot\ndata: ' + JSON.stringify(tick) + '\n\n')
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const address = server.address()
+  if (!address || typeof address === 'string')
+    throw new Error('Missing local stream')
+  const update = (price: string, index: number) =>
+    stream?.write(
+      'event: quote.updated\ndata: ' +
+        JSON.stringify({
+          ...tick,
+          price,
+          orderKey: tick.orderKey.slice(0, -1) + index,
+          sourceEventId: String(index).repeat(64),
+        }) +
+        '\n\n',
+    )
+  try {
+    await page.clock.setFixedTime(new Date(tick.receivedAt))
+    const { quantity, create, unexpected } = await openOrder(
+      page,
+      'BUY',
+      false,
+      1,
+      'http://127.0.0.1:' + address.port + '/stream',
+    )
+    const panel = page.locator('.order-quote')
+    await expect(panel).toContainText('실시간')
+    update('71000', 1)
+    await expect(panel).toContainText('71,000원')
+    const price = page.getByRole('textbox', { name: '지정가' })
+    await expect(price).toHaveValue('70000')
+    await quantity.fill('2')
+    await create.click()
+    await expect(page.getByRole('heading', { name: '주문 초안' })).toBeVisible()
+    update('72000', 2)
+    await expect(panel).toContainText('72,000원')
+    await expect(page.locator('.ticket')).toContainText('140,000원')
+    expect(unexpected).toEqual([])
+  } finally {
+    stream?.end()
+    server.closeAllConnections()
+    server.close()
+  }
 })

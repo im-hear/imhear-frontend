@@ -2,7 +2,7 @@
 import GuideNote from '@/components/ui/GuideNote.vue'
 import { findStock } from '@/features/stock/utils/stockCatalog'
 import { speak, stopAudio } from '@/features/accessibility/stores/audio'
-import { onUnmounted, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { formatDecimal as number } from '@/features/portfolio/utils/formatDecimal'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { useOrderDraft } from '../composables/useOrderDraft'
@@ -10,6 +10,7 @@ import type { OrderDraft } from '../api/orders'
 const props = defineProps<{
   accountId: string
   symbol: string
+  livePrice?: string
   initialSide: 'BUY' | 'SELL'
   approving: boolean
   approvalError: string
@@ -64,6 +65,32 @@ const {
 } = useOrderDraft(props.accountId, props.symbol, props.initialSide, () =>
   emit('accessLost'),
 )
+const currentPrice = computed(() =>
+  props.livePrice && /^[1-9]\d{0,11}$/.test(props.livePrice)
+    ? props.livePrice
+    : undefined,
+)
+function applyCurrentPrice() {
+  if (busy.value || orderType.value !== 'LIMIT' || !currentPrice.value) return
+  price.value = currentPrice.value
+}
+// 입력 중 참고액은 한도 조회나 초안 생성 조건에 사용하지 않는다.
+const estimate = computed(() => {
+  if (!validQuantity.value || !validPrice.value || exceeds.value) return
+  const limit = orderType.value === 'LIMIT'
+  const unit =
+    capacity.value?.referencePrice ?? (limit ? price.value : currentPrice.value)
+  if (!unit) return
+  return {
+    basis: capacity.value
+      ? '조회 기준가'
+      : limit
+        ? '입력한 지정가'
+        : '실시간 체결가',
+    unit: number(unit),
+    total: number(String(BigInt(unit) * BigInt(quantity.value))),
+  }
+})
 const heading = ref<HTMLElement>()
 const rechecked = ref(false)
 watch(
@@ -123,15 +150,14 @@ function readOrder() {
 }
 </script>
 <template>
-  <section class="panel ticket" :aria-busy="busy || approving">
+  <section
+    class="panel ticket"
+    :data-side="side"
+    :aria-busy="busy || approving"
+  >
     <template v-if="!draft">
       <h2 ref="heading" tabindex="-1">주문 조건</h2>
-      <GuideNote icon="ShieldCheck" title="초안만 만들면 주문되지 않아요"
-        >초안은 현금이나 주식을 묶어 두지 않아요. 다음 화면에서 조건을 확인하고
-        패스키로 인증하면 모의주문이 전송돼요.</GuideNote
-      >
-      <strong>매매 구분</strong>
-      <div role="radiogroup" aria-label="매매 구분" class="choices">
+      <div role="radiogroup" aria-label="매매 구분" class="choices trade-side">
         <label
           ><input
             v-model="side"
@@ -151,7 +177,6 @@ function readOrder() {
           />매도</label
         >
       </div>
-      <strong>가격 유형</strong>
       <div role="radiogroup" aria-label="가격 유형" class="choices">
         <label
           ><input
@@ -172,9 +197,21 @@ function readOrder() {
           />시장가</label
         >
       </div>
-      <label v-if="orderType === 'LIMIT'" class="form-field"
-        >지정가 (원)
+      <div v-if="orderType === 'LIMIT'" class="form-field">
+        <div class="field-heading">
+          <label for="limit-price">지정가 (원)</label>
+          <button
+            v-if="currentPrice"
+            class="apply-price"
+            type="button"
+            :disabled="busy"
+            @click="applyCurrentPrice"
+          >
+            현재가 적용
+          </button>
+        </div>
         <input
+          id="limit-price"
           v-model="price"
           inputmode="numeric"
           autocomplete="off"
@@ -183,10 +220,10 @@ function readOrder() {
           :aria-describedby="price && !validPrice ? 'price-error' : undefined"
           :aria-invalid="!!price && !validPrice"
         />
-      </label>
+      </div>
       <GuideNote v-else title="시장가 주문 안내">
-        서버에서 조회한 현재가를 기준으로 계산해요. 시세에 따라 예상 금액이
-        달라질 수 있어요.
+        가격을 지정하지 않아요. 실제 체결 가격은 예상 금액을 계산할 때 쓴 가격과
+        다를 수 있어요.
         <span v-if="side === 'BUY'"
           >매수 가능 수량은 당일 상한가를 기준으로 정해요.</span
         >
@@ -199,34 +236,6 @@ function readOrder() {
       >
         지정가는 1원 이상, 12자리 이내의 숫자로 입력해 주세요.
       </p>
-      <button
-        class="button button-secondary"
-        :disabled="busy || !validPrice"
-        @click="lookup"
-      >
-        <AppIcon name="Wallet" />주문 가능 금액·수량 조회
-      </button>
-      <div aria-live="polite">
-        <div v-if="capacity" class="limits">
-          <dl class="detail-list">
-            <div>
-              <dt>
-                {{ side === 'BUY' ? '매수 가능 금액' : '매도 가능 환산액' }}
-              </dt>
-              <dd>{{ number(capacity.availableAmount) }}원</dd>
-            </div>
-            <div>
-              <dt>{{ side === 'BUY' ? '매수' : '매도' }} 가능 수량</dt>
-              <dd>{{ number(capacity.availableQuantity) }}주</dd>
-            </div>
-            <div>
-              <dt>기준가</dt>
-              <dd>{{ number(capacity.referencePrice) }}원</dd>
-            </div>
-          </dl>
-          <p class="fine-print">{{ time(capacity.fetchedAt) }} KST 조회</p>
-        </div>
-      </div>
       <div class="form-field">
         <label for="order-quantity">주문 수량</label>
         <div class="quantity-control">
@@ -275,14 +284,51 @@ function readOrder() {
       >
         주문 가능 수량을 초과했어요.
       </p>
-      <p v-else-if="capacity" class="total">
-        예상 금액
-        <strong
-          >{{
-            number(String(BigInt(capacity.referencePrice) * BigInt(quantity)))
-          }}원</strong
-        >
-      </p>
+      <div v-else-if="estimate" class="preview">
+        <p class="total">
+          <span
+            >{{ side === 'BUY' ? '매수' : '매도' }}
+            {{ capacity ? '예상 금액' : '참고 예상액' }}</span
+          >
+          <strong>{{ estimate.total }}원</strong>
+        </p>
+        <p class="fine-print">
+          {{ estimate.basis }} {{ estimate.unit }}원 × {{ number(quantity) }}주
+          · 수수료와 세금 별도
+        </p>
+      </div>
+      <button
+        class="button button-secondary"
+        :disabled="busy || !validPrice"
+        @click="lookup"
+      >
+        <AppIcon name="Wallet" />주문 가능 금액·수량 조회
+      </button>
+      <div aria-live="polite">
+        <div v-if="capacity" class="limits">
+          <dl class="detail-list">
+            <div>
+              <dt>
+                {{ side === 'BUY' ? '매수 가능 금액' : '매도 가능 환산액' }}
+              </dt>
+              <dd>{{ number(capacity.availableAmount) }}원</dd>
+            </div>
+            <div>
+              <dt>{{ side === 'BUY' ? '매수' : '매도' }} 가능 수량</dt>
+              <dd>{{ number(capacity.availableQuantity) }}주</dd>
+            </div>
+            <div>
+              <dt>기준가</dt>
+              <dd>{{ number(capacity.referencePrice) }}원</dd>
+            </div>
+          </dl>
+          <p class="fine-print">{{ time(capacity.fetchedAt) }} KST 조회</p>
+        </div>
+      </div>
+      <GuideNote icon="ShieldCheck" title="초안만 만들면 주문되지 않아요"
+        >초안은 현금이나 주식을 묶어 두지 않아요. 다음 화면에서 조건을 확인하고
+        패스키로 인증하면 모의주문이 전송돼요.</GuideNote
+      >
       <button
         class="button button-primary"
         :disabled="!canCreate"
@@ -441,7 +487,7 @@ function readOrder() {
   overflow-wrap: anywhere;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
+  gap: 14px;
 }
 .ticket p,
 .ticket h2,
@@ -496,8 +542,72 @@ function readOrder() {
   font-size: 1.5rem;
   overflow-wrap: anywhere;
 }
-.quantity-control input {
+.ticket[data-side='BUY'] {
+  --trade-color: var(--up);
+}
+.ticket[data-side='SELL'] {
+  --trade-color: var(--down);
+}
+.trade-side label {
+  font-weight: 650;
+  font-size: 1.25rem;
+  min-height: 56px;
+}
+.trade-side label:has(:checked) {
+  background: var(--trade-color);
+  color: var(--surface);
+  border-color: var(--trade-color);
+}
+.trade-side input:checked {
+  accent-color: var(--surface);
+}
+.ticket .form-field {
+  margin: 0;
+  gap: 6px;
+  font-size: 1.125rem;
+}
+.field-heading {
+  display: flex;
+  gap: 4px 12px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.apply-price {
+  background: var(--blue-soft);
+  color: var(--down);
+  border: 1px solid var(--down);
+  border-radius: 12px;
+  min-height: 48px;
+  padding: 6px 12px;
+  font-weight: 650;
+}
+.ticket .form-field input {
   min-width: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-size: 1.375rem;
+  font-weight: 650;
+}
+.ticket .form-field input::placeholder {
+  color: var(--muted);
+  font-size: 1.125rem;
+  font-weight: 500;
+}
+.preview {
+  padding: 12px 14px;
+  background: var(--soft);
+  border-radius: 14px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.preview strong,
+.ticket .estimate strong {
+  color: var(--trade-color);
+}
+.preview .fine-print {
+  margin-top: 6px;
+  font-weight: 500;
 }
 
 .estimate {
@@ -512,7 +622,6 @@ function readOrder() {
 .estimate strong {
   font-size: 1.875rem;
   line-height: 1.3;
-  color: var(--down);
   font-variant-numeric: tabular-nums;
 }
 .ticket .fees {
