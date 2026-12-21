@@ -23,6 +23,39 @@ const session = {
 const draftId = '30000000-0000-4000-8000-000000000001'
 const base = '/api/v1/accounts/' + account.accountId
 
+function accountSnapshot(operation: string, invested: boolean) {
+  const fetchedAt = '2026-12-21T01:00:00Z'
+  if (operation === 'GET ' + base + '/balance')
+    return {
+      account,
+      fetchedAt,
+      balance: {
+        cashBalance: '210000',
+        totalEvaluation: invested ? '360000' : '210000',
+      },
+    }
+  if (operation === 'GET ' + base + '/holdings')
+    return {
+      account,
+      fetchedAt,
+      holdings: invested
+        ? [
+            {
+              symbol: '035420',
+              name: '네이버',
+              quantity: '2',
+              orderableQuantity: '2',
+              averagePurchasePrice: '70000',
+              currentPrice: '75000',
+              evaluationAmount: '150000',
+              profitLoss: '10000',
+              profitLossRate: '7.14',
+            },
+          ]
+        : [],
+    }
+}
+
 async function openOrder(
   page: Page,
   side: 'BUY' | 'SELL',
@@ -79,6 +112,10 @@ async function openOrder(
       return route.fulfill({ json: [account] })
     if (operation === 'GET ' + base + '/pending-execution')
       return route.fulfill({ status: 204 })
+    if (operation === 'GET ' + base + '/orders')
+      return route.fulfill({
+        json: { accountId: account.accountId, date: '2026-12-21', orders: [] },
+      })
     if (operation === 'GET ' + base + '/order-capacity') {
       expect(Object.fromEntries(searchParams)).toEqual(query)
       return route.fulfill({
@@ -130,6 +167,8 @@ async function openOrder(
         status: 410,
         json: { code: 'ORDER_DRAFT_EXPIRED' },
       })
+    const snapshot = accountSnapshot(operation, false)
+    if (snapshot) return route.fulfill({ json: snapshot })
     unexpected.push(operation)
     return route.abort()
   })
@@ -476,6 +515,7 @@ test('202 unknown never retries and pending status is recovered after navigation
     return route.fulfill({ json: receipt('SUBMITTING') })
   })
   await page.goto('/orders')
+  await expect(page.getByText('오늘 주문 내역이 없어요.')).toBeVisible()
   await expect(page.getByRole('heading', { name: '전송 중' })).toBeVisible()
   await page.getByRole('button', { name: '제출 기록 다시 확인' }).click()
   await expect(page.getByRole('heading', { name: '결과 미확정' })).toBeVisible()
@@ -632,4 +672,170 @@ test('live price changes leave entered limits and confirmed draft amounts intact
     server.closeAllConnections()
     server.close()
   }
+})
+
+const partial = {
+  orderNumber: '0000123',
+  symbol: '005930',
+  side: 'BUY',
+  quantity: 5,
+  price: 70000,
+  filledQuantity: 2,
+  remainingQuantity: 3,
+  status: 'PARTIAL',
+}
+const historyRows = [
+  partial,
+  {
+    ...partial,
+    orderNumber: '0000124',
+    symbol: '000660',
+    side: 'SELL',
+    filledQuantity: 0,
+    remainingQuantity: 5,
+    status: 'OPEN',
+  },
+  {
+    ...partial,
+    orderNumber: '0000125',
+    price: 0,
+    filledQuantity: 5,
+    remainingQuantity: 0,
+    status: 'FILLED',
+  },
+  {
+    ...partial,
+    orderNumber: '0000126',
+    filledQuantity: 0,
+    remainingQuantity: 0,
+    status: 'UNCONFIRMED',
+  },
+]
+async function historyFixture(page: Page, invested = true) {
+  const unexpected: string[] = []
+  let response: unknown = {
+    accountId: account.accountId,
+    date: '2026-12-21',
+    orders: historyRows,
+  }
+  let status = 200,
+    requests = 0
+  await page.route('**/api/v1/**', async (route) => {
+    const req = route.request(),
+      path = new URL(req.url()).pathname
+    const operation = req.method() + ' ' + path
+    if (operation === 'GET /api/v1/auth/csrf')
+      return route.fulfill({
+        json: { headerName: 'X-CSRF-TOKEN', token: 'test-csrf' },
+      })
+    if (operation === 'POST /api/v1/auth/refresh')
+      return route.fulfill({ json: session })
+    if (operation === 'GET /api/v1/accounts')
+      return route.fulfill({ json: [account] })
+    if (operation === 'GET ' + base + '/pending-execution')
+      return route.fulfill({ status: 204 })
+    if (operation === 'GET ' + base + '/orders') {
+      requests++
+      expect(req.headers().authorization).toBe('Bearer ' + session.accessToken)
+      return route.fulfill({ status, json: response })
+    }
+    const snapshot = accountSnapshot(operation, invested)
+    if (snapshot) return route.fulfill({ json: snapshot })
+    unexpected.push(operation)
+    return route.abort()
+  })
+  await page.goto('/orders')
+  const panel = page.getByRole('region', { name: '오늘의 주문 내역' })
+  await expect(panel).toContainText('전체 4개 항목')
+  return {
+    panel,
+    unexpected,
+    calls: () => requests,
+    set: (code: number, body: unknown) => {
+      status = code
+      response = body
+    },
+  }
+}
+
+test('history shows quantities, distinguishes missing quantity and filters partial fills without another request', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 844 })
+  const { panel, unexpected, calls } = await historyFixture(page)
+  const summary = page.locator('.account-history')
+  await expect(summary).toContainText('원화 예수금')
+  await expect(summary).toContainText('총 평가금액')
+  await expect(summary).toContainText('210,000원')
+  await expect(summary).toContainText('360,000원')
+  const investment = summary.getByRole('button', { name: /내 투자/ })
+  const holding = summary.getByRole('listitem').filter({ hasText: '네이버' })
+  await expect(holding).toContainText('035420 · 2주')
+  await expect(holding).toContainText('150,000원')
+  await expect(holding).toBeVisible()
+  await investment.click()
+  await expect(holding).toBeHidden()
+  await investment.click()
+  await expect(holding).toBeVisible()
+  const toggle = summary.getByRole('button', { name: /주문내역/ })
+  await toggle.click()
+  await expect(panel.getByRole('listitem').first()).toBeHidden()
+  await toggle.click()
+  const rows = panel.getByRole('listitem')
+  await expect(rows.first()).toBeVisible()
+  await expect(rows).toHaveCount(4)
+  await expect(rows.first()).toContainText('2/5주')
+  await expect(rows.first()).toContainText('부분 체결')
+  await expect(rows.last()).toContainText('미확정')
+  await rows.first().getByRole('button', { name: '상세 보기' }).click()
+  await expect(rows.first()).toContainText('0000123')
+  await expect(rows.first()).toContainText('70,000원')
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true)
+  await panel.getByRole('button', { name: '미체결', exact: true }).click()
+  await expect(rows).toHaveCount(2)
+  await expect(panel).not.toContainText('0000123')
+  await expect(rows.first()).toContainText('부분 체결')
+  await panel.getByRole('button', { name: '체결', exact: true }).click()
+  await expect(rows).toHaveCount(2)
+  await expect(rows.first()).toContainText('부분 체결')
+  await expect(rows.last()).toContainText('체결 완료')
+  await rows.last().getByRole('button', { name: '상세 보기' }).click()
+  await expect(rows.last()).toContainText('시장가')
+  expect(calls()).toBe(1)
+  expect(unexpected).toEqual([])
+  const report = await new AxeBuilder({ page })
+    .include('.account-history')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+    .analyze()
+  expect(report.violations.map((v) => v.id)).toEqual([])
+})
+
+test('refresh hides old rows on failure, guards against foreign results and stops on lost access', async ({
+  page,
+}) => {
+  const { panel, set, calls, unexpected } = await historyFixture(page, false)
+  await expect(page.getByText('보유 중인 종목이 없어요.')).toBeVisible()
+  const refresh = panel.getByRole('button', { name: '새로고침' })
+  set(503, { code: 'PAPER_ACCOUNT_PROVIDER_UNAVAILABLE' })
+  await refresh.click()
+  await expect(panel.getByRole('alert')).toContainText('불러오지 못했어요')
+  await expect(panel.getByRole('listitem')).toHaveCount(0)
+  set(200, { accountId: account.accountId, date: '2026-12-21', orders: [] })
+  await refresh.click()
+  await expect(panel).toContainText('오늘 주문 내역이 없어요.')
+  set(200, { accountId: draftId, date: '2026-12-21', orders: historyRows })
+  await refresh.click()
+  await expect(panel.getByRole('alert')).toContainText('불러오지 못했어요')
+  await expect(panel).not.toContainText('삼성전자')
+  set(403, { code: 'PASSKEY_REQUIRED' })
+  await refresh.click()
+  await expect(
+    panel.getByRole('button', { name: '계좌 다시 확인' }),
+  ).toBeVisible()
+  expect(calls()).toBe(5)
+  expect(unexpected).toEqual([])
 })

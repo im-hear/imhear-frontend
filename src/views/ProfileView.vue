@@ -61,7 +61,7 @@ const investmentLinks = [
     to: '/orders',
     icon: 'ChartNoAxesCombined',
     title: '주문·체결 내역',
-    note: '처리 중인 모의주문 확인하기',
+    note: '오늘의 체결 수량과 주문 잔량 확인하기',
   },
 ] as const
 </script>
