@@ -1,3 +1,5 @@
+import { requestResponse } from '@/lib/http'
+
 export type DocumentKind = 'news' | 'disclosures'
 type CommonDocument = {
   id: string
@@ -272,11 +274,7 @@ async function readDocumentJson(
   url: string,
   signal?: AbortSignal,
 ): Promise<unknown> {
-  const response = await fetch(url, {
-    signal,
-    cache: 'no-store',
-    headers: { Accept: 'application/json' },
-  })
+  const response = await requestResponse(url, { signal })
   if (!response.ok) {
     let code: ServerDocumentErrorCode =
       response.status === 400

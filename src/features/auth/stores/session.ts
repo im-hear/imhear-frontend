@@ -16,7 +16,9 @@ type RefreshFlight = {
   promise: Promise<number | undefined>
 }
 const unauthorized = (error: unknown) =>
-  error instanceof AppError && error.status === 401
+  error instanceof AppError &&
+  error.status === 401 &&
+  error.code !== 'REQUEST_CANCELLED'
 
 type AuthState = {
   member: Member | null

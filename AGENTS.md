@@ -22,9 +22,17 @@
 
 ## 파일 배치
 
-[현재 구조와 탐색 기준](docs/engineering/architecture.md)을 따른다. 라우트는 `src/app/router/index.ts`, 화면은 `src/views/*View.vue`, 도메인 코드는 `src/features/<기능>`의 api/components/composables/stores/utils/constants/types 중 필요한 위치에 둔다. 공통 UI는 `src/components/common`·`ui`, 기능을 조합하는 앱 셸 UI는 `src/components/layout`, PWA·토스트는 `src/stores`, 공통 fetch는 `src/lib/http.ts`, 범용 함수는 `src/utils`가 소유한다. stock은 시세·차트를, news는 뉴스·공시와 회사 검색을 소유한다. 전역 api/domain/composables/shared와 feature model/ui를 다시 만들지 않는다.
+[현재 구조와 탐색 기준](docs/engineering/architecture.md)을 따른다. 라우트는 `src/app/router/index.ts`, 화면은 `src/views/*View.vue`, 도메인 코드는 `src/features/<기능>`의 api/components/composables/stores/utils/constants/types 중 필요한 위치에 둔다. 공통 UI는 `src/components/common`·`ui`, 기능을 조합하는 앱 셸 UI는 `src/components/layout`, PWA·토스트는 `src/stores`, 공통 Axios transport는 `src/lib/http.ts`, 범용 함수는 `src/utils`가 소유한다. stock은 시세·차트를, news는 뉴스·공시와 회사 검색을 소유한다. 전역 api/domain/composables/shared와 feature model/ui를 다시 만들지 않는다.
 
-단위 검사는 `tests/unit`의 해당 소유 기능 경로, fixture는 `tests/fixtures`, 사용자 흐름은 `tests/e2e/{app,auth,auth-binding,docker,pwa}`에 둔다. 이동할 때 import·설정·CI·문서 경로와 테스트 발견 수를 함께 확인한다. `public/assets`의 고정 URL, API·쿠키/토큰·설정 저장 키·접근성·음성·PWA 계약을 보존한다. Pinia 전환은 이슈 #48의 별도 상태 변경이며 폴더 이동과 구분한다. Axios·빈 폴더·재수출 전용 index는 추가하지 않는다.
+단위 검사는 `tests/unit`의 해당 소유 기능 경로, fixture는 `tests/fixtures`, 사용자 흐름은 `tests/e2e/{app,auth,auth-binding,docker,pwa}`에 둔다. 이동할 때 import·설정·CI·문서 경로와 테스트 발견 수를 함께 확인한다. `public/assets`의 고정 URL, API·쿠키/토큰·설정 저장 키·접근성·음성·PWA 계약을 보존한다. Pinia 전환은 이슈 #48의 별도 상태 변경이며 폴더 이동과 구분한다. Axios 전환은 이슈 #52에서 별도로 관리한다. 빈 폴더·재수출 전용 index는 추가하지 않는다.
+
+## HTTP 요청과 Axios
+
+인증·시세·뉴스·공시 REST는 `src/lib/http.ts`의 비공개 Axios 인스턴스를 사용한다. fetch adapter의 same-origin 쿠키·no-store·redirect 거부·15초 제한과 AbortSignal 취소를 유지한다. feature는 `request` 또는 `requestResponse`를 사용하며 응답 스키마와 전용 오류는 해당 feature가 검증한다. SSE는 기존 EventSource를 사용한다.
+
+Axios 인스턴스와 기본 헤더에 사용자 토큰을 저장하지 않는다. CSRF·갱신 단일 실행·세대 검사·로그아웃은 인증 컨트롤러가 소유하며 전역 interceptor에서 갱신이나 쓰기 재시도를 추가하지 않는다. AxiosError의 config/request/response와 요청 원문은 외부 오류·로그로 전달하지 않는다. 변경 시 실제 adapter의 취소·HTTP 오류·잘못된 JSON·헤더와 기존 인증 회귀를 검사한다.
+
+HTTP 헤더를 받았다면 본문 단절·시간 초과·취소에서도 해당 요청의 status를 보존한다. 본문 수신까지 Axios 제한 시간을 적용하고 빈 응답·실패 뒤에도 타이머와 리스너가 정리되는지 확인한다. 명시적 취소는 status가 401이어도 인증 갱신을 시작하지 않는다. 401 헤더 이후 본문 실패가 실제 인증 갱신·만료 초기화로 이어지는지 transport와 세션을 함께 통과시키고, 실제 브라우저 연결 단절/지연으로 검사한다.
 
 ## 공유 상태와 Pinia
 

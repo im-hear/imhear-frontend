@@ -1,3 +1,5 @@
+import { requestResponse } from '@/lib/http'
+
 export type MarketQuote = {
   schemaVersion: 1
   dataset: string
@@ -109,11 +111,7 @@ function common(value: unknown, symbol: string) {
   return n
 }
 async function read(url: string, signal?: AbortSignal): Promise<unknown> {
-  const response = await fetch(url, {
-    signal,
-    cache: 'no-store',
-    headers: { Accept: 'application/json' },
-  })
+  const response = await requestResponse(url, { signal })
   if (!response.ok)
     throw new MarketApiError(
       response.status === 404 ? 'QUOTE_NOT_FOUND' : 'MARKET_UNAVAILABLE',
