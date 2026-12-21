@@ -6,8 +6,8 @@ import {
   isRestQuote,
   MarketApiError,
   type QuoteView,
-  type MarketBars,
 } from '@/features/stock/api/market.api'
+import { getDailyBars, type ChartBars } from '@/features/stock/api/dailyBars'
 import {
   speechMode,
   rangePlaybackActive,
@@ -24,7 +24,7 @@ export function useStockMarket(
   { quoteOnly = false } = {},
 ) {
   const displayed = shallowRef<QuoteView | null>(null)
-  const chart = shallowRef<MarketBars | null>(null)
+  const chart = shallowRef<ChartBars | null>(null)
   const holdChart = computed(
     () => speechMode.value !== 'idle' || rangePlaybackActive.value,
   )
@@ -38,7 +38,7 @@ export function useStockMarket(
     chartError = ref('')
   const connection = ref<StreamState | 'idle'>('idle')
   let latest: QuoteView | null = null,
-    pendingChart: MarketBars | undefined
+    pendingChart: ChartBars | undefined
   let generation = 0,
     quoteRequest = 0,
     barRequest = 0,
@@ -135,17 +135,17 @@ export function useStockMarket(
     clearTimeout(barDeadline)
     pendingChart = undefined
     chartError.value = ''
-    if (range === '3개월') {
-      chart.value = null
-      chartLoading.value = false
-      return
-    }
+    const daily = range === '3개월'
     const anchor = isRestQuote(snapshot)
       ? 'chartAsOf' in snapshot
         ? snapshot.chartAsOf
         : null
       : snapshot.asOf
-    if (!anchor) {
+    if (
+      daily
+        ? !snapshot.source.startsWith('kiwoom-') || snapshot.sample
+        : !anchor
+    ) {
       chart.value = null
       chartLoading.value = false
       return
@@ -158,19 +158,26 @@ export function useStockMarket(
     chartLoading.value = true
     chartError.value = ''
     try {
-      const interval = range === '1주' ? 60 : 1,
-        step = interval * 60000
-      const end = new Date(Math.floor(Date.parse(anchor) / step) * step + step)
-      const start = new Date(
-        end.valueOf() - (range === '1주' ? 7 : 1) * 86400000,
-      )
-      const result = await getBars(
-        code,
-        start.toISOString(),
-        end.toISOString(),
-        interval,
-        abort.signal,
-      )
+      let result: ChartBars
+      if (daily) {
+        result = await getDailyBars(code, snapshot.dataset, abort.signal)
+      } else {
+        const interval = range === '1주' ? 60 : 1,
+          step = interval * 60000
+        const end = new Date(
+          Math.floor(Date.parse(anchor!) / step) * step + step,
+        )
+        const start = new Date(
+          end.valueOf() - (range === '1주' ? 7 : 1) * 86400000,
+        )
+        result = await getBars(
+          code,
+          start.toISOString(),
+          end.toISOString(),
+          interval,
+          abort.signal,
+        )
+      }
       if (!active()) return
       if (
         result.dataset !== snapshot.dataset ||
@@ -178,7 +185,6 @@ export function useStockMarket(
       )
         throw new MarketApiError('INVALID_MARKET_RESPONSE')
       if (!holdChart.value || !chart.value) chart.value = result
-      if (speechMode.value === 'idle' || !chart.value) chart.value = result
       else pendingChart = result
     } catch {
       if (active())
@@ -291,8 +297,9 @@ export function useStockMarket(
     if (quoteOnly) {
       if (connection.value !== 'connected' || quote.value?.status !== 'fresh')
         void refresh()
-    } else if (latest?.source.startsWith('kiwoom-')) void refreshBars()
-    else void refresh()
+    } else if (latest?.source.startsWith('kiwoom-')) {
+      if (period.value !== '3개월') void refreshBars()
+    } else void refresh()
   }
   const polling = setInterval(poll, 5000)
   document.addEventListener('visibilitychange', poll)

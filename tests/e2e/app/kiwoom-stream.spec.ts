@@ -70,7 +70,7 @@ test.beforeEach(async ({ page }) => {
     return route.continue({ url: `http://127.0.0.1:${port}/${code}` })
   })
 })
-for (const title of ['주요 종목', '지금 살펴볼 종목']) {
+for (const title of ['관심종목', '실시간 차트']) {
   test(`${title} enters the common detail, streams a quote and cleans up`, async ({
     page,
   }) => {

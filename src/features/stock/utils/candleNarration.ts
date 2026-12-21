@@ -26,7 +26,9 @@ export function candleNarration(
     start.valueOf() <= now &&
     now < start.valueOf() + intervalMinutes * 60000
   const context: NarrationContext = { date }
+  const daily = intervalMinutes === 1440
   const dateNeeded =
+    daily ||
     date !== speechDateTime(now).day ||
     (previous !== undefined && previous.date !== date)
   const prefix =
@@ -41,7 +43,7 @@ export function candleNarration(
   const price = `${closeLabel} ${spokenNumber(c.close)} 원.`
   const text =
     mode === 'detail'
-      ? `${prefix}${time}부터 ${intervalMinutes}분 구간입니다. 시가 ${spokenNumber(c.open)} 원, 고가 ${spokenNumber(c.high)} 원, 저가 ${spokenNumber(c.low)} 원, ${price} 거래량 ${spokenNumber(c.volume)} 주.`
-      : `${prefix}${time}, ${price}`
+      ? `${prefix}${daily ? '일봉입니다.' : `${time}부터 ${intervalMinutes}분 구간입니다.`} 시가 ${spokenNumber(c.open)} 원, 고가 ${spokenNumber(c.high)} 원, 저가 ${spokenNumber(c.low)} 원, ${price} 거래량 ${spokenNumber(c.volume)} 주.`
+      : `${prefix}${daily ? '일봉' : time}, ${price}`
   return { text, context }
 }

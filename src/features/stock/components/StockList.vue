@@ -9,6 +9,7 @@ import { usePreferencesStore } from '@/features/accessibility/stores/preferences
 import { useWatchlistStore } from '@/features/watchlist/stores/watchlist'
 import { storeToRefs } from 'pinia'
 import AppIcon from '@/components/ui/AppIcon.vue'
+import StockLogo from './StockLogo.vue'
 const { preferences } = usePreferencesStore()
 const watchlistStore = useWatchlistStore()
 const { watched } = storeToRefs(watchlistStore)
@@ -47,12 +48,7 @@ function sourceLabel(stock: Stock) {
           preferences.mode === 'voice' ? narration(stock) : undefined
         "
       >
-        <span
-          class="company-mark"
-          :style="{ backgroundColor: stock.color }"
-          aria-hidden="true"
-          >{{ stock.initial }}</span
-        >
+        <StockLogo :stock="stock" />
         <span class="stock-identity"
           ><strong>{{ stock.name }}</strong
           ><span
@@ -96,5 +92,22 @@ function sourceLabel(stock: Stock) {
   font-size: 1rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
+}
+@media (width < 420px) {
+  html:not([data-large-text='true']) .stock-row .stock-link {
+    grid-template-columns: 30px minmax(0, 1fr);
+  }
+  html:not([data-large-text='true']) .stock-link .company-mark {
+    display: inline-flex;
+    width: 30px;
+    height: 30px;
+  }
+  html:not([data-large-text='true']) .stock-row .stock-numbers {
+    grid-column: 2;
+    overflow-wrap: anywhere;
+  }
+  .stock-numbers strong {
+    white-space: normal;
+  }
 }
 </style>
