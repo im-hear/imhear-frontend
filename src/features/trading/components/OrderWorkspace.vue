@@ -8,6 +8,7 @@ import { useOrderExecution } from '../composables/useOrderExecution'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import GuideNote from '@/components/ui/GuideNote.vue'
 import OrderTicket from './OrderTicket.vue'
+import OrderHistory from './OrderHistory.vue'
 
 defineProps<{ symbol?: string; initialSide?: 'BUY' | 'SELL' }>()
 const { accountId, state, pending, load } = useOrderAccount()
@@ -48,7 +49,7 @@ const clock = new Intl.DateTimeFormat('ko-KR', {
 <template>
   <div class="page order-page">
     <div class="page-heading">
-      <h1 v-if="submission">모의주문 제출 기록</h1>
+      <h1 v-if="submission && symbol">모의주문 제출 기록</h1>
       <h1 v-else-if="symbol">
         {{ findStock(symbol)?.name ?? '종목' }} {{ symbol }}
       </h1>
@@ -101,7 +102,8 @@ const clock = new Intl.DateTimeFormat('ko-KR', {
         }}
       </h2>
       <p v-if="receipt?.status === 'ACCEPTED'">
-        키움 모의투자에서 주문을 접수했어요. 체결 여부는 키움에서 확인해 주세요.
+        키움 모의투자에서 주문을 접수했어요. 주문·체결 내역에서 주문번호와 체결
+        수량을 확인해 주세요.
       </p>
       <p v-else-if="receipt?.status === 'REJECTED'">{{ rejection }}</p>
       <GuideNote
@@ -151,6 +153,9 @@ const clock = new Intl.DateTimeFormat('ko-KR', {
       <RouterLink class="button button-secondary" to="/assets"
         >내 자산 보기</RouterLink
       >
+      <RouterLink v-if="symbol" class="button button-secondary" to="/orders"
+        >주문·체결 내역 보기</RouterLink
+      >
     </section>
     <template v-else-if="symbol && initialSide">
       <OrderTicket
@@ -168,19 +173,16 @@ const clock = new Intl.DateTimeFormat('ko-KR', {
         ><AppIcon name="ArrowLeft" />종목으로 돌아가기</RouterLink
       >
     </template>
-    <section v-else class="panel order-info">
-      <h2>현재 미확정 주문이 없어요</h2>
-      <p>
-        전송 중이거나 결과가 확인되지 않은 주문만 표시해요. 이미 접수된 주문과
-        체결 내역은 키움 모의투자에서 확인해 주세요.
-      </p>
-      <button class="button button-secondary" @click="load">
-        <AppIcon name="RefreshCw" />미확정 주문 다시 확인
-      </button>
+    <template v-if="state === 'ready' && !symbol">
+      <OrderHistory
+        :key="accountId"
+        :account-id="accountId"
+        @access-lost="load"
+      />
       <RouterLink to="/search" class="button button-primary"
         >종목 살펴보기</RouterLink
       >
-    </section>
+    </template>
   </div>
 </template>
 <style scoped>
