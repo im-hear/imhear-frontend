@@ -274,6 +274,8 @@ dd,
   border-color: var(--control-line);
   background: var(--soft);
   color: var(--ink);
+  /* Keep text and background in the same theme throughout a theme switch. */
+  transition-property: transform;
 }
 .button-secondary:hover:not(:disabled),
 :is(.text-button, .back-link, .subtle-link):hover:not(:disabled) {
