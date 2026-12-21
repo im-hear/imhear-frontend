@@ -1,4 +1,4 @@
-import { AppError, record, request } from '../../../shared/api/http'
+import { AppError, record, request } from '@/lib/http'
 export type Member = {
   id: string
   email: string

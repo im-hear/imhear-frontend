@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test'
 export default defineConfig({
-  testDir: './e2e',
+  testDir: './tests/e2e/app',
   fullyParallel: false,
   forbidOnly: true,
   workers: 1,

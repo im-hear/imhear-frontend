@@ -4,7 +4,17 @@
 
 [구조·모듈 기준](architecture.md)은 신규 코드 위치·상태 소유권·영속성 선택의 기본값이다.
 [예외처리 기준](error-handling.md)은 오류 분류·응답·재시도·로그·사용자 안내의 공통 계약이다.
-기존 코드의 전환은 소비자 호환성과 회귀 검증을 포함한 작은 PR로 진행한다.
+현재 feature 하이브리드 구조를 기준으로 유지하며, 코드 이동도 소비자 호환성과 회귀 검증을 포함한다.
+
+라우트와 화면 조합은 `src/app/router`·`src/views`, 기능 API·컴포넌트·상태·순수 규칙은 `src/features/<기능>`에 둔다. 시세·차트는 `stock`, 뉴스·공시는 `news`, 인증 세션은 `auth/stores`가 소유한다. 기본 UI는 `components/ui`, 앱 공통 UI는 `components/common`, 기능을 조합하는 앱 셸 UI는 `components/layout`, PWA·토스트는 최상위 `stores`, 공통 Axios transport는 `lib/http.ts`, 범용 변환은 `utils`를 사용한다. 필요한 폴더만 만들고 기존 전역 api/domain/composables/shared 또는 feature model/ui 구조를 새로 추가하지 않는다.
+
+순수 계산은 feature `utils`, 공유 상태는 feature의 Pinia `stores`, 수명·요청 제어는 `composables/useXxx.ts`로 나눈다. 공통 Pinia 상태는 `src/stores`에 둔다. 인증·시세·뉴스·공시 REST는 `lib/http.ts`의 비공개 Axios 인스턴스를 사용한다. fetch adapter의 same-origin 쿠키·no-store·redirect 거부와 AbortSignal을 보존하고 기본 제한은 15초다. SSE는 EventSource를 유지한다. 단위 검사는 `tests/unit`에 소유 경로를 반영하고 네트워크 fixture는 `tests/fixtures/{stock,news}`, 사용자 흐름은 `tests/e2e`의 해당 묶음에 둔다. 이동 시 import·설정·CI 경로·발견 테스트 수와 기존 URL·저장 키·PWA 정책을 함께 확인한다.
+
+- feature는 `request`/`requestResponse`를 사용하고 응답을 unknown에서 검증한다. Axios 인스턴스·토큰 기본 헤더·전역 갱신 interceptor를 feature마다 만들지 않는다. CSRF·단일 갱신·세대 검사는 인증 컨트롤러에 유지하며 자동 쓰기 재시도를 추가하지 않는다. AxiosError의 config/request/response와 민감 body를 로그·상태·공개 오류에 보관하지 않는다. 실제 adapter의 HTTP/JSON/취소/timeout 회귀와 인증 통합을 확인한다.
+
+- 앱마다 Pinia를 만들고 setup에서 스토어를 얻는다. 상태/getter의 분해에는 `storeToRefs()`를 사용하며 action은 캡처한 인스턴스에 실행한다. 비동기 완료 시 다른 active Pinia를 다시 조회하거나 import 시점에 store를 호출하지 않는다.
+- UI·공유 상태와 실행 자원을 구분한다. 인증 컨트롤러의 토큰/갱신, 오디오·설치 이벤트·DOM·AbortController는 비공개 런타임으로 남긴다. 민감 인자를 받는 로그인·인증 승인 메서드는 Pinia action으로 만들지 않는다. `$state`와 `$onAction` 관찰 범위에서 비밀값이 없는지 검사한다.
+- 자동 persist 플러그인을 추가하지 않고 기존 설정/관심 저장의 검증·키·실패 동작을 유지한다. 새 스토어는 서로 다른 Pinia 격리와 종료 후 늦은 응답, 구독 정리를 검사한다. 테스트마다 새 Pinia를 만들고 실제 action을 실행한다. action을 전부 mock한 검사만으로 회귀 통과를 주장하지 않는다.
 
 - Vue 3·TypeScript·Vite·Tailwind 설정과 기존 formatter를 따른다. 런타임·패키지 관리자는 package.json과 lockfile에서 확인한다.
 - 새 기능은 금융/차트, 거래, 알림, 접근성/음성처럼 도메인별로 모은다. 실제 코드가 필요할 때 폴더를 만든다.

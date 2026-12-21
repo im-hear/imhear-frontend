@@ -13,7 +13,7 @@
 - 생성 원본: `public/assets/illustrations/imhear-logo-3d.png`
 - 화면용: `public/assets/illustrations/imhear-logo-3d.webp` (384px, 투명)
 - 탭 아이콘: `public/assets/illustrations/imhear-logo-3d-64.png` (64px, 투명)
-- 컴포넌트: `src/components/BrandMark.vue`
+- 컴포넌트: `src/components/common/BrandMark.vue`
 
 `node scripts/prepare-illustrations.mjs`로 화면용 이미지와 탭 아이콘을 출력한다. 생성 PNG는 변경하지 않는다.
 이전 `public/favicon.svg`는 보존하며, 현재 HTML은 새 PNG 탭 아이콘을 가리킨다.

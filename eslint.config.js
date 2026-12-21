@@ -29,6 +29,41 @@ export default ts.config(
   },
   prettier,
   {
+    files: [
+      'src/components/{common,ui}/**/*.{ts,vue}',
+      'src/{lib,utils,stores}/**/*.{ts,vue}',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^(?:@/|(?:\\.\\./)+)(?:features|views|app)(?:/|$)',
+              message: '공통 모듈은 기능·화면·앱에 의존하지 않습니다.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/features/**/*.{ts,vue}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^(?:@/|(?:\\.\\./)+)(?:views|app)(?:/|$)',
+              message: '기능 모듈은 화면·앱에 의존하지 않습니다.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['tools/*.mjs'],
     languageOptions: {
       globals: {

@@ -4,11 +4,11 @@ export default defineConfig({
   ...auth,
   testDir: '.',
   testMatch: [
-    'e2e-auth/*.spec.ts',
-    'e2e-docker/*.spec.ts',
-    'e2e/auth-session.spec.ts',
+    'tests/e2e/auth/*.spec.ts',
+    'tests/e2e/docker/*.spec.ts',
+    'tests/e2e/app/auth-session.spec.ts',
   ],
   outputDir: 'test-results-auth-docker',
-  globalSetup: './e2e-auth/helpers/dockerGuard.ts',
+  globalSetup: './tests/e2e/auth/helpers/dockerGuard.ts',
   webServer: undefined,
 })
