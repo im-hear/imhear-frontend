@@ -594,6 +594,7 @@ dd,
 }
 .three-d--agent,
 .three-d--profile,
+.three-d--chart,
 .three-d--bell {
   background-size: contain;
   background-position: center;
@@ -606,6 +607,9 @@ dd,
 }
 .three-d--bell {
   background-image: url('/assets/illustrations/imhear-bell-3d.webp');
+}
+.three-d--chart {
+  background-image: url('/assets/illustrations/imhear-stock-chart-3d.webp');
 }
 .profile-identity {
   display: flex;
@@ -2053,53 +2057,6 @@ button[aria-pressed='true'] > .choice-check {
 .auth-page form > .button {
   margin-top: 24px;
 }
-.social-login {
-  display: grid;
-  gap: 12px;
-}
-.social-login-button {
-  display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) 24px;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 56px;
-  padding: 14px 16px;
-  border: 1px solid transparent;
-  border-radius: 12px;
-  font-size: 1rem;
-  font-weight: 600;
-  line-height: 1.5;
-  cursor: pointer;
-}
-.social-login-button img {
-  display: block;
-  width: 22px;
-  height: 22px;
-}
-.social-login-button span {
-  overflow-wrap: anywhere;
-}
-.social-login-button--kakao {
-  color: #191919;
-  background: #fee500;
-  border-color: #756900;
-}
-.social-login-button--google {
-  color: #1f1f1f;
-  background: #fff;
-  border-color: #747775;
-  font-family: 'Google Sans', 'Pretendard', sans-serif;
-}
-.social-login-button:disabled {
-  cursor: wait;
-}
-.social-login-caption {
-  margin: 12px 0 0;
-  color: var(--muted);
-  text-align: center;
-  font-size: 1rem;
-}
 .auth-status {
   margin: 20px 0;
 }
@@ -3148,11 +3105,23 @@ html[data-mode='voice'] .profile-actions {
 .auth-page .page-heading {
   margin-bottom: 2rem;
 }
+.login-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.login-heading p,
+.auth-device-hint {
+  word-break: keep-all;
+  text-wrap: balance;
+}
+.login-heading .three-d {
+  max-width: 27%;
+  max-height: 24vw;
+}
 .auth-portal .button + .button {
   margin-top: 0.75rem;
-}
-.auth-portal .social-login {
-  margin-top: 1rem;
 }
 .auth-portal form > .button {
   margin-top: 1.5rem;
