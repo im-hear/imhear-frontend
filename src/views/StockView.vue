@@ -18,7 +18,10 @@ import { usePreferencesStore } from '@/features/accessibility/stores/preferences
 import { useToastStore } from '@/stores/toast'
 import { chartTrend, livePriceChange } from '@/features/stock/utils/chartTrend'
 import { useStockMarket } from '@/features/stock/composables/useStockMarket'
-import { compactMarketQuoteNarration } from '@/features/stock/utils/quote'
+import {
+  compactMarketQuoteNarration,
+  describeChange,
+} from '@/features/stock/utils/quote'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import PriceChart from '@/features/stock/components/PriceChart.vue'
 import DocumentFeed from '@/features/news/components/DocumentFeed.vue'
@@ -56,6 +59,9 @@ const {
 } = useStockMarket(symbol)
 const tab = ref('차트')
 const documentKind = ref<DocumentKind>('news')
+const change = computed(() =>
+  quote.value ? describeChange(quote.value) : null,
+)
 const trend = computed(() =>
   chartTrend(chart.value, stock.value.name, period.value),
 )
@@ -191,9 +197,28 @@ function refreshQuote() {
       </div>
       <template v-if="quote">
         <p class="stock-price numeric">{{ formatWon(quote.price) }}</p>
-        <p class="section-caption">
-          전일 대비 등락 정보는 아직 연결되지 않았어요.
-        </p>
+        <template v-if="change?.direction">
+          <p
+            class="stock-change numeric"
+            :class="{
+              'price-up': change.direction === 'UP',
+              'price-down': change.direction === 'DOWN',
+            }"
+          >
+            <span aria-hidden="true"
+              >전일 대비 {{ change.arrow }} {{ change.label }}
+              {{ change.amount }} ({{ change.rate }})</span
+            >
+            <span class="sr-only">{{ change.spoken }}</span>
+          </p>
+          <p class="section-caption quote-reference">
+            전일 종가 {{ change.close }}
+            <span
+              ><time :datetime="change.date">{{ change.date }}</time> 기준</span
+            >
+          </p>
+        </template>
+        <p v-else class="section-caption">{{ change?.spoken }}</p>
         <p class="section-caption" data-testid="quote-source-time">
           {{
             quote.sample
