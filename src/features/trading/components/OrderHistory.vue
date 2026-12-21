@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
+import OrderInvestments from './OrderInvestments.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { speak, stopAudio } from '@/features/accessibility/stores/audio'
 import { useAuthSession } from '@/features/auth/stores/session'
@@ -17,6 +18,8 @@ const failed = ref(false)
 const accessLost = ref(false)
 const filters = ['전체', '미체결', '체결'] as const
 const filter = ref<(typeof filters)[number]>('전체')
+const open = ref(true)
+const refreshKey = ref(0)
 const expanded = ref<number>()
 const labels = {
   OPEN: '미체결',
@@ -50,6 +53,7 @@ function clear() {
   stopSummary()
 }
 async function refresh() {
+  open.value = true
   clear()
   const id = props.accountId
   if (!id || !auth.state.member) return
@@ -76,7 +80,10 @@ async function refresh() {
     }
     failed.value = true
   } finally {
-    if (!signal.aborted) loading.value = false
+    if (!signal.aborted) {
+      loading.value = false
+      if (!accessLost.value) refreshKey.value++
+    }
   }
 }
 watch(
@@ -89,7 +96,7 @@ watch(
 )
 watch(() => auth.state.member?.id, clear, { flush: 'sync' })
 onScopeDispose(clear)
-watch(filter, () => {
+watch([filter, open], () => {
   expanded.value = undefined
   stopSummary()
 })
@@ -118,161 +125,272 @@ function readSummary() {
 </script>
 
 <template>
-  <section
-    class="panel history"
-    aria-label="오늘의 주문 내역"
-    :aria-busy="loading"
-  >
-    <div class="heading">
-      <div>
-        <h2>오늘의 주문 내역</h2>
-        <p v-if="history" class="muted">
-          <time :datetime="history.date">{{ history.date }}</time> KST · KRX
-        </p>
+  <div class="account-history">
+    <OrderInvestments
+      v-if="refreshKey && !accessLost"
+      :account-id="accountId"
+      :refresh-key="refreshKey"
+    />
+    <section class="history" aria-label="오늘의 주문 내역" :aria-busy="loading">
+      <div class="heading">
+        <h2>
+          <button class="toggle" :aria-expanded="open" @click="open = !open">
+            주문내역 <AppIcon name="ChevronDown" :size="18" />
+          </button>
+        </h2>
+        <button
+          v-if="history?.orders.length"
+          class="icon"
+          aria-label="요약 듣기"
+          title="요약 듣기"
+          :disabled="!rows.length"
+          @click="readSummary"
+        >
+          <AppIcon name="Volume2" :size="18" />
+        </button>
+        <button
+          v-if="!accessLost"
+          class="icon"
+          aria-label="새로고침"
+          title="새로고침"
+          :disabled="loading"
+          @click="refresh"
+        >
+          <AppIcon name="RefreshCw" :size="17" />
+        </button>
       </div>
-      <button
-        v-if="!accessLost"
-        class="button button-secondary button-small"
-        :disabled="loading"
-        @click="refresh"
-      >
-        <AppIcon name="RefreshCw" :size="18" />새로고침
-      </button>
-    </div>
-    <p v-if="loading" role="status">주문 내역을 확인하고 있어요.</p>
-    <template v-else-if="accessLost">
-      <p role="alert">연결된 모의계좌를 다시 확인해 주세요.</p>
-      <button class="button button-secondary" @click="emit('accessLost')">
-        계좌 다시 확인
-      </button>
-    </template>
-    <p v-else-if="failed" role="alert">
-      주문 내역을 불러오지 못했어요. 새로고침해 주세요.
-    </p>
-    <template v-else-if="history">
-      <p v-if="!history.orders.length" role="status">
-        오늘 주문 내역이 없어요.
-      </p>
-      <template v-else>
-        <div class="filters" role="group" aria-label="체결 상태">
-          <button
-            v-for="item in filters"
-            :key="item"
-            class="button button-small"
-            :class="filter === item ? 'button-primary' : 'button-secondary'"
-            :aria-pressed="filter === item"
-            @click="filter = item"
-          >
-            {{ item }}
+      <div v-show="open">
+        <p v-if="loading" role="status">주문 내역을 확인하고 있어요.</p>
+        <template v-else-if="accessLost">
+          <p role="alert">연결된 모의계좌를 다시 확인해 주세요.</p>
+          <button class="button button-secondary" @click="emit('accessLost')">
+            계좌 다시 확인
           </button>
-        </div>
-        <p class="muted">부분 체결은 미체결과 체결 양쪽에 표시돼요.</p>
-        <div class="heading">
-          <strong role="status"
-            >{{ filter }} {{ number(rows.length) }}개 항목</strong
-          >
-          <button
-            class="button button-secondary button-small"
-            :disabled="!rows.length"
-            @click="readSummary"
-          >
-            <AppIcon name="Volume2" :size="18" />요약 듣기
-          </button>
-        </div>
-        <p v-if="!rows.length">해당하는 내역이 없어요.</p>
-        <ul v-else>
-          <li v-for="(row, index) in rows" :key="index">
-            <div class="heading">
-              <h3>
-                {{ findStock(row.symbol)?.name ?? row.symbol }}
-                <span :class="row.side">{{
-                  row.side === 'BUY' ? '매수' : '매도'
-                }}</span>
-              </h3>
-              <strong class="badge">{{ labels[row.status] }}</strong>
+        </template>
+        <p v-else-if="failed" role="alert">
+          주문 내역을 불러오지 못했어요. 새로고침해 주세요.
+        </p>
+        <template v-else-if="history">
+          <div class="toolbar">
+            <div class="filters" role="group" aria-label="체결 상태">
+              <button
+                v-for="item in filters"
+                :key="item"
+                :aria-pressed="filter === item"
+                @click="filter = item"
+              >
+                {{ item }}
+              </button>
             </div>
-            <p>
-              주문 {{ number(row.quantity) }}주 · 체결
-              {{ number(row.filledQuantity) }}주 · 잔량
-              {{ number(row.remainingQuantity) }}주
-            </p>
-            <p v-if="row.status === 'UNCONFIRMED'" class="muted">
-              체결 여부가 불분명해요. 키움 모의투자에서 확인해 주세요.
-            </p>
-            <button
-              class="button button-secondary button-small"
-              :aria-expanded="expanded === index"
-              @click="expanded = expanded === index ? undefined : index"
+            <time :datetime="history.date"
+              >{{ history.date.slice(0, 4) }}년
+              {{ Number(history.date.slice(5, 7)) }}월
+              {{ Number(history.date.slice(8)) }}일</time
             >
-              {{ expanded === index ? '상세 닫기' : '상세 보기' }}
-              <AppIcon name="ChevronDown" :size="18" />
-            </button>
-            <dl v-if="expanded === index" class="detail-list">
-              <div>
-                <dt>주문번호</dt>
-                <dd>{{ row.orderNumber }}</dd>
-              </div>
-              <div>
-                <dt>종목 코드</dt>
-                <dd>{{ row.symbol }}</dd>
-              </div>
-              <div>
-                <dt>주문 단가</dt>
-                <dd>
-                  {{ row.price === 0 ? '시장가' : number(row.price) + '원' }}
-                </dd>
-              </div>
-            </dl>
-          </li>
-        </ul>
-      </template>
-    </template>
-  </section>
+          </div>
+          <p v-if="!history.orders.length" role="status" class="empty">
+            오늘 주문 내역이 없어요.
+          </p>
+          <template v-else>
+            <div class="caption">
+              <strong>{{ history.date.slice(0, 4) }}</strong>
+              <span role="status"
+                >{{ filter }} {{ number(rows.length) }}개 항목</span
+              >
+            </div>
+            <p v-if="!rows.length" class="empty">해당하는 내역이 없어요.</p>
+            <ul v-else>
+              <li v-for="(row, index) in rows" :key="index">
+                <button
+                  class="row"
+                  :aria-expanded="expanded === index"
+                  @click="expanded = expanded === index ? undefined : index"
+                >
+                  <span class="sr-only">{{
+                    expanded === index ? '상세 닫기' : '상세 보기'
+                  }}</span>
+                  <time :datetime="history.date"
+                    >{{ Number(history.date.slice(5, 7)) }}.{{
+                      history.date.slice(8)
+                    }}</time
+                  >
+                  <span>{{ findStock(row.symbol)?.name ?? row.symbol }}</span>
+                  <span class="amount">
+                    {{
+                      row.price === 0
+                        ? '시장가'
+                        : '주당 ' + number(row.price) + '원'
+                    }}
+                    <span :class="row.side"
+                      >{{
+                        row.status === 'PARTIAL'
+                          ? number(row.filledQuantity) + '/'
+                          : ''
+                      }}{{ number(row.quantity) }}주
+                      {{ row.side === 'BUY' ? '매수' : '매도' }}
+                      {{ labels[row.status] }}</span
+                    >
+                  </span>
+                </button>
+                <p v-if="row.status === 'UNCONFIRMED'" class="note">
+                  체결 여부가 불분명해요. 키움 모의투자에서 확인해 주세요.
+                </p>
+                <dl v-if="expanded === index" class="detail-list">
+                  <div>
+                    <dt>주문 수량</dt>
+                    <dd>{{ number(row.quantity) }}주</dd>
+                  </div>
+                  <div>
+                    <dt>체결 수량</dt>
+                    <dd>{{ number(row.filledQuantity) }}주</dd>
+                  </div>
+                  <div>
+                    <dt>잔량</dt>
+                    <dd>{{ number(row.remainingQuantity) }}주</dd>
+                  </div>
+                  <div>
+                    <dt>주문번호</dt>
+                    <dd>{{ row.orderNumber }}</dd>
+                  </div>
+                  <div>
+                    <dt>종목 코드</dt>
+                    <dd>{{ row.symbol }}</dd>
+                  </div>
+                  <div>
+                    <dt>주문 단가</dt>
+                    <dd>
+                      {{
+                        row.price === 0 ? '시장가' : number(row.price) + '원'
+                      }}
+                    </dd>
+                  </div>
+                </dl>
+              </li>
+            </ul>
+          </template>
+        </template>
+      </div>
+    </section>
+  </div>
 </template>
-
 <style scoped>
-.history,
-li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
-  overflow-wrap: anywhere;
+.account-history {
+  max-width: 34rem;
+  margin: auto;
+  font-size: 1rem;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
-.history :is(h2, h3, p, ul, dl) {
+.history {
+  border-top: 1px solid var(--line);
+  padding-top: 5px;
+}
+.history :is(h2, p, ul, dl) {
   margin: 0;
 }
 .heading,
-.filters {
+.toolbar,
+.filters,
+.caption,
+.toggle,
+.icon {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
+}
+.heading h2 {
+  flex: 1;
+  font-size: 1rem;
+}
+.history button {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  min-height: 44px;
+  border-radius: 8px;
+}
+.history .button {
+  padding: 8px 12px;
+  color: var(--brand);
+}
+.toggle {
+  width: 100%;
   justify-content: space-between;
-  gap: 10px;
+  font-weight: 650;
+}
+.toggle :deep(svg),
+.icon,
+.filters,
+.note,
+.caption span,
+.empty {
+  color: var(--muted);
+}
+.toggle[aria-expanded='false'] :deep(svg) {
+  transform: rotate(-90deg);
+}
+.icon {
+  width: 40px;
+  justify-content: center;
+}
+.toolbar,
+.caption {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.toolbar {
+  font-size: 0.9rem;
+}
+.toolbar time {
+  margin-left: auto;
+}
+.filters {
+  flex-wrap: wrap;
 }
 .filters button {
-  flex: 1 1 auto;
+  padding: 0 9px;
+  min-height: 36px;
 }
-.muted {
-  color: var(--muted);
+.filters [aria-pressed='true'],
+.history button:hover {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  color: var(--ink);
+}
+.filters [aria-pressed='true'] {
+  font-weight: 700;
+}
+.caption {
+  margin: 14px 0 4px;
+  font-size: 1.05rem;
+}
+.caption span,
+.amount span,
+.note {
+  font-size: 0.86rem;
 }
 ul {
   list-style: none;
   padding: 0;
 }
-li {
-  border-top: 1px solid var(--line);
-  padding: 18px 0;
-  gap: 10px;
+.history .row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, auto);
+  align-items: center;
+  gap: clamp(6px, 3vw, 18px);
+  width: 100%;
+  text-align: left;
+  font-weight: 550;
+  font-size: 0.96rem;
+  line-height: 1.5;
+  padding: 7px 0;
 }
-li:last-child {
-  padding-bottom: 0;
+.amount {
+  text-align: right;
+  max-width: 10rem;
 }
-li button {
-  justify-self: end;
-}
-button[aria-expanded='true'] :deep(svg) {
-  transform: rotate(180deg);
+.amount span {
+  display: block;
 }
 .BUY {
   color: var(--up);
@@ -284,5 +402,21 @@ button[aria-expanded='true'] :deep(svg) {
   background: var(--soft);
   border-radius: 12px;
   padding: 12px;
+}
+.empty {
+  padding: 36px 0;
+  text-align: center;
+}
+.note {
+  padding-bottom: 10px;
+}
+@media (max-width: 360px) {
+  .history .row {
+    gap: 6px;
+    font-size: 0.9rem;
+  }
+  .amount {
+    max-width: 7.5rem;
+  }
 }
 </style>

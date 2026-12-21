@@ -48,7 +48,7 @@ const clock = new Intl.DateTimeFormat('ko-KR', {
 </script>
 <template>
   <div class="page order-page">
-    <div class="page-heading">
+    <div :class="!symbol && state === 'ready' ? 'sr-only' : 'page-heading'">
       <h1 v-if="submission && symbol">모의주문 제출 기록</h1>
       <h1 v-else-if="symbol">
         {{ findStock(symbol)?.name ?? '종목' }} {{ symbol }}
@@ -179,9 +179,7 @@ const clock = new Intl.DateTimeFormat('ko-KR', {
         :account-id="accountId"
         @access-lost="load"
       />
-      <RouterLink to="/search" class="button button-primary"
-        >종목 살펴보기</RouterLink
-      >
+      <RouterLink to="/search" class="browse">종목 살펴보기</RouterLink>
     </template>
   </div>
 </template>
@@ -196,6 +194,14 @@ const clock = new Intl.DateTimeFormat('ko-KR', {
 }
 .order-info dt {
   overflow-wrap: anywhere;
+}
+.browse {
+  display: block;
+  width: fit-content;
+  margin: 20px auto;
+  padding: 12px;
+  color: var(--brand);
+  font-weight: 600;
 }
 .back-link {
   margin-top: 20px;

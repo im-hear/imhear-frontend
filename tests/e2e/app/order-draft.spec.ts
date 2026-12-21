@@ -23,6 +23,39 @@ const session = {
 const draftId = '30000000-0000-4000-8000-000000000001'
 const base = '/api/v1/accounts/' + account.accountId
 
+function accountSnapshot(operation: string, invested: boolean) {
+  const fetchedAt = '2026-12-21T01:00:00Z'
+  if (operation === 'GET ' + base + '/balance')
+    return {
+      account,
+      fetchedAt,
+      balance: {
+        cashBalance: '210000',
+        totalEvaluation: invested ? '360000' : '210000',
+      },
+    }
+  if (operation === 'GET ' + base + '/holdings')
+    return {
+      account,
+      fetchedAt,
+      holdings: invested
+        ? [
+            {
+              symbol: '035420',
+              name: '네이버',
+              quantity: '2',
+              orderableQuantity: '2',
+              averagePurchasePrice: '70000',
+              currentPrice: '75000',
+              evaluationAmount: '150000',
+              profitLoss: '10000',
+              profitLossRate: '7.14',
+            },
+          ]
+        : [],
+    }
+}
+
 async function openOrder(
   page: Page,
   side: 'BUY' | 'SELL',
@@ -134,6 +167,8 @@ async function openOrder(
         status: 410,
         json: { code: 'ORDER_DRAFT_EXPIRED' },
       })
+    const snapshot = accountSnapshot(operation, false)
+    if (snapshot) return route.fulfill({ json: snapshot })
     unexpected.push(operation)
     return route.abort()
   })
@@ -676,7 +711,7 @@ const historyRows = [
     status: 'UNCONFIRMED',
   },
 ]
-async function historyFixture(page: Page) {
+async function historyFixture(page: Page, invested = true) {
   const unexpected: string[] = []
   let response: unknown = {
     accountId: account.accountId,
@@ -704,6 +739,8 @@ async function historyFixture(page: Page) {
       expect(req.headers().authorization).toBe('Bearer ' + session.accessToken)
       return route.fulfill({ status, json: response })
     }
+    const snapshot = accountSnapshot(operation, invested)
+    if (snapshot) return route.fulfill({ json: snapshot })
     unexpected.push(operation)
     return route.abort()
   })
@@ -726,8 +763,28 @@ test('history shows quantities, distinguishes missing quantity and filters parti
 }) => {
   await page.setViewportSize({ width: 320, height: 844 })
   const { panel, unexpected, calls } = await historyFixture(page)
+  const summary = page.locator('.account-history')
+  await expect(summary).toContainText('원화 예수금')
+  await expect(summary).toContainText('총 평가금액')
+  await expect(summary).toContainText('210,000원')
+  await expect(summary).toContainText('360,000원')
+  const investment = summary.getByRole('button', { name: /내 투자/ })
+  const holding = summary.getByRole('listitem').filter({ hasText: '네이버' })
+  await expect(holding).toContainText('035420 · 2주')
+  await expect(holding).toContainText('150,000원')
+  await expect(holding).toBeVisible()
+  await investment.click()
+  await expect(holding).toBeHidden()
+  await investment.click()
+  await expect(holding).toBeVisible()
+  const toggle = summary.getByRole('button', { name: /주문내역/ })
+  await toggle.click()
+  await expect(panel.getByRole('listitem').first()).toBeHidden()
+  await toggle.click()
   const rows = panel.getByRole('listitem')
+  await expect(rows.first()).toBeVisible()
   await expect(rows).toHaveCount(4)
+  await expect(rows.first()).toContainText('2/5주')
   await expect(rows.first()).toContainText('부분 체결')
   await expect(rows.last()).toContainText('미확정')
   await rows.first().getByRole('button', { name: '상세 보기' }).click()
@@ -751,7 +808,7 @@ test('history shows quantities, distinguishes missing quantity and filters parti
   expect(calls()).toBe(1)
   expect(unexpected).toEqual([])
   const report = await new AxeBuilder({ page })
-    .include('.history')
+    .include('.account-history')
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
     .analyze()
   expect(report.violations.map((v) => v.id)).toEqual([])
@@ -760,7 +817,8 @@ test('history shows quantities, distinguishes missing quantity and filters parti
 test('refresh hides old rows on failure, guards against foreign results and stops on lost access', async ({
   page,
 }) => {
-  const { panel, set, calls, unexpected } = await historyFixture(page)
+  const { panel, set, calls, unexpected } = await historyFixture(page, false)
+  await expect(page.getByText('보유 중인 종목이 없어요.')).toBeVisible()
   const refresh = panel.getByRole('button', { name: '새로고침' })
   set(503, { code: 'PAPER_ACCOUNT_PROVIDER_UNAVAILABLE' })
   await refresh.click()
