@@ -5,6 +5,7 @@ import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { isRestQuote, providerName } from '@/features/stock/api/market.api'
 import { useRoute } from 'vue-router'
 import { findStock } from '@/features/stock/utils/stockCatalog'
+import StockLogo from '@/features/stock/components/StockLogo.vue'
 import { formatWon, formatTime } from '@/utils/format'
 import { useWatchlistStore } from '@/features/watchlist/stores/watchlist'
 import { storeToRefs } from 'pinia'
@@ -206,12 +207,7 @@ function refreshQuote() {
     <section class="panel stock-summary" :aria-busy="loading">
       <div class="section-heading">
         <div class="stock-title">
-          <span
-            class="company-mark"
-            :style="{ backgroundColor: stock.color }"
-            aria-hidden="true"
-            >{{ stock.initial }}</span
-          >
+          <StockLogo :stock="stock" />
           <div>
             <h1>{{ stock.name }}</h1>
             <span class="section-caption"

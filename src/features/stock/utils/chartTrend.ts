@@ -1,12 +1,17 @@
 import { intervals, type PeriodChart } from './periodChart'
-import type { MarketBars, QuoteView } from '@/features/stock/api/market.api'
+import type { QuoteView } from '@/features/stock/api/market.api'
+import type { ChartBars } from '@/features/stock/api/dailyBars'
 import { formatTime, formatWon } from '@/utils/format'
 
-const dateTime = (value: string) =>
-  `${new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: 'long', day: 'numeric' }).format(new Date(value))} ${formatTime(value)}`
+const day = new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'Asia/Seoul',
+  year: 'numeric',
+  month: 'long',
+  day: 'numeric',
+})
 
 export function chartTrend(
-  data: MarketBars | null,
+  data: ChartBars | null,
   name: string,
   period: string,
 ): string {
@@ -17,6 +22,9 @@ export function chartTrend(
   const first = data.bars[0]!,
     last = data.bars.at(-1)!
   const difference = BigInt(last.close) - BigInt(first.open)
+  const dateTime = (value: string) =>
+    day.format(new Date(value)) +
+    (data.source === 'kiwoom-rest-daily' ? '' : ' ' + formatTime(value))
   const direction = difference > 0 ? '상승' : difference < 0 ? '하락' : '보합'
   const gaps = data.bars.some(
     (bar, index) =>

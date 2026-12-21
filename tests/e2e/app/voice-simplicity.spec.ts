@@ -110,7 +110,7 @@ test('voice home retains the original cards and essential routes remain keyboard
   await expect(page.locator('.agent-promo .three-d--agent')).toBeVisible()
   await expect(page.locator('.market-overview')).toBeVisible()
   await expect(
-    page.getByRole('heading', { name: '주요 종목', exact: true }),
+    page.getByRole('heading', { name: '관심종목', exact: true }),
   ).toBeVisible()
   await page
     .locator('.news-panel')
