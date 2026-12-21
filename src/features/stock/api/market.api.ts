@@ -1,6 +1,7 @@
+import { validateChange, type QuoteChange } from '../utils/quoteChange'
 import { requestResponse } from '@/lib/http'
 
-export type MarketQuote = {
+export type MarketQuote = QuoteChange & {
   schemaVersion: 1
   dataset: string
   symbol: string
@@ -18,7 +19,6 @@ export type MarketQuote = {
   sample: boolean
   maxAgeSeconds: number
   policyVersion: string
-  previousClose: string | null
 }
 export type MarketBar = {
   start: string
@@ -50,13 +50,14 @@ export type MarketBars = {
 }
 export type StreamQuote = Omit<
   MarketQuote,
-  'eventId' | 'policyVersion' | 'previousClose' | 'chartAsOf'
-> & {
-  source: 'kiwoom-ticks'
-  asOf: string
-  sourceEventId: string
-  orderKey: string
-}
+  'eventId' | 'policyVersion' | keyof QuoteChange | 'chartAsOf'
+> &
+  Partial<QuoteChange> & {
+    source: 'kiwoom-ticks'
+    asOf: string
+    sourceEventId: string
+    orderKey: string
+  }
 export type QuoteView = MarketQuote | StreamQuote
 export const isRestQuote = (quote: QuoteView) =>
   quote.source.endsWith('-rest-price')
@@ -126,8 +127,21 @@ export async function getQuote(
   symbol: string,
   signal?: AbortSignal,
 ): Promise<MarketQuote> {
+  return readQuote(symbol, '', signal)
+}
+export function getQuoteSnapshot(symbol: string, signal?: AbortSignal) {
+  return readQuote(symbol, '/snapshot', signal)
+}
+async function readQuote(
+  symbol: string,
+  path: '' | '/snapshot',
+  signal?: AbortSignal,
+): Promise<MarketQuote> {
   if (!/^\d{6}$/.test(symbol)) throw new MarketApiError('INVALID_SYMBOL')
-  const n = common(await read(`/api/v1/quotes/${symbol}`, signal), symbol)
+  const n = common(
+    await read(`/api/v1/quotes/${symbol}${path}`, signal),
+    symbol,
+  )
   const validSourceTime = ['kis-rest-price', 'kiwoom-rest-price'].includes(
     String(n.source),
   )
@@ -149,11 +163,11 @@ export async function getQuote(
     n.sample !== (n.status === 'sample') ||
     !Number.isInteger(n.maxAgeSeconds) ||
     Number(n.maxAgeSeconds) <= 0 ||
-    typeof n.policyVersion !== 'string' ||
-    (n.previousClose !== null && !price(n.previousClose))
+    typeof n.policyVersion !== 'string'
   )
     throw invalid()
-  return n as MarketQuote
+  const quote = n as MarketQuote
+  return { ...quote, ...validateChange(quote) }
 }
 export async function getBars(
   symbol: string,
