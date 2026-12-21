@@ -103,11 +103,12 @@ const status = computed(() =>
         :aria-disabled="busy || !online"
         @click="!busy && online && refresh()"
       >
-        새로고침
+        <AppIcon name="RefreshCw" />새로고침
       </button>
     </div>
     <p class="section-caption document-status" role="status" aria-atomic="true">
-      {{ status }}
+      <AppIcon :name="error || !online ? 'CircleAlert' : 'Newspaper'" />
+      <span>{{ status }}</span>
     </p>
     <ul v-if="items.length" class="document-list" :aria-busy="busy">
       <li v-for="item in items" :key="item.id" class="document-row">
@@ -128,8 +129,10 @@ const status = computed(() =>
               rel="noopener noreferrer"
               class="document-original"
             >
-              {{ item.title }} <AppIcon name="ArrowUpRight" :size="17" />
-              <span class="sr-only">원문 · 새 창</span>
+              {{ item.title }}
+              <span class="open-source"
+                >원문 · 새 창 <AppIcon name="ArrowUpRight"
+              /></span>
             </a>
           </h3>
           <template v-if="item.kind === 'news' && item.summary?.trim()">
@@ -175,8 +178,21 @@ const status = computed(() =>
   padding: 8px;
 }
 .document-status {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px;
+  color: var(--ink);
+  background: var(--soft);
+  border-radius: 12px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
   margin: 12px 0 20px;
   line-height: 1.7;
+}
+.document-status svg {
+  flex: none;
+  margin-top: 3px;
 }
 .document-list {
   list-style: none;
@@ -208,6 +224,17 @@ const status = computed(() =>
   padding: 6px 0;
   color: var(--ink);
 }
+.open-source {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  margin-top: 8px;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--focus);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 .document-original:hover {
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -222,7 +249,7 @@ const status = computed(() =>
   margin: 12px 0 4px;
 }
 .document-summary {
-  font-size: 1rem;
+  font-size: 1.125rem;
   line-height: 1.8;
   margin: 0;
 }

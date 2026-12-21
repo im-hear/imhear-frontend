@@ -113,3 +113,47 @@ it('retains sample and refresh-failure warnings for REST results without fabrica
   expect(text).toContain('체결 기준 시각 미제공')
   expect(text).not.toContain('가격 기준')
 })
+
+it.each([
+  ['75000', '73000', '2000', '2.74', 'UP', '이천 원, 2.74퍼센트 상승했습니다.'],
+  [
+    '73000',
+    '75000',
+    '-2000',
+    '-2.67',
+    'DOWN',
+    '이천 원, 2.67퍼센트 하락했습니다.',
+  ],
+  ['75000', '75000', '0', '0.00', 'FLAT', '보합입니다.'],
+  ['99999', '100000', '-1', '0.00', 'DOWN', '일 원, 0.00퍼센트 하락했습니다.'],
+] as const)(
+  'reads %s vs %s with a single direction',
+  (price, previousClose, changeAmount, changeRate, direction, expected) => {
+    const quote: MarketQuote = {
+      ...restQuote,
+      price,
+      previousClose,
+      changeAmount,
+      changeRate,
+      direction,
+      previousCloseDate: '2026-12-09',
+      previousCloseStatus: 'AVAILABLE',
+    }
+    for (const narrate of [compactMarketQuoteNarration, marketQuoteNarration]) {
+      const text = narrate(quote, '삼성전자')
+      expect(text).toContain('전일 대비 ' + expected)
+      expect(text).not.toMatch(/[▲▼%+-]/)
+    }
+  },
+)
+it.each(['MISSING', 'INVALID', 'UNAVAILABLE', 'NOT_APPLICABLE'] as const)(
+  'does not announce a flat price for %s',
+  (previousCloseStatus) => {
+    const text = compactMarketQuoteNarration(
+      { ...restQuote, previousCloseStatus },
+      '삼성전자',
+    )
+    expect(text).toContain('전일 종가')
+    expect(text).not.toMatch(/보합|퍼센트/)
+  },
+)

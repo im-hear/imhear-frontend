@@ -120,8 +120,8 @@ test('offline fallback excludes private paths and unapproved query combinations'
     '/auth/confirm#token=PWA_TEST_PRIVATE',
     '/reset-password?token=PWA_TEST_PRIVATE',
     '/api/v1/account?voice=1',
-    '/oauth2/authorization/google?voice=1',
-    '/login/oauth2/code/google?code=PWA_TEST_PRIVATE',
+    '/oauth2/authorization/legacy?voice=1',
+    '/login/oauth2/code/legacy?code=PWA_TEST_PRIVATE',
     '/webauthn/register?voice=1',
   ]) {
     const denied = await context.newPage()
@@ -167,7 +167,7 @@ test('private GETs, token URLs and failed writes are never cached or replayed', 
       '/api/v1/account',
       '/api/v1/quotes/005930',
       '/api/v1/auth/session',
-      '/oauth2/authorization/google',
+      '/oauth2/authorization/legacy',
       '/webauthn/register',
     ])
       await fetch(path)
@@ -178,7 +178,7 @@ test('private GETs, token URLs and failed writes are never cached or replayed', 
       '/api/v1/account',
       '/api/v1/quotes/005930',
       '/api/v1/auth/session',
-      '/oauth2/authorization/google',
+      '/oauth2/authorization/legacy',
       '/webauthn/register',
       '/auth/confirm#token=PWA_TEST_PRIVATE',
       '/reset-password?token=PWA_TEST_PRIVATE',

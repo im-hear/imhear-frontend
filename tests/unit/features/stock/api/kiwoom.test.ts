@@ -49,34 +49,41 @@ it('rejects a Kiwoom source in a KIS dataset at the REST boundary', async () => 
   respond({ ...restQuote, dataset: 'live-paper' })
   await expect(getQuote('005930')).rejects.toThrow()
 })
-it('reads Kiwoom REST bars with zero volume and integer-string revisions', async () => {
-  const body = {
-    schemaVersion: 1,
-    dataset: tick.dataset,
-    symbol: tick.symbol,
-    start: '2026-12-10T00:00:00Z',
-    end: '2026-12-10T00:01:00Z',
-    intervalMinutes: 1,
-    source: 'kiwoom-rest-minute',
-    sample: false,
-    coverage: 'unknown',
-    bars: [
-      {
-        start: '2026-12-10T00:00:00Z',
-        intervalSeconds: 60,
-        open: '70000',
-        high: '70000',
-        low: '70000',
-        close: '70000',
-        volume: 0,
-        revision: '1796860800000000',
-        observedMinutes: 1,
-        source: 'kiwoom-rest-minute',
-        status: 'provisional',
-        coverage: 'unknown',
-      },
-    ],
-  }
-  respond(body)
-  expect(await getBars(tick.symbol, body.start, body.end, 1)).toEqual(body)
-})
+it.each(['1796860800000000', 'abc12345'.repeat(8)])(
+  'reads zero-volume Kiwoom bars with revision %s',
+  async (revision) => {
+    const body = {
+      schemaVersion: 1,
+      dataset: tick.dataset,
+      symbol: tick.symbol,
+      start: '2026-12-10T00:00:00Z',
+      end: '2026-12-10T00:01:00Z',
+      intervalMinutes: 1,
+      source: 'kiwoom-rest-minute',
+      sample: false,
+      coverage: 'unknown',
+      bars: [
+        {
+          start: '2026-12-10T00:00:00Z',
+          intervalSeconds: 60,
+          open: '70000',
+          high: '70000',
+          low: '70000',
+          close: '70000',
+          volume: 0,
+          revision,
+          observedMinutes: 1,
+          source: 'kiwoom-rest-minute',
+          status: 'provisional',
+          coverage: 'unknown',
+        },
+      ],
+    }
+    respond(body)
+    expect(await getBars(tick.symbol, body.start, body.end, 1)).toEqual(body)
+    respond({ ...body, bars: [{ ...body.bars[0], revision: 'z'.repeat(64) }] })
+    await expect(
+      getBars(tick.symbol, body.start, body.end, 1),
+    ).rejects.toThrow()
+  },
+)

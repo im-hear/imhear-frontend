@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import { stocks } from '@/features/stock/utils/stockCatalog'
+import GuideNote from '@/components/ui/GuideNote.vue'
+import { useMarketBoard } from '@/features/stock/composables/useMarketBoard'
+import { getRanking } from '@/features/stock/api/board'
+import MarketOverview from '@/features/stock/components/MarketOverview.vue'
 import { news } from '@/features/news/constants/sampleNews'
 import AccountConnection from '@/features/portfolio/components/AccountConnection.vue'
 import ModeSwitch from '@/features/accessibility/components/ModeSwitch.vue'
 import ThreeDIcon from '@/components/common/ThreeDIcon.vue'
-import StockList from '@/features/stock/components/StockList.vue'
+import MarketBoard from '@/features/stock/components/MarketBoard.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
+const { data, failed } = useMarketBoard(getRanking, 5000)
 </script>
 <template>
   <div class="home-page page-enter">
@@ -23,101 +27,40 @@ import AppIcon from '@/components/ui/AppIcon.vue'
           </div>
           <ThreeDIcon kind="agent" :size="128"
         /></RouterLink>
-        <section class="panel" aria-labelledby="recent-title">
-          <div class="section-heading">
-            <h2 id="recent-title">주요 종목</h2>
-            <RouterLink to="/search" class="subtle-link"
-              >전체 <AppIcon name="ChevronRight" :size="17"
-            /></RouterLink>
-          </div>
-          <p class="section-caption">
-            Spring 수집 시세 · 종목별 기준 시각 확인
-          </p>
-          <StockList :items="stocks.slice(0, 2)" />
-        </section>
-        <section class="panel market-panel" aria-labelledby="market-title">
-          <div class="section-heading">
-            <h2 id="market-title">지금 살펴볼 종목</h2>
-            <RouterLink
-              to="/search"
-              class="icon-button"
-              aria-label="모든 종목 검색"
-              ><AppIcon name="Search"
-            /></RouterLink>
-          </div>
-          <p class="section-caption">
-            등록된 국내 종목 · 인기·등락 순위가 아니에요
-          </p>
-          <StockList :items="stocks" />
-        </section>
       </div>
       <div class="home-secondary">
-        <section class="panel market-overview" aria-labelledby="overview-title">
-          <div class="section-heading">
-            <h2 id="overview-title">시장 한눈에</h2>
-            <span class="badge">예시</span>
-          </div>
-          <div class="index-row">
-            <div>
-              <span>코스피</span><strong class="numeric">2,482.29</strong
-              ><span class="price-up">상승 +0.84%</span>
-            </div>
-            <svg viewBox="0 0 130 50" aria-hidden="true">
-              <path
-                d="M2 42 13 35 24 37 34 22 44 27 55 16 64 21 74 13 87 19 97 8 110 14 127 4"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2.4"
-              />
-            </svg>
-          </div>
-          <div class="index-row">
-            <div>
-              <span>코스닥</span><strong class="numeric">735.41</strong
-              ><span class="price-down">하락 -0.32%</span>
-            </div>
-            <svg viewBox="0 0 130 50" aria-hidden="true" class="blue-line">
-              <path
-                d="M2 10 12 19 23 12 35 25 46 18 56 33 68 27 80 36 95 29 110 40 127 35"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2.4"
-              />
-            </svg>
-          </div>
-          <p class="fine-print">시장 지수도 디자인용 예시예요.</p>
-        </section>
-        <section class="panel news-panel" aria-labelledby="news-title">
-          <div class="section-heading">
-            <h2 id="news-title">투자 이야기</h2>
-            <RouterLink to="/news" class="subtle-link"
-              >더 보기 <AppIcon name="ChevronRight" :size="17"
-            /></RouterLink>
-          </div>
-          <RouterLink
-            v-for="item in news"
-            :key="item.id"
-            :to="`/news/${item.id}`"
-            class="article-row"
-            ><div>
-              <span class="section-caption"
-                >{{ item.category }} · 교육용 예시</span
-              >
-              <h3>{{ item.title }}</h3>
-              <span class="section-caption">{{ item.minutes }}</span>
-            </div>
-            <span class="article-illustration"
-              ><ThreeDIcon kind="news" :size="68" /></span
-          ></RouterLink>
-        </section>
-        <section class="quiet-note">
-          <AppIcon name="CircleHelp" :size="20" />
-          <p>
-            ImHear는 모의투자 서비스예요.<br />실제 자금이나 계좌를 연결하지
-            않아요.
-          </p>
-        </section>
+        <MarketOverview />
+        <MarketBoard :rows="data" :failed="failed" favorites />
       </div>
+    </div>
+    <MarketBoard :rows="data" :failed="failed" />
+    <div>
+      <section class="panel news-panel" aria-labelledby="news-title">
+        <div class="section-heading">
+          <h2 id="news-title">투자 이야기</h2>
+          <RouterLink to="/news" class="button button-secondary button-small"
+            >뉴스 더 보기 <AppIcon name="ChevronRight" :size="17"
+          /></RouterLink>
+        </div>
+        <RouterLink
+          v-for="item in news"
+          :key="item.id"
+          :to="`/news/${item.id}`"
+          class="article-row"
+          ><div>
+            <span class="section-caption"
+              >{{ item.category }} · 교육용 예시</span
+            >
+            <h3>{{ item.title }}</h3>
+            <span class="section-caption">{{ item.minutes }}</span>
+          </div>
+          <span class="article-illustration"
+            ><ThreeDIcon kind="news" :size="68" /></span
+        ></RouterLink>
+      </section>
+      <GuideNote icon="Wallet" title="모의투자 안내"
+        >실제 자금이나 계좌를 연결하지 않아요.</GuideNote
+      >
     </div>
   </div>
 </template>

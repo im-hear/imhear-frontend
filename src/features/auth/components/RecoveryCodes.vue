@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import GuideNote from '@/components/ui/GuideNote.vue'
 import { useAuthAnnouncement } from '@/features/auth/utils/announce'
 const announceAuth = useAuthAnnouncement()
 const props = defineProps<{ codes: readonly string[] }>()
@@ -36,14 +37,15 @@ function download() {
 </script>
 <template>
   <section class="auth-recovery-codes" aria-label="복구 코드 보관">
-    <p>
-      기기를 잃었을 때 필요한 코드예요.<br />안전한 곳에 저장하고 다른 사람에게
-      공유하지 마세요.
-    </p>
+    <GuideNote id="codes-guide" title="복구 코드 보관 방법" icon="ShieldCheck"
+      >기기를 잃었을 때 필요한 코드예요. 안전한 곳에 저장하고 다른 사람에게
+      공유하지 마세요.</GuideNote
+    >
     <label for="issued-recovery-codes" class="form-field"
       ><span>복구 코드 8개</span
       ><textarea
         id="issued-recovery-codes"
+        aria-describedby="codes-guide"
         readonly
         autocomplete="off"
         spellcheck="false"
@@ -64,3 +66,13 @@ function download() {
     </button>
   </section>
 </template>
+
+<style scoped>
+.auth-code-actions {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+}
+.auth-recovery-codes textarea {
+  font-size: 1.125rem;
+  border-color: var(--control-line);
+}
+</style>

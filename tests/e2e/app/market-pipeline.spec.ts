@@ -130,7 +130,9 @@ test('missing bars are separate from quote success and unsupported history is ex
   )
   await page.getByRole('button', { name: '3개월', exact: true }).click()
   await expect(
-    page.getByRole('heading', { name: '3개월 이력 연결을 준비하고 있어요' }),
+    page.getByRole('heading', {
+      name: '이 시세에서는 장기 차트를 제공하지 않아요.',
+    }),
   ).toBeVisible()
 })
 

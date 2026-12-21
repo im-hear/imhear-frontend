@@ -120,7 +120,11 @@ function createSessionController(state: AuthState) {
     try {
       await refresh()
     } catch (error) {
-      if (current === generation) clearLocal()
+      if (current === generation) {
+        clearLocal()
+        // 세션 복구가 네트워크 오류로 실패했다면 다음 명시적 조회에서 다시 시도한다.
+        restored = unauthorized(error)
+      }
       if (!unauthorized(error)) throw error
     }
   }
@@ -153,6 +157,32 @@ function createSessionController(state: AuthState) {
   return {
     api,
     state: readonly(state),
+    readPrivate,
+    // 쓰기는 명시적인 사용자 요청 한 번만 전송한다. CSRF 대기 중 세션이 바뀌면 중단한다.
+    async writePrivate<T>(
+      write: (
+        token: string,
+        csrf: string,
+        assertCurrent: () => void,
+      ) => Promise<T>,
+    ) {
+      if (!accessToken) throw new AppError('AUTHENTICATION_REQUIRED', 401)
+      const current = generation
+      try {
+        const csrf = await api.csrfToken()
+        requireCurrent(current)
+        if (!csrf.trim()) throw new AppError('INVALID_RESPONSE')
+        const result = await write(accessToken, csrf, () =>
+          requireCurrent(current),
+        )
+        requireCurrent(current)
+        return result
+      } catch (error) {
+        requireCurrent(current)
+        if (unauthorized(error)) clearLocal()
+        throw error
+      }
+    },
     accept,
     clearLocal,
     restore,

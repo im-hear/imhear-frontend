@@ -2,6 +2,7 @@
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import BaseDialog from '@/components/ui/BaseDialog.vue'
 import ThreeDIcon from '@/components/common/ThreeDIcon.vue'
+import GuideNote from '@/components/ui/GuideNote.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import {
   stopAudio,
@@ -180,6 +181,7 @@ onBeforeUnmount(() => {
         v-if="!capturing"
         type="button"
         class="button button-primary"
+        aria-describedby="voice-send-help"
         @click="start"
       >
         <AppIcon name="Mic" />{{
@@ -208,10 +210,13 @@ onBeforeUnmount(() => {
     >
       이 질문으로 검색
     </button>
-    <p class="fine-print">
-      말하는 내용이 텍스트로 입력되고, 확정되면 버튼을 누르지 않아도 바로
-      검색해요. 중지하거나 닫으면 자동 전송하지 않아요. 음성 인식은 브라우저
-      기능을 사용해요.
-    </p></BaseDialog
+    <GuideNote
+      id="voice-send-help"
+      icon="Volume2"
+      title="말이 끝나면 바로 검색해요"
+    >
+      브라우저가 음성을 글로 바꿔요. 인식 중에 중지하거나 창을 닫으면 질문을
+      보내지 않아요.
+    </GuideNote></BaseDialog
   >
 </template>

@@ -2,6 +2,10 @@ import { createApp, nextTick } from 'vue'
 import { createPinia, disposePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { describe, expect, it } from 'vitest'
+import {
+  authSessionKey,
+  createAuthSession,
+} from '@/features/auth/stores/session'
 import App from '@/App.vue'
 import { routes } from '@/app/router/index'
 import { usePreferencesStore } from '@/features/accessibility/stores/preferences'
@@ -35,6 +39,9 @@ describe('application bootstrap', () => {
     const router = createRouter({ history: createMemoryHistory(), routes })
     const app = createApp(App)
     app.use(pinia)
+    const session = createAuthSession(pinia)
+    session.clearLocal()
+    app.provide(authSessionKey, session)
     app.use(router)
     await router.push('/home')
     await router.isReady()

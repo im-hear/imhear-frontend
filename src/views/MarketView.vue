@@ -7,6 +7,12 @@ import { storeToRefs } from 'pinia'
 import StockList from '@/features/stock/components/StockList.vue'
 import ThreeDIcon from '@/components/common/ThreeDIcon.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
+import GuideNote from '@/components/ui/GuideNote.vue'
+const searchInput = ref<HTMLInputElement>()
+function clearQuery() {
+  query.value = ''
+  searchInput.value?.focus()
+}
 const watchlistStore = useWatchlistStore()
 const { watched } = storeToRefs(watchlistStore)
 const route = useRoute()
@@ -36,34 +42,43 @@ const results = computed(() =>
         }}
       </p>
     </div>
-    <label class="search-field"
-      ><AppIcon name="Search" /><span class="sr-only"
-        >종목명 또는 종목 코드</span
-      ><input
+    <div class="search-field">
+      <AppIcon name="Search" />
+      <input
+        ref="searchInput"
         v-model="query"
         type="search"
+        aria-label="종목명 또는 종목 코드"
         placeholder="종목명 또는 종목 코드"
-        autocomplete="off" /><button
+        autocomplete="off"
+      />
+      <button
         v-if="query"
         class="icon-button"
         type="button"
         aria-label="검색어 지우기"
-        @click="query = ''"
+        @click="clearQuery"
       >
-        <AppIcon name="X" :size="18" /></button
-    ></label>
+        <AppIcon name="X" />
+      </button>
+    </div>
     <section class="panel">
       <div class="section-heading">
         <h2>
           {{ query ? '검색 결과' : isWatchlist ? '관심 목록' : '국내 주식' }}
         </h2>
-        <span class="section-caption" role="status"
+        <span class="badge" role="status" aria-atomic="true"
+          ><span class="sr-only"
+            >{{
+              query ? '검색 결과' : isWatchlist ? '관심 종목' : '국내 주식'
+            }} </span
           >{{ results.length }}개</span
         >
       </div>
-      <p class="section-caption">
-        Spring 수집 시세 · 종목별 조회 시각을 확인해주세요.
-      </p>
+      <GuideNote v-if="results.length" title="가격과 함께 시각도 확인하세요">
+        종목마다 시세를 받은 시간이 달라요. 종목을 선택하면 현재가를 소리로 들을
+        수 있어요.
+      </GuideNote>
       <StockList :items="results" watchable />
       <div v-if="!results.length" class="empty-state">
         <ThreeDIcon kind="wallet" :size="112" />
@@ -85,3 +100,12 @@ const results = computed(() =>
     </section>
   </div>
 </template>
+
+<style scoped>
+.search-field input {
+  min-width: 0;
+}
+.search-field button {
+  flex-shrink: 0;
+}
+</style>

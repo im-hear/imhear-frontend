@@ -66,7 +66,7 @@ function endpoint(path: string): string {
 
 export async function requestResponse(
   path: string,
-  init: RequestInit = {},
+  init: RequestInit & { timeoutMs?: number } = {},
 ): Promise<HttpResponse> {
   const url = endpoint(path)
   if (init.signal?.aborted) throw new AppError('REQUEST_CANCELLED')
@@ -76,6 +76,7 @@ export async function requestResponse(
     if (!headers.has('Accept')) headers.set('Accept', 'application/json')
     const response = await client.request<string>({
       url,
+      timeout: init.timeoutMs ?? client.defaults.timeout,
       method: init.method ?? 'GET',
       data: init.body,
       signal: init.signal ?? undefined,
@@ -118,10 +119,14 @@ export async function requestResponse(
 
 export async function request(
   path: string,
-  init: RequestInit = {},
+  init: RequestInit & { timeoutMs?: number } = {},
 ): Promise<unknown> {
   const response = await requestResponse(path, init)
   if (response.status === 202 || response.status === 204) return undefined
+  return readJson(response)
+}
+
+export async function readJson(response: HttpResponse): Promise<unknown> {
   let body: unknown
   try {
     body = await response.json()

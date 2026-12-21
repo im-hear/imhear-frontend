@@ -1,6 +1,16 @@
+import {
+  intervals,
+  validDay,
+  validWindow,
+  type ChartRange,
+  type Interval,
+  type PeriodBar,
+  type PeriodChart,
+} from '../utils/periodChart'
+import { validateChange, type QuoteChange } from '../utils/quoteChange'
 import { requestResponse } from '@/lib/http'
 
-export type MarketQuote = {
+export type MarketQuote = QuoteChange & {
   schemaVersion: 1
   dataset: string
   symbol: string
@@ -18,7 +28,6 @@ export type MarketQuote = {
   sample: boolean
   maxAgeSeconds: number
   policyVersion: string
-  previousClose: string | null
 }
 export type MarketBar = {
   start: string
@@ -50,13 +59,14 @@ export type MarketBars = {
 }
 export type StreamQuote = Omit<
   MarketQuote,
-  'eventId' | 'policyVersion' | 'previousClose' | 'chartAsOf'
-> & {
-  source: 'kiwoom-ticks'
-  asOf: string
-  sourceEventId: string
-  orderKey: string
-}
+  'eventId' | 'policyVersion' | keyof QuoteChange | 'chartAsOf'
+> &
+  Partial<QuoteChange> & {
+    source: 'kiwoom-ticks'
+    asOf: string
+    sourceEventId: string
+    orderKey: string
+  }
 export type QuoteView = MarketQuote | StreamQuote
 export const isRestQuote = (quote: QuoteView) =>
   quote.source.endsWith('-rest-price')
@@ -126,8 +136,21 @@ export async function getQuote(
   symbol: string,
   signal?: AbortSignal,
 ): Promise<MarketQuote> {
+  return readQuote(symbol, '', signal)
+}
+export function getQuoteSnapshot(symbol: string, signal?: AbortSignal) {
+  return readQuote(symbol, '/snapshot', signal)
+}
+async function readQuote(
+  symbol: string,
+  path: '' | '/snapshot',
+  signal?: AbortSignal,
+): Promise<MarketQuote> {
   if (!/^\d{6}$/.test(symbol)) throw new MarketApiError('INVALID_SYMBOL')
-  const n = common(await read(`/api/v1/quotes/${symbol}`, signal), symbol)
+  const n = common(
+    await read(`/api/v1/quotes/${symbol}${path}`, signal),
+    symbol,
+  )
   const validSourceTime = ['kis-rest-price', 'kiwoom-rest-price'].includes(
     String(n.source),
   )
@@ -149,11 +172,11 @@ export async function getQuote(
     n.sample !== (n.status === 'sample') ||
     !Number.isInteger(n.maxAgeSeconds) ||
     Number(n.maxAgeSeconds) <= 0 ||
-    typeof n.policyVersion !== 'string' ||
-    (n.previousClose !== null && !price(n.previousClose))
+    typeof n.policyVersion !== 'string'
   )
     throw invalid()
-  return n as MarketQuote
+  const quote = n as MarketQuote
+  return { ...quote, ...validateChange(quote) }
 }
 export async function getBars(
   symbol: string,
@@ -212,10 +235,13 @@ export async function getBars(
       Number(b.observedMinutes) < 1 ||
       Number(b.observedMinutes) > interval ||
       typeof b.revision !== 'string' ||
-      !(n.source === 'kiwoom-rest-minute'
-        ? /^(0|[1-9]\d{0,18})$/.test(b.revision) &&
+      // Spring aggregates every interval into a digest. Legacy Kiwoom snapshots used a numeric revision.
+      (!/^[a-f0-9]{64}$/.test(b.revision) &&
+        !(
+          n.source === 'kiwoom-rest-minute' &&
+          /^(0|[1-9]\d{0,18})$/.test(b.revision) &&
           BigInt(b.revision) <= 9223372036854775807n
-        : /^[a-f0-9]{64}$/.test(b.revision)) ||
+        )) ||
       b.source !== n.source ||
       b.status !== 'provisional' ||
       b.coverage !== 'unknown'
@@ -266,4 +292,80 @@ export function parseStreamQuote(
   )
     throw invalid()
   return n as StreamQuote
+}
+
+export async function getPeriodChart(
+  symbol: string,
+  dataset: string,
+  interval: Interval,
+  range: ChartRange,
+  signal?: AbortSignal,
+): Promise<PeriodChart> {
+  const { start, end } = range
+  if (
+    !/^\d{6}$/.test(symbol) ||
+    !Object.hasOwn(intervals, interval) ||
+    !validDay(start) ||
+    !validDay(end) ||
+    start > end ||
+    Date.parse(end) - Date.parse(start) >= 3660 * 86400000
+  )
+    throw new MarketApiError('CHART_RANGE_INVALID')
+  if (!/^live-kiwoom-(paper|real)$/.test(dataset))
+    throw new MarketApiError('CHART_SOURCE_DISABLED')
+  const response = await requestResponse(
+    '/api/v1/charts/' +
+      symbol +
+      '?' +
+      new URLSearchParams({ interval, start, end }),
+    { signal },
+  )
+  const body: unknown = await response.json().catch(() => null)
+  if (!response.ok) {
+    if (response.status === 400) throw new MarketApiError('CHART_RANGE_INVALID')
+    if (
+      response.status === 503 &&
+      body &&
+      typeof body === 'object' &&
+      'code' in body &&
+      body.code === 'CHART_SOURCE_DISABLED'
+    )
+      throw new MarketApiError('CHART_SOURCE_DISABLED')
+    throw new MarketApiError('MARKET_UNAVAILABLE')
+  }
+  const n = object(body)
+  if (
+    n.schemaVersion !== 1 ||
+    n.symbol !== symbol ||
+    n.dataset !== dataset ||
+    n.start !== start ||
+    n.end !== end ||
+    n.interval !== interval ||
+    n.source !== 'kiwoom-rest-daily' ||
+    n.coverage !== 'unknown' ||
+    n.adjusted !== false ||
+    n.currency !== 'KRW' ||
+    !Array.isArray(n.bars) ||
+    n.bars.length > 3660
+  )
+    throw invalid()
+  let previous = ''
+  for (const raw of n.bars) {
+    const b = object(raw) as PeriodBar
+    if (
+      !validWindow(b, range, interval) ||
+      b.startDate <= previous ||
+      b.status !== 'provisional' ||
+      typeof b.inProgress !== 'boolean' ||
+      !time(b.fetchedAt) ||
+      ![b.open, b.high, b.low, b.close].every(price) ||
+      Number(b.low) > Math.min(Number(b.open), Number(b.close)) ||
+      Number(b.high) < Math.max(Number(b.open), Number(b.close)) ||
+      !Number.isSafeInteger(b.volume) ||
+      b.volume < 0
+    )
+      throw invalid()
+    previous = b.endDate
+  }
+  return n as PeriodChart
 }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GuideNote from '@/components/ui/GuideNote.vue'
 import ModeSwitch from '@/features/accessibility/components/ModeSwitch.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import FontSizeControl from '@/features/accessibility/components/FontSizeControl.vue'
@@ -94,6 +95,7 @@ const themes = [
           v-if="preferences.mode === 'voice'"
           :value="preferences.speech"
           labelledby="tts-label"
+          aria-describedby="tts-help"
           @change="toggleAudioSetting('speech')"
         />
         <button
@@ -118,6 +120,7 @@ const themes = [
           v-if="preferences.mode === 'voice'"
           :value="preferences.sound"
           labelledby="sound-label"
+          aria-describedby="sound-help"
           @change="toggleAudioSetting('sound')"
         />
         <button
@@ -139,7 +142,7 @@ const themes = [
       <div class="setting-row">
         <div>
           <strong id="agent-key-label">A 키로 에이전트 호출</strong>
-          <p>
+          <p id="agent-key-help">
             음성 모드에서 사용해요. 입력 중이거나 화면읽기를 사용하면 동작하지
             않아요.
           </p>
@@ -147,6 +150,7 @@ const themes = [
         <SettingChoice
           :value="preferences.agentShortcut"
           labelledby="agent-key-label"
+          aria-describedby="agent-key-help"
           @change="updatePreferences({ agentShortcut: $event })"
         />
       </div>
@@ -162,6 +166,7 @@ const themes = [
           v-if="preferences.mode === 'voice'"
           :value="preferences.tripleTap"
           labelledby="triple-tap-label"
+          aria-describedby="triple-tap-help"
           @change="toggleVoiceShortcut"
         />
         <button
@@ -187,11 +192,12 @@ const themes = [
       <div class="setting-row">
         <div>
           <strong id="reader-label">안내 방식</strong>
-          <p>화면읽기를 선택하면 앱의 자동 낭독을 꺼요.</p>
+          <p id="reader-help">화면읽기를 선택하면 앱의 자동 낭독을 꺼요.</p>
         </div>
         <SettingChoice
           :value="preferences.screenReader"
           labelledby="reader-label"
+          aria-describedby="reader-help"
           enabled-label="화면읽기"
           disabled-label="앱 음성"
           @change="changeNarration('screenReader', $event)"
@@ -200,11 +206,18 @@ const themes = [
       <div class="setting-row">
         <div>
           <strong id="focus-speech-label">초점 이동 시 항목 읽기</strong>
-          <p>선택한 항목 이름을 읽어요. 비밀번호는 읽지 않아요.</p>
+          <p id="focus-speech-help">
+            {{
+              preferences.screenReader
+                ? '화면읽기 사용 중에는 앱의 항목 읽기가 꺼져요.'
+                : '선택한 항목 이름을 읽어요. 비밀번호는 읽지 않아요.'
+            }}
+          </p>
         </div>
         <SettingChoice
           :value="preferences.focusSpeech"
           labelledby="focus-speech-label"
+          aria-describedby="focus-speech-help"
           :disabled="preferences.screenReader"
           @change="changeNarration('focusSpeech', $event)"
         />
@@ -224,6 +237,28 @@ const themes = [
         >시작 화면 보기 <AppIcon name="ChevronRight"
       /></RouterLink>
     </section>
-    <p class="fine-print">보기 설정은 이 기기에 저장돼요.</p>
+    <GuideNote title="설정 저장 위치" icon="SlidersHorizontal"
+      >보기 설정은 이 기기에 저장돼요.</GuideNote
+    >
   </div>
 </template>
+<style scoped>
+.setting-row {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.setting-row > div:first-child {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.setting-row p {
+  line-height: 1.65;
+  color: var(--ink);
+}
+.setting-row .switch {
+  margin-inline-start: auto;
+}
+.setting-link + .setting-link {
+  border-top: 1px solid var(--line);
+}
+</style>

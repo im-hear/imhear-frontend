@@ -79,8 +79,15 @@ const timeLabelIndices = computed(() => [
     props.candles.length - 1,
   ]),
 ])
+const daily = computed(() => props.intervalMinutes === 1440)
+const dateLabel = new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'Asia/Seoul',
+  month: 'numeric',
+  day: 'numeric',
+})
 const candleTime = (value: string) =>
-  `${new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' }).format(new Date(value))} ${formatTime(value)}`
+  dateLabel.format(new Date(value)) +
+  (daily.value ? '' : ' ' + formatTime(value))
 let selectedReading:
   { mode: 'brief' | 'detail'; active: () => boolean } | undefined
 function choose(index: number, continueReading = false) {
@@ -195,8 +202,8 @@ watch(
   <div class="price-chart">
     <div class="chart-toolbar">
       <span class="section-caption"
-        >{{ sample ? '예시' : '수집 시세' }} · {{ intervalMinutes }}분 간격 ·
-        잠정 집계</span
+        >{{ sample ? '예시' : '수집 시세' }} ·
+        {{ daily ? '일봉' : intervalMinutes + '분 간격' }} · 잠정 집계</span
       >
       <div
         v-if="visualVisible"
@@ -218,7 +225,9 @@ watch(
       :aria-pressed="visualRequested"
       @click="visualRequested = !visualRequested"
     >
-      {{ visualRequested ? '차트 그림 숨기기' : '차트 그림 보기' }}
+      <AppIcon name="ChartNoAxesCombined" />{{
+        visualRequested ? '차트 그림 숨기기' : '차트 그림 보기'
+      }}
     </button>
     <div v-if="visualVisible" class="chart-frame">
       <svg
@@ -309,6 +318,7 @@ watch(
     <label class="chart-range-label"
       >선택 봉 탐색<input
         type="range"
+        aria-describedby="candle-explore-help"
         min="0"
         :max="candles.length - 1"
         :value="selected"
@@ -321,6 +331,9 @@ watch(
         @pointerup="stopAudio"
         @pointercancel="stopAudio"
     /></label>
+    <p id="candle-explore-help">
+      좌우 방향키나 아래의 이전 봉·다음 봉 버튼으로 시점을 바꿀 수 있어요.
+    </p>
     <div v-if="current" class="selected-candle">
       <div class="section-heading">
         <strong>{{ candleTime(current.time) }}</strong><span
@@ -351,33 +364,38 @@ watch(
         </div>
       </dl>
     </div>
-    <div class="chart-controls" data-preserve-reading>
+    <div
+      class="chart-controls"
+      role="group"
+      aria-label="선택한 봉 탐색과 읽기"
+      data-preserve-reading
+    >
       <button
         class="button button-secondary"
         :disabled="selected <= 0"
         @click="choose(selected - 1, true)"
       >
-        <AppIcon name="ArrowLeft" :size="17" />이전 봉</button
+        <AppIcon name="ArrowLeft" />이전 봉</button
       ><button
         class="button button-secondary"
         :disabled="selected >= candles.length - 1"
         @click="choose(selected + 1, true)"
       >
-        다음 봉<AppIcon name="ArrowRight" :size="17" /></button
+        다음 봉<AppIcon name="ArrowRight" /></button
       ><button class="button button-secondary" @click="readSelected('brief')">
-        <AppIcon name="Volume2" :size="17" />선택 시점 읽기</button
+        <AppIcon name="Volume2" />선택 시점 읽기</button
       ><button class="button button-secondary" @click="readSelected('detail')">
-        <AppIcon name="Volume2" :size="17" />상세 읽기</button
+        <AppIcon name="Volume2" />상세 읽기</button
       ><button
         class="button button-secondary"
         :aria-pressed="preferences.sound"
         @click="toggleChartSound"
       >
-        <AppIcon name="Volume2" :size="17" />{{
+        <AppIcon name="Volume2" />{{
           preferences.sound ? '차트 소리 끄기' : '차트 소리 켜기'
         }}</button
       ><button class="button button-secondary" @click="stopAudioWithFeedback">
-        <AppIcon name="Square" :size="16" />소리 중지
+        <AppIcon name="Square" />소리 중지
       </button>
     </div>
     <button
@@ -386,7 +404,7 @@ watch(
       aria-controls="chart-data"
       @click="table = !table"
     >
-      차트 데이터 표 <AppIcon name="ChevronDown" :size="18" />
+      차트 데이터 표 <AppIcon name="ChevronDown" />
     </button>
     <div
       v-if="table"
@@ -405,12 +423,13 @@ watch(
             sample ? '예시' : '수집 시세'
           }}
           {{
-            intervalMinutes
-          }}분봉 · 잠정 집계
+            daily ? '일봉' : intervalMinutes + '분봉'
+          }}
+          · 잠정 집계
         </caption>
         <thead>
           <tr>
-            <th scope="col">기준 시각</th>
+            <th scope="col">{{ daily ? '거래일' : '기준 시각' }}</th>
             <th scope="col">시가</th>
             <th scope="col">고가</th>
             <th scope="col">저가</th>
@@ -432,3 +451,48 @@ watch(
     </div>
   </div>
 </template>
+
+<style scoped>
+.price-chart > .chart-controls {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.price-chart > .chart-controls .button {
+  min-height: 54px;
+  font-size: 1.125rem;
+  overflow-wrap: anywhere;
+}
+.price-chart > .chart-controls svg {
+  flex: none;
+}
+.chart-range-label {
+  font-size: 1.125rem;
+  font-weight: 650;
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+#candle-explore-help {
+  line-height: 1.6;
+  margin-top: 0;
+}
+.selected-candle .quote-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+}
+.selected-candle dd {
+  font-size: 1.125rem;
+  overflow-wrap: anywhere;
+}
+.disclosure-button {
+  padding: 12px;
+  background: var(--soft);
+  border: 1px solid var(--control-line);
+  border-radius: 12px;
+}
+.disclosure-button[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+@media (max-width: 26rem) {
+  .price-chart > .chart-controls .button:nth-child(n + 3) {
+    grid-column: 1/-1;
+  }
+}
+</style>

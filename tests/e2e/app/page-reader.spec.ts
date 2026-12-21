@@ -134,7 +134,13 @@ test('header captions stay on one row and equal mode buttons share a row with he
     expect(sizes.every((size) => size.width >= 48 && size.height >= 48)).toBe(
       true,
     )
-    for (const caption of ['프로필', '검색', '알림', '전체읽기', '소리중지']) {
+    for (const caption of [
+      '프로필',
+      '검색',
+      '알림',
+      '전체 읽기',
+      '소리 중지',
+    ]) {
       await expect(header.getByText(caption, { exact: true })).toBeVisible()
     }
     const centers = await header.evaluate((element) =>
@@ -189,8 +195,14 @@ test('mode buttons keep equal widths at 200 percent text size on home and settin
       )
       expect(bounds).toHaveLength(3)
       expect(Math.abs(bounds[0]!.width - bounds[1]!.width)).toBeLessThan(1)
-      expect(bounds[0]!.top).toBe(bounds[1]!.top)
-      expect(bounds[1]!.top).toBe(bounds[2]!.top)
+      if (width < 530) {
+        expect(bounds[0]!.width).toBeGreaterThan(width * 0.65)
+        expect(bounds[1]!.top).toBeGreaterThanOrEqual(bounds[0]!.top + 48)
+        expect(bounds[2]!.top).toBeGreaterThanOrEqual(bounds[1]!.top + 48)
+      } else {
+        expect(bounds[0]!.top).toBe(bounds[1]!.top)
+        expect(bounds[1]!.top).toBe(bounds[2]!.top)
+      }
       expect(bounds[2]!.width).toBeGreaterThanOrEqual(48)
       expect(bounds[2]!.right).toBeLessThanOrEqual(width)
     }

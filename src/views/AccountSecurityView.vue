@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onBeforeUnmount, ref } from 'vue'
+import GuideNote from '@/components/ui/GuideNote.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import RecoveryCodes from '@/features/auth/components/RecoveryCodes.vue'
 import AuthNotice from '@/features/auth/components/AuthNotice.vue'
@@ -12,6 +13,7 @@ const auth = useAuthSession(),
   busy = ref(false),
   loading = ref(true),
   error = ref(''),
+  missing = ref(false),
   password = ref(''),
   codes = ref<string[]>([]),
   title = ref<HTMLElement>()
@@ -37,7 +39,8 @@ onBeforeUnmount(() => {
 })
 async function enroll() {
   if (busy.value) return
-  if (!password.value) {
+  missing.value = !password.value
+  if (missing.value) {
     error.value = authFailure(new AppError('PASSWORD_REAUTHENTICATION_FAILED'))
     await nextTick()
     document.getElementById('security-password')?.focus()
@@ -89,6 +92,7 @@ async function regenerate() {
     </div>
     <AuthNotice
       v-if="error"
+      id="security-error"
       kind="error"
       title="다시 확인해 주세요"
       :message="error"
@@ -114,11 +118,17 @@ async function regenerate() {
           message="간편인증을 사용할 준비가 됐어요."
         />
         <form v-else novalidate :aria-busy="busy" @submit.prevent="enroll">
-          <p class="fine-print">계좌·주문을 이용하기 전에 등록하세요.</p>
+          <p id="security-hint">
+            <strong>계좌·주문을 이용하기 전에 등록하세요.</strong>
+          </p>
           <PasswordField
             id="security-password"
             v-model="password"
             label="현재 비밀번호"
+            :invalid="missing && !password"
+            :described-by="
+              missing && !password ? 'security-error' : 'security-hint'
+            "
             :disabled="busy"
           />
           <button
@@ -139,15 +149,21 @@ async function regenerate() {
         class="auth-security-card"
       >
         <details>
-          <summary>기기를 잃었을 때 대비하기 <small>(선택)</small></summary>
+          <summary>기기를 잃었을 때 대비하기 <span>(선택)</span></summary>
           <p>
             복구 코드는 기기 분실 때 간편인증을 다시 등록하는 예비 수단이에요.
             일반 로그인에는 필요 없어요.
           </p>
-          <p class="fine-print">발급하면 이전 코드와 로그인 연결은 종료돼요.</p>
+          <GuideNote
+            id="regenerate-warning"
+            icon="CircleAlert"
+            title="발급 전 확인"
+            >발급하면 이전 코드와 로그인 연결은 종료돼요.</GuideNote
+          >
           <button
             class="button button-secondary full-width"
             :disabled="busy"
+            aria-describedby="regenerate-warning"
             @click="regenerate"
           >
             복구 코드 새로 발급
@@ -169,3 +185,15 @@ async function regenerate() {
     >
   </div>
 </template>
+<style scoped>
+.auth-security-card summary {
+  cursor: pointer;
+  min-height: 48px;
+  padding: 12px 0;
+  font-weight: 700;
+  font-size: 1.125rem;
+}
+.auth-security-card details > * + * {
+  margin-top: 16px;
+}
+</style>

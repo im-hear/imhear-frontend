@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import ThreeDIcon from '@/components/common/ThreeDIcon.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
-import SocialLoginButtons from '@/features/auth/components/SocialLoginButtons.vue'
 import AuthNotice from '@/features/auth/components/AuthNotice.vue'
 import PasswordField from '@/features/auth/components/PasswordField.vue'
 import { useAuthSession } from '@/features/auth/stores/session'
@@ -15,6 +15,7 @@ const auth = useAuthSession(),
   password = ref(''),
   busy = ref(false),
   error = ref(''),
+  missing = ref(false),
   emailField = ref<HTMLInputElement>()
 let alive = true
 onBeforeUnmount(() => {
@@ -24,7 +25,9 @@ onBeforeUnmount(() => {
 async function login(device = false) {
   if (busy.value) return
   error.value = ''
+  missing.value = false
   if (!device && (!email.value.trim() || !password.value)) {
+    missing.value = true
     error.value = authFailure(new AppError('LOGIN_INPUT_REQUIRED'))
     await nextTick()
     ;(!email.value.trim()
@@ -47,23 +50,42 @@ async function login(device = false) {
     if (alive) busy.value = false
   }
 }
-function unavailable(message: string) {
-  error.value = message
-}
 </script>
 <template>
   <div class="auth-portal">
-    <div class="page-heading">
-      <h1>로그인</h1>
-      <p>이메일로 시작하고, 간편인증은 선택하세요.</p>
+    <div class="page-heading login-heading">
+      <div>
+        <h1>로그인</h1>
+        <p>패스키가 없으면 이메일과 비밀번호로 로그인하세요.</p>
+      </div>
+      <ThreeDIcon kind="chart" :size="112" />
     </div>
     <AuthNotice
       v-if="error"
+      id="login-error"
       kind="error"
       title="다시 확인해 주세요"
       :message="error"
     />
-    <form novalidate :aria-busy="busy" @submit.prevent="login()">
+    <button
+      class="button button-primary full-width"
+      :disabled="busy"
+      type="button"
+      aria-describedby="passkey-hint"
+      @click="login(true)"
+    >
+      <AppIcon name="ShieldCheck" />패스키로 로그인
+    </button>
+    <p id="passkey-hint" class="auth-device-hint">
+      등록한 기기의 얼굴·지문·PIN·패턴으로 인증해요.
+    </p>
+    <form
+      aria-labelledby="login-by-email"
+      novalidate
+      :aria-busy="busy"
+      @submit.prevent="login()"
+    >
+      <h2 id="login-by-email"><AppIcon name="Mail" />이메일로 로그인</h2>
       <label for="login-email" class="form-field"
         ><span>이메일</span
         ><input
@@ -77,13 +99,25 @@ function unavailable(message: string) {
           required
           :disabled="busy"
           placeholder="name@example.com"
+          :aria-invalid="missing && !email.trim()"
+          :aria-describedby="
+            missing && !email.trim() ? 'login-error' : undefined
+          "
       /></label>
-      <PasswordField id="login-password" v-model="password" :disabled="busy" />
+      <PasswordField
+        id="login-password"
+        v-model="password"
+        :disabled="busy"
+        :invalid="missing && !password"
+        :described-by="missing && !password ? 'login-error' : undefined"
+      />
       <div class="auth-forgot">
-        <RouterLink to="/recover">비밀번호 찾기</RouterLink>
+        <RouterLink to="/recover" class="text-button"
+          ><AppIcon name="CircleHelp" />비밀번호 찾기</RouterLink
+        >
       </div>
       <button
-        class="button button-primary full-width"
+        class="button button-secondary full-width"
         :disabled="busy"
         type="submit"
       >
@@ -91,19 +125,34 @@ function unavailable(message: string) {
         }}<AppIcon name="ArrowRight" :size="20" />
       </button>
     </form>
-    <button
-      class="button button-secondary full-width"
-      :disabled="busy"
-      @click="login(true)"
+    <RouterLink to="/recover/passkey" class="text-button full-width"
+      ><AppIcon name="ShieldCheck" />복구 코드로 패스키 재설정</RouterLink
     >
-      <AppIcon name="ShieldCheck" />패스키로 로그인
-    </button>
-    <p class="fine-print auth-device-hint">
-      등록한 기기의 얼굴·지문·PIN·패턴으로 인증해요.
-    </p>
     <RouterLink to="/signup" class="text-button full-width"
-      >이메일로 회원가입</RouterLink
+      ><AppIcon name="Mail" />이메일로 회원가입</RouterLink
     >
-    <SocialLoginButtons @unavailable="unavailable" />
   </div>
 </template>
+<style scoped>
+.auth-device-hint {
+  color: var(--ink);
+  font-size: 1.125rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+#login-by-email {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 1.5rem 0 0;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--control-line);
+  font-size: 1.25rem;
+}
+.auth-forgot .text-button {
+  min-height: 48px;
+}
+.auth-portal > .text-button {
+  margin-top: 12px;
+}
+</style>

@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import GuideNote from '@/components/ui/GuideNote.vue'
+
 import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { isRestQuote, providerName } from '@/features/stock/api/market.api'
 import { useRoute } from 'vue-router'
 import { findStock } from '@/features/stock/utils/stockCatalog'
+import StockLogo from '@/features/stock/components/StockLogo.vue'
 import { formatWon, formatTime } from '@/utils/format'
 import { useWatchlistStore } from '@/features/watchlist/stores/watchlist'
 import { storeToRefs } from 'pinia'
@@ -16,9 +19,18 @@ import {
 } from '@/features/accessibility/stores/audio'
 import { usePreferencesStore } from '@/features/accessibility/stores/preferences'
 import { useToastStore } from '@/stores/toast'
-import { chartTrend, livePriceChange } from '@/features/stock/utils/chartTrend'
+import PeriodChart from '@/features/stock/components/PeriodChart.vue'
+import { intervals, type Interval } from '@/features/stock/utils/periodChart'
+import {
+  historyTrend,
+  chartTrend,
+  livePriceChange,
+} from '@/features/stock/utils/chartTrend'
 import { useStockMarket } from '@/features/stock/composables/useStockMarket'
-import { compactMarketQuoteNarration } from '@/features/stock/utils/quote'
+import {
+  compactMarketQuoteNarration,
+  describeChange,
+} from '@/features/stock/utils/quote'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import PriceChart from '@/features/stock/components/PriceChart.vue'
 import DocumentFeed from '@/features/news/components/DocumentFeed.vue'
@@ -45,6 +57,9 @@ const {
   quote,
   chart,
   period,
+  history,
+  interval,
+  retryHistory,
   loading,
   refreshing,
   error,
@@ -56,8 +71,13 @@ const {
 } = useStockMarket(symbol)
 const tab = ref('차트')
 const documentKind = ref<DocumentKind>('news')
+const change = computed(() =>
+  quote.value ? describeChange(quote.value) : null,
+)
 const trend = computed(() =>
-  chartTrend(chart.value, stock.value.name, period.value),
+  period.value === '3개월'
+    ? historyTrend(history.value, stock.value.name)
+    : chartTrend(chart.value, stock.value.name, period.value),
 )
 function readTrend() {
   speak(trend.value, {
@@ -77,6 +97,14 @@ async function toggleLiveSound() {
       { title: '시세 변화음 켜짐', icon: 'Volume2' },
     )
 }
+const canDraft = computed(
+  () =>
+    !error.value &&
+    !loading.value &&
+    quote.value?.symbol === symbol.value &&
+    !quote.value.sample &&
+    quote.value.status === 'fresh',
+)
 watch(quote, (next, previous) => {
   if (next && !error.value && preferences.sound && liveSoundArmed.value)
     void playTone(livePriceChange(previous, next), true)
@@ -148,6 +176,19 @@ function readQuote() {
     message: `${stock.value.name}의 시세와 기준 시각을 읽고 있어요.`,
   })
 }
+function selectTab(item: string) {
+  stopAudio()
+  tab.value = item
+}
+function chooseInterval(value: Interval) {
+  stopAudio()
+  interval.value = value
+}
+function retryChart() {
+  stopAudio()
+  if (period.value === '3개월' && quote.value) retryHistory()
+  else void refresh(true)
+}
 function selectPeriod(value: string) {
   stopAudio()
   period.value = value
@@ -166,12 +207,7 @@ function refreshQuote() {
     <section class="panel stock-summary" :aria-busy="loading">
       <div class="section-heading">
         <div class="stock-title">
-          <span
-            class="company-mark"
-            :style="{ backgroundColor: stock.color }"
-            aria-hidden="true"
-            >{{ stock.initial }}</span
-          >
+          <StockLogo :stock="stock" />
           <div>
             <h1>{{ stock.name }}</h1>
             <span class="section-caption"
@@ -191,9 +227,28 @@ function refreshQuote() {
       </div>
       <template v-if="quote">
         <p class="stock-price numeric">{{ formatWon(quote.price) }}</p>
-        <p class="section-caption">
-          전일 대비 등락 정보는 아직 연결되지 않았어요.
-        </p>
+        <template v-if="change?.direction">
+          <p
+            class="stock-change numeric"
+            :class="{
+              'price-up': change.direction === 'UP',
+              'price-down': change.direction === 'DOWN',
+            }"
+          >
+            <span aria-hidden="true"
+              >전일 대비 {{ change.arrow }} {{ change.label }}
+              {{ change.amount }} ({{ change.rate }})</span
+            >
+            <span class="sr-only">{{ change.spoken }}</span>
+          </p>
+          <p class="section-caption quote-reference">
+            전일 종가 {{ change.close }}
+            <span
+              ><time :datetime="change.date">{{ change.date }}</time> 기준</span
+            >
+          </p>
+        </template>
+        <p v-else class="section-caption">{{ change?.spoken }}</p>
         <p class="section-caption" data-testid="quote-source-time">
           {{
             quote.sample
@@ -211,27 +266,27 @@ function refreshQuote() {
           loading ? '시세를 확인하고 있어요…' : '확인할 수 있는 시세가 없어요'
         }}
       </p>
-      <div class="quote-actions">
+      <div class="quote-actions" role="group" aria-label="현재가와 소리 조작">
         <button
-          class="text-button"
+          class="button button-secondary"
           :aria-pressed="liveSoundArmed"
           @click="toggleLiveSound"
         >
-          <AppIcon name="Volume2" :size="19" />시세 변화음
+          <AppIcon name="AudioLines" />시세 변화음
           {{ liveSoundArmed ? '켜짐' : '시작' }}
         </button>
-        <button class="text-button" @click="readQuote">
-          <AppIcon name="Volume2" :size="19" />현재가 읽기
+        <button class="button button-secondary" @click="readQuote">
+          <AppIcon name="Volume2" />현재가 읽기
         </button>
-        <button class="text-button" @click="stopAudioWithFeedback">
-          소리 중지
+        <button class="button button-secondary" @click="stopAudioWithFeedback">
+          <AppIcon name="Square" />소리 중지
         </button>
         <button
-          class="text-button"
+          class="button button-secondary"
           :disabled="refreshing"
           @click="refreshQuote"
         >
-          <AppIcon name="RefreshCw" :size="18" />{{
+          <AppIcon name="RefreshCw" />{{
             refreshing ? '확인 중' : '시세 다시 확인'
           }}
         </button>
@@ -256,7 +311,7 @@ function refreshQuote() {
           class="text-button"
           @click="retryStream"
         >
-          실시간 다시 연결
+          <AppIcon name="RefreshCw" />실시간 다시 연결
         </button>
       </div>
     </section>
@@ -285,7 +340,7 @@ function refreshQuote() {
           v-for="item in ['차트', '종목 정보', '뉴스·공시']"
           :key="item"
           :aria-pressed="tab === item"
-          @click="tab = item"
+          @click="selectTab(item)"
         >
           {{ item }}
         </button>
@@ -305,20 +360,33 @@ function refreshQuote() {
             {{ item }}
           </button>
         </div>
-        <p v-if="period !== '3개월'" class="section-caption">
+        <template v-if="period === '3개월'">
+          <div class="filter-tabs" role="group" aria-label="봉 단위">
+            <button
+              v-for="(title, unit) in intervals"
+              :key="unit"
+              :aria-pressed="interval === unit"
+              @click="chooseInterval(unit)"
+            >
+              {{ title }}
+            </button>
+          </div>
+          <GuideNote title="차트 기준">
+            키움 비수정주가 · 한국 시간 기준 잠정 집계예요. 빈 구간은 휴장과
+            수집 누락을 구분할 수 없어요.
+          </GuideNote>
+        </template>
+        <GuideNote v-else title="차트 기준">
           {{
             period === '1주'
               ? '마지막 시세 기준 최근 7일 · 60분 간격'
               : '마지막 시세 기준 최근 24시간 · 1분 간격'
           }}
           · 수집된 구간만 표시해요.
-        </p>
-        <p
-          v-if="chart?.source.endsWith('-rest-minute')"
-          class="section-caption"
-        >
-          분봉과 현재가의 기준 시각이 다를 수 있어요.
-        </p>
+          <span v-if="chart?.source.endsWith('-rest-minute')"
+            >분봉과 현재가의 기준 시각이 다를 수 있어요.</span
+          >
+        </GuideNote>
         <section class="status-notice" aria-labelledby="trend-title">
           <AppIcon name="ChartNoAxesCombined" />
           <div>
@@ -334,15 +402,21 @@ function refreshQuote() {
             </p>
             <button
               class="text-button"
-              :disabled="chartLoading || loading || !!chartError"
+              :disabled="chartLoading || loading || !quote || !!chartError"
               @click="readTrend"
             >
               <AppIcon name="Volume2" :size="19" />경향 읽기
             </button>
           </div>
         </section>
+        <PeriodChart
+          v-if="period === '3개월' && history?.bars.length"
+          :key="symbol + interval"
+          :data="history"
+          :name="stock.name"
+        />
         <PriceChart
-          v-if="candles.length && chart && period !== '3개월'"
+          v-else-if="candles.length && chart && period !== '3개월'"
           :key="`${symbol}:${period}`"
           :stock="stock"
           :candles="candles"
@@ -358,35 +432,32 @@ function refreshQuote() {
           "
           :interval-minutes="chart.intervalMinutes"
         />
-        <div
-          v-else
-          class="empty-state"
-          :role="chartError ? 'status' : undefined"
-        >
+        <div v-else class="empty-state" role="status">
           <AppIcon name="ChartNoAxesCombined" :size="42" />
           <h2>
             {{
-              period === '3개월'
-                ? '3개월 이력 연결을 준비하고 있어요'
-                : chartLoading || loading
-                  ? '차트를 준비하고 있어요'
-                  : chartError || '해당 기간에 수집된 분봉이 없어요'
+              chartLoading || loading
+                ? '차트를 준비하고 있어요'
+                : chartError ||
+                  (!quote
+                    ? '시세를 확인한 후 차트를 조회할 수 있어요'
+                    : period === '3개월'
+                      ? '해당 기간에 수집된 ' +
+                        intervals[interval] +
+                        '이 없어요'
+                      : '해당 기간에 수집된 분봉이 없어요')
             }}
           </h2>
-          <p>
-            {{
-              period === '3개월'
-                ? '과거 일봉과 실시간 분봉은 아직 연결되지 않았어요.'
-                : '수집되지 않은 구간을 가상의 봉으로 채우지 않아요.'
-            }}
+          <p v-if="!chartLoading && !loading && !chartError">
+            수집되지 않은 구간을 가상의 봉으로 채우지 않아요.
           </p>
           <button
-            v-if="chartError"
+            v-if="chartError || (!quote && !loading)"
             class="text-button"
-            :disabled="refreshing"
-            @click="refreshQuote"
+            :disabled="refreshing && !quote"
+            @click="retryChart"
           >
-            차트 다시 확인
+            <AppIcon name="RefreshCw" />차트 다시 확인
           </button>
         </div>
       </template>
@@ -446,10 +517,28 @@ function refreshQuote() {
     </section>
     <section class="order-entry panel">
       <div>
-        <strong>모의계좌 · 미연결</strong>
-        <p>계좌 연결 후 주문할 수 있어요.</p>
+        <h2><AppIcon name="Wallet" />키움 모의계좌 · 주문 초안</h2>
+        <p>
+          {{
+            canDraft
+              ? '주문 한도를 조회하고 초안을 만들 수 있어요.'
+              : '최신 시세가 확인되면 초안을 만들 수 있어요.'
+          }}
+        </p>
       </div>
-      <div class="button-row">
+      <div v-if="canDraft" class="button-row">
+        <RouterLink
+          :to="'/order/' + symbol + '?side=sell'"
+          class="button button-secondary"
+          >모의 매도</RouterLink
+        >
+        <RouterLink
+          :to="'/order/' + symbol + '?side=buy'"
+          class="button button-primary"
+          >모의 매수</RouterLink
+        >
+      </div>
+      <div v-else class="button-row">
         <button class="button button-secondary" disabled>모의 매도</button
         ><button class="button button-primary" disabled>모의 매수</button>
       </div>
@@ -462,3 +551,34 @@ function refreshQuote() {
     >
   </div>
 </template>
+
+<style scoped>
+.quote-actions {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+}
+.quote-actions .button {
+  padding: 12px 8px;
+  min-height: 56px;
+  overflow-wrap: anywhere;
+}
+.quote-actions .button[aria-pressed='true'] {
+  background: var(--brand);
+  color: white;
+}
+.quote-actions svg,
+.order-entry svg {
+  flex: none;
+}
+.order-entry > div:first-child p {
+  font-size: 1.125rem;
+  color: var(--ink);
+}
+.order-entry h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.25rem;
+}
+</style>
