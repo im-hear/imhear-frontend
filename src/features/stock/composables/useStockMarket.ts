@@ -1,3 +1,4 @@
+import { usePeriodChart } from './usePeriodChart'
 import { computed, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
 import {
   getQuote,
@@ -31,6 +32,7 @@ export function useStockMarket(symbol: Ref<string>) {
     loading = ref(true),
     refreshing = ref(false),
     error = ref('')
+  const historyState = usePeriodChart(quote, period)
   const chartLoading = ref(false),
     chartError = ref('')
   const connection = ref<StreamState | 'idle'>('idle')
@@ -282,8 +284,9 @@ export function useStockMarket(symbol: Ref<string>) {
   const poll = () => {
     if (document.visibilityState !== 'visible') return
     now.value = Date.now()
-    if (latest?.source.startsWith('kiwoom-')) void refreshBars()
-    else void refresh()
+    if (latest?.source.startsWith('kiwoom-')) {
+      if (period.value !== '3개월') void refreshBars()
+    } else void refresh()
   }
   const polling = setInterval(poll, 5000)
   document.addEventListener('visibilitychange', poll)
@@ -308,8 +311,17 @@ export function useStockMarket(symbol: Ref<string>) {
     loading,
     refreshing,
     error,
-    chartLoading,
-    chartError,
+    history: historyState.history,
+    interval: historyState.interval,
+    retryHistory: historyState.retryHistory,
+    chartLoading: computed(() =>
+      period.value === '3개월'
+        ? historyState.pending.value
+        : chartLoading.value,
+    ),
+    chartError: computed(() =>
+      period.value === '3개월' ? historyState.failure.value : chartError.value,
+    ),
     connection,
     refresh,
     reconnect,
