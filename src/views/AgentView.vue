@@ -37,6 +37,14 @@ const suggested = [
   '삼성전자 뉴스 살펴보기',
   '삼성전자 모의 매수하기',
 ]
+const toolStatus = {
+  running: '진행 중',
+  done: '조회 완료',
+  stopped: '중지됨',
+  unavailable: '연결 필요',
+  linked: '바로가기',
+  clarify: '입력 필요',
+}
 function newConversation() {
   reset()
   stopAudio()
@@ -127,9 +135,9 @@ onBeforeUnmount(() => {
             ><AppIcon name="ArrowUpRight" :size="18" />
           </button>
         </div>
-        <GuideNote title="현재가를 물어보세요" icon="Volume2"
-          >AI 분석과 뉴스는 아직 지원하지 않아요. 모의주문은 초안에서 조건을
-          확인하고 패스키로 승인해 주세요.</GuideNote
+        <GuideNote title="종목 이름이나 6자리 코드를 알려주세요" icon="Volume2"
+          >현재가를 조회하거나 뉴스와 공시 목록을 열 수 있어요. 모의주문은
+          초안에서 조건을 확인하고 패스키로 승인해 주세요.</GuideNote
         >
       </div>
       <article v-for="message in messages" :key="message.id" class="chat-turn">
@@ -157,24 +165,18 @@ onBeforeUnmount(() => {
                   :name="
                     tool.state === 'running'
                       ? 'LoaderCircle'
-                      : tool.state === 'done'
-                        ? 'Check'
-                        : tool.state === 'stopped'
-                          ? 'Square'
-                          : 'CircleAlert'
+                      : tool.state === 'linked'
+                        ? 'Newspaper'
+                        : tool.state === 'done'
+                          ? 'Check'
+                          : tool.state === 'stopped'
+                            ? 'Square'
+                            : 'CircleAlert'
                   "
                   :class="{ spinning: tool.state === 'running' }"
                   :size="18"
                 /><strong>{{ tool.title }}</strong
-                ><span class="tool-status">{{
-                  tool.state === 'running'
-                    ? '진행 중'
-                    : tool.state === 'done'
-                      ? '조회 완료'
-                      : tool.state === 'stopped'
-                        ? '중지됨'
-                        : '연결 필요'
-                }}</span>
+                ><span class="tool-status">{{ toolStatus[tool.state] }}</span>
               </component>
               <p>{{ tool.detail }}</p>
               <span class="section-caption">{{
@@ -184,10 +186,13 @@ onBeforeUnmount(() => {
           </div>
           <p v-if="message.answer" class="answer-text">{{ message.answer }}</p>
           <RouterLink
-            v-if="message.link"
-            :to="message.link.to"
+            v-for="link in [message.link, message.disclosureLink].filter(
+              (link) => link !== undefined,
+            )"
+            :key="link.to"
+            :to="link.to"
             class="result-link"
-            >{{ message.link.label }}<AppIcon name="ArrowUpRight" :size="18"
+            >{{ link.label }}<AppIcon name="ArrowUpRight" :size="18"
           /></RouterLink>
           <div v-if="message.answer" class="answer-controls">
             <button

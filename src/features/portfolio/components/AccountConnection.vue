@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import AccountTime from './AccountTime.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
+import ThreeDIcon from '@/components/common/ThreeDIcon.vue'
 import { usePortfolio } from '../composables/usePortfolio'
 import { formatDecimal } from '../utils/formatDecimal'
 defineProps<{ heading?: 'h1' | 'h2' }>()
@@ -62,7 +63,9 @@ const labels = {
       v-else-if="state === 'passkey'"
       to="/security"
       class="button button-secondary account-action"
-      >간편인증 설정<AppIcon name="ChevronRight" :size="18"
+      ><ThreeDIcon kind="passkey" :size="28" />간편인증 설정<AppIcon
+        name="ChevronRight"
+        :size="18"
     /></RouterLink>
     <div v-else class="actions">
       <RouterLink

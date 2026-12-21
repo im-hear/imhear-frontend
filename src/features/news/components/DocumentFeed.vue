@@ -3,6 +3,7 @@ import { computed, toRef, ref, watch } from 'vue'
 import { useDocuments } from '@/features/news/composables/useDocuments'
 import type { DocumentKind } from '@/features/news/api/documents.api'
 import { findStock } from '@/features/stock/utils/stockCatalog'
+import DocumentReader from './DocumentReader.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 const props = defineProps<{ symbol: string; kind: DocumentKind }>()
 const {
@@ -97,6 +98,7 @@ const status = computed(() =>
   >
     <div class="section-heading document-heading">
       <h2>{{ company }} {{ typeLabel }}</h2>
+      <DocumentReader :items="items" :heading="company + ' ' + typeLabel" />
       <button
         type="button"
         class="text-button"
@@ -109,6 +111,10 @@ const status = computed(() =>
     <p class="section-caption document-status" role="status" aria-atomic="true">
       <AppIcon :name="error || !online ? 'CircleAlert' : 'Newspaper'" />
       <span>{{ status }}</span>
+    </p>
+    <p v-if="kind === 'news' && items.length" class="section-caption">
+      네이버 검색 결과에는 기업명이 본문에만 나오거나 관련성이 낮은 기사도
+      포함될 수 있어요.
     </p>
     <ul v-if="items.length" class="document-list" :aria-busy="busy">
       <li v-for="item in items" :key="item.id" class="document-row">

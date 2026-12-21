@@ -114,10 +114,10 @@ test('voice home retains the original cards and essential routes remain keyboard
   ).toBeVisible()
   await page
     .locator('.news-panel')
-    .getByRole('link', { name: '더 보기' })
+    .getByRole('link', { name: '뉴스 더 보기' })
     .focus()
   await page.keyboard.press('Enter')
-  await expect(page).toHaveURL(/\/news$/)
+  await expect(page).toHaveURL(/\/news\?symbol=005930&type=news$/)
   await expect(
     page.getByRole('heading', { name: '뉴스·공시', exact: true }),
   ).toBeVisible()

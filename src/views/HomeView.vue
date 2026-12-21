@@ -3,7 +3,7 @@ import GuideNote from '@/components/ui/GuideNote.vue'
 import { useMarketBoard } from '@/features/stock/composables/useMarketBoard'
 import { getRanking } from '@/features/stock/api/board'
 import MarketOverview from '@/features/stock/components/MarketOverview.vue'
-import { news } from '@/features/news/constants/sampleNews'
+import HomeDocuments from '@/features/news/components/HomeDocuments.vue'
 import AccountConnection from '@/features/portfolio/components/AccountConnection.vue'
 import ModeSwitch from '@/features/accessibility/components/ModeSwitch.vue'
 import ThreeDIcon from '@/components/common/ThreeDIcon.vue'
@@ -35,29 +35,7 @@ const { data, failed } = useMarketBoard(getRanking, 5000)
     </div>
     <MarketBoard :rows="data" :failed="failed" />
     <div>
-      <section class="panel news-panel" aria-labelledby="news-title">
-        <div class="section-heading">
-          <h2 id="news-title">투자 이야기</h2>
-          <RouterLink to="/news" class="button button-secondary button-small"
-            >뉴스 더 보기 <AppIcon name="ChevronRight" :size="17"
-          /></RouterLink>
-        </div>
-        <RouterLink
-          v-for="item in news"
-          :key="item.id"
-          :to="`/news/${item.id}`"
-          class="article-row"
-          ><div>
-            <span class="section-caption"
-              >{{ item.category }} · 교육용 예시</span
-            >
-            <h3>{{ item.title }}</h3>
-            <span class="section-caption">{{ item.minutes }}</span>
-          </div>
-          <span class="article-illustration"
-            ><ThreeDIcon kind="news" :size="68" /></span
-        ></RouterLink>
-      </section>
+      <HomeDocuments />
       <GuideNote icon="Wallet" title="모의투자 안내"
         >실제 자금이나 계좌를 연결하지 않아요.</GuideNote
       >

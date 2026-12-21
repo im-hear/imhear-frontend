@@ -254,19 +254,20 @@ export async function getDocuments(
   symbol: string,
   cursor: string | null = null,
   signal?: AbortSignal,
+  limit: 3 | 20 | 100 = 20,
 ): Promise<DocumentPage> {
   if (
     !/^[0-9A-Z]{6}$/.test(symbol) ||
     (cursor !== null && !/^[A-Za-z0-9_-]{1,512}$/.test(cursor))
   )
     throw new DocumentApiError('INVALID_DOCUMENT_QUERY')
-  const params = new URLSearchParams({ symbol, limit: '20' })
+  const params = new URLSearchParams({ symbol, limit: String(limit) })
   if (cursor !== null) params.set('cursor', cursor)
   return parseDocumentPage(
     await readDocumentJson('/api/v1/' + kind + '?' + params.toString(), signal),
     kind,
     symbol,
-    20,
+    limit,
   )
 }
 

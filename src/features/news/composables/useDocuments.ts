@@ -6,7 +6,11 @@ import {
   type DocumentKind,
 } from '@/features/news/api/documents.api'
 
-export function useDocuments(symbol: Ref<string>, kind: Ref<DocumentKind>) {
+export function useDocuments(
+  symbol: Ref<string>,
+  kind: Ref<DocumentKind>,
+  limit: 3 | 20 | 100 = 20,
+) {
   const items = shallowRef<DocumentItem[]>([]),
     error = ref(''),
     loading = ref(false),
@@ -73,7 +77,13 @@ export function useDocuments(symbol: Ref<string>, kind: Ref<DocumentKind>) {
       error.value = '조회 시간이 초과됐어요. 다시 시도해주세요.'
     }, 10000)
     try {
-      const result = await getDocuments(type, code, cursor, request.signal)
+      const result = await getDocuments(
+        type,
+        code,
+        cursor,
+        request.signal,
+        limit,
+      )
       if (!active()) return
       if (
         result.nextCursor &&

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onBeforeUnmount, ref } from 'vue'
 import GuideNote from '@/components/ui/GuideNote.vue'
+import ThreeDIcon from '@/components/common/ThreeDIcon.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import RecoveryCodes from '@/features/auth/components/RecoveryCodes.vue'
 import AuthNotice from '@/features/auth/components/AuthNotice.vue'
@@ -106,7 +107,14 @@ async function regenerate() {
         aria-labelledby="device-auth-title"
       >
         <div class="section-heading">
-          <h2 id="device-auth-title">간편인증</h2>
+          <h2 id="device-auth-title">
+            <ThreeDIcon
+              v-if="auth.state.security.passkeyRegistered"
+              kind="passkey"
+              :size="32"
+            />
+            간편인증
+          </h2>
           <span class="badge">{{
             auth.state.security.passkeyRegistered ? '등록됨' : '선택 설정'
           }}</span>
@@ -136,8 +144,8 @@ async function regenerate() {
             class="button button-primary full-width"
             :disabled="busy"
           >
-            {{ busy ? '기기 인증을 기다리고 있어요' : '간편인증 등록'
-            }}<AppIcon name="ShieldCheck" />
+            <ThreeDIcon kind="passkey" :size="30" />
+            {{ busy ? '기기 인증을 기다리고 있어요' : '간편인증 등록' }}
           </button>
         </form>
       </section>
@@ -166,7 +174,7 @@ async function regenerate() {
             aria-describedby="regenerate-warning"
             @click="regenerate"
           >
-            복구 코드 새로 발급
+            <ThreeDIcon kind="passkey" :size="28" />복구 코드 새로 발급
           </button>
         </details>
       </section>
@@ -186,6 +194,11 @@ async function regenerate() {
   </div>
 </template>
 <style scoped>
+#device-auth-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .auth-security-card summary {
   cursor: pointer;
   min-height: 48px;

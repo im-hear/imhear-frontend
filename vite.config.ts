@@ -74,7 +74,7 @@ export default defineConfig(({ command, mode }) => {
           navigateFallbackAllowlist: [
             /^[^?]*$/,
             /^\/agent\?voice=1$/,
-            /^\/news\?symbol=[0-9A-Z]{6}(?:&type=(?:news|disclosures|stories))?$/,
+            /^\/news\?symbol=[0-9A-Z]{6}(?:&type=(?:news|disclosures))?$/,
           ],
           navigateFallbackDenylist: [
             /^\/api(?:\/|$)/,
