@@ -96,7 +96,7 @@ export function createConversation() {
     if (trade) {
       tool.state = 'unavailable'
       tool.detail = '주문 실행 없음 · 서버 연결 필요'
-      target.answer = `${name} 주문 서버는 연결되지 않았어요. 주문을 실행하지 않았어요. 초안 화면에서 종목과 수량을 살펴볼 수 있지만, 계좌 권한과 직접 승인 없이 체결할 수 없어요.`
+      target.answer = `${name} 주문을 실행하지 않았어요. 초안 화면에서 모의계좌의 주문 가능 금액과 수량을 직접 확인해 주세요.`
       target.link = {
         label: '주문 초안 살펴보기',
         to: `/order/${symbol}?side=${/매도/.test(question) ? 'sell' : 'buy'}`,
