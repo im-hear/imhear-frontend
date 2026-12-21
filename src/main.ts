@@ -4,7 +4,6 @@ import App from '@/App.vue'
 import '@/assets/styles/main.css'
 import { registerSW } from 'virtual:pwa-register'
 import { usePwaStore } from '@/stores/pwa'
-import { stopAudio } from '@/features/accessibility/stores/audio'
 import {
   createAuthSession,
   authSessionKey,
@@ -20,7 +19,6 @@ void import('@/app/router/index').then(({ router }) => {
   const pwa = usePwaStore(pinia)
   app.onUnmount(pwa.start(registerSW))
   app.onUnmount(() => {
-    stopAudio()
     session.dispose()
     disposePinia(pinia)
   })

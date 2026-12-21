@@ -78,6 +78,7 @@ tests/                     # 아래 테스트 배치 기준 참조
 - 인증은 `createAuthSession(pinia)`가 같은 앱의 인증 UI store와 비공개 컨트롤러를 결합하고 기존 `useAuthSession()` 주입 인터페이스를 유지한다. Access Token·비밀번호·일회 인증·WebAuthn 응답·갱신 Promise는 `$state`뿐 아니라 action 인수와 devtools 기록에서도 제외한다. `accept(tokens)`·비밀번호 로그인 같은 민감 메서드를 Pinia action으로 노출하지 않는다.
 - PWA의 설치 Event·SW 갱신 함수, 토스트의 초점 복귀 DOM, 오디오 Context/노드와 AbortController는 비공개 런타임에 둔다. `markRaw()`는 프록시 제어, `skipHydrate()`는 hydration 제어이며 직렬화/비밀값 노출을 막는 기능이 아니다.
 - 페이지 수명 대화와 요청 취소를 무조건 앱 공유 store로 바꾸지 않는다. 오디오는 한 브라우저의 TTS/효과음/STT를 조정하는 실행 컨트롤러이며 앱 종료·중지 시 명시적으로 정리한다. 수명이 다른 상태를 하나의 전역 store로 합치지 않는다.
+- 오디오 알림 바인딩은 `App.vue`의 scope가 소유한다. 바인딩 교체·현재 바인딩 해제에서 이전 작업을 무효화하고, 이전 cleanup은 새 바인딩을 건드리지 않는다. handler 함수의 동일성으로 바인딩 수명을 판정하지 않는다. 작업 시작 시 알림 소유자를 캡처하고 성공/실패·TTS 콜백과 콜백 이후 상태 변경도 소유권·sequence를 확인한다. 앱 부트스트랩에서 전역 오디오를 중복 중지하지 않는다.
 - module-level mutable singleton을 새로 늘리지 않는다. 유지하는 singleton은 소유자·초기화·사용자 전환·dispose 정책을 명시한다. 계좌/대화가 사용자 간 섞이지 않게 한다.
 - `lib/http.ts`는 기존 공통 fetch transport·AppError를 제공한다. feature API의 기존 응답 검증·전용 오류·취소/timeout 처리는 보존한다. 구조 정리를 이유로 시세·뉴스의 요청을 일괄 교체하거나 오류를 하나로 합치지 않는다. 컴포넌트에 fetch·증권사 SDK·토큰 처리를 추가하지 않는다.
 - Access Token은 메모리, Refresh는 HttpOnly 쿠키다. 세션 갱신·CSRF·로그아웃·이메일 verificationId 계약은 [인증 계약](../passkey-auth.md)을 따른다. 민감 상태를 localStorage/PWA cache에 저장하지 않는다.
