@@ -20,6 +20,25 @@ http://127.0.0.1:5173 에 접속합니다. Spring을 연결하지 않으면 종�
 개발 서버의 `/api/`는 기본 http://127.0.0.1:8080 으로 전달합니다. 다른 주소는 셸의 MARKET_API_TARGET으로 지정합니다(VITE_*가 아닌 서버 전용 설정).
 `.env.example`은 템플릿이며, Vite의 `VITE_*` 변수는 브라우저에 공개되므로 비밀값을 넣지 않습니다.
 
+## Vercel 배포와 API 연결
+
+브라우저는 배포 주소의 `/api/v1/...`을 호출합니다. [vercel.json](vercel.json)은 이 경로를 EC2 Nginx의 `https://13.125.117.165/api/v1/...`로 전달하고 API 응답에 `Cache-Control: private, no-store`를 설정합니다. 서버 주소를 변경할 때는 HTTPS 인증서와 rewrite 목적지를 함께 확인합니다. `MARKET_API_TARGET`은 로컬 개발 서버에만 적용됩니다.
+
+- Preview와 Production은 같은 백엔드를 사용합니다. 신뢰할 수 있는 Preview에서만 검증하고 백엔드의 허용 Origin과 패스키 RP ID를 임의로 확장하지 않습니다. 공개 API 범위는 Nginx에서 관리합니다.
+- 새 Vue 경로는 SPA rewrite에도 추가하고 `npm test -- tests/unit/vercel.test.ts`로 확인합니다. `/assets`는 자산 화면이며 `/assets/...`는 정적 파일 경로입니다.
+
+배포 후 아래 주소를 검증할 배포 주소로 바꿔 실행합니다. 본문과 쿠키는 출력하지 않습니다.
+
+```sh
+site=https://imhear-frontend.vercel.app
+for path in /api/v1/auth/csrf /api/v1/quotes/005930 /api/v1/unknown /stocks/005930 /assets; do
+  curl -sS -o /dev/null -w "$path %{http_code} %{content_type}\\n" "$site$path"
+done
+```
+
+CSRF는 200 JSON, 미등록 API는 404, 두 화면은 200 HTML이어야 합니다. 시세가 503 JSON이면 EC2 직접 응답과 비교하고 `MARKET_UNAVAILABLE`이면 시세 저장소와 수집 설정을 확인합니다. 이는 시세 조회 성공으로 집계하지 않습니다.
+브라우저에서도 새로고침 후 정적 파일 로드, API 캐시 금지, 세션 쿠키 유지와 CSRF 검증을 확인합니다. 시세 스트림을 활성화한 환경에서는 SSE 이벤트 수신과 연결 종료 후 재연결까지 확인합니다.
+
 ## HTTP 요청
 
 인증·시세·뉴스·공시 REST는 Axios 1.22.0(MIT)을 사용합니다. 공통 설정은 `src/lib/http.ts`에 있고, 기능별 응답 파서와 오류는 각 feature API가 관리합니다. fetch adapter로 same-origin 쿠키·no-store·리다이렉트 거부를 유지하며 기본 요청 제한은 15초입니다. 페이지의 AbortSignal 취소와 SSE EventSource도 유지합니다.
@@ -183,7 +202,7 @@ docker compose down
 Docker Desktop이 필요합니다. 포트 5173에서 정적 빌드 결과를 확인합니다.
 Nginx는 SPA 새로고침을 지원하고 시세·뉴스·공시 API 경로는 BACKEND_UPSTREAM(기본 host.docker.internal:8080)으로 전달합니다. Docker DNS로 요청 시 해석하므로 백엔드보다 먼저 시작할 수 있습니다. 없는 정적 파일과 미지원 API 경로는 404이며 API 실패를 SPA 문서로 대체하지 않습니다.
 일반 PR은 설치·ESLint·서식·단위·타입/빌드를 검사합니다. 인증·권한·배포 변경에는 실제 Docker 인증 검사를 추가하고, 전체 Playwright/axe·PWA는 main/develop 통합 또는 수동 실행에서 확인합니다.
-이미지 빌드 중 `nginx -t`로 설정을 검사합니다. 배포는 구성하지 않습니다.
+이미지 빌드 중 `nginx -t`로 설정을 검사합니다. 이 CI 작업은 Docker 이미지를 배포하지 않습니다.
 
 ## 협업
 
