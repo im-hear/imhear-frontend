@@ -90,8 +90,10 @@ tests/                     # 아래 테스트 배치 기준 참조
 
 - Axios 인스턴스는 `lib/http.ts` 안에서만 생성·사용한다. 브라우저의 redirect 거부를 보존하기 위해 fetch adapter를 명시한다. 요청은 같은 출처의 `/api/`로 한정하고 same-origin 쿠키·no-store·15초 제한·AbortSignal을 적용한다. SSE는 EventSource가 연결·재연결을 소유한다.
 - `requestResponse`는 HTTP status·headers·JSON 읽기를 제공하고 feature가 성공 스키마와 실패 코드를 해석한다. 인증의 `request`는 기존 AppError 계약을 유지한다. AxiosError/config/request/response 자체를 반환하거나 로그에 기록하지 않는다.
+- 헤더 수신 뒤에는 본문 단절·timeout·취소에서도 요청별 status를 보존한다. 하나의 비공개 fetch decorator가 요청별 콜백으로 status를 먼저 확보하고 실제 fetch 전에는 해당 콜백 옵션을 제거한다. Axios text adapter가 본문 읽기와 제한 시간·취소·정리를 소유한다. 요청마다 새 env.fetch를 생성하거나 전역 status를 사용하지 않는다. 빈 202/204의 브라우저 동작도 검사한다. 인증은 명시적 취소를 401 갱신 대상으로 취급하지 않는다.
 - Access Token을 Axios defaults·전역 interceptor·Pinia에 보관하지 않는다. 요청별 Authorization과 CSRF 헤더는 인증 API가 설정한다. single-flight refresh·사용자 세대·로그아웃은 인증 컨트롤러가 계속 소유한다. interceptor 기반 자동 갱신·재전송과 자동 쓰기 재시도를 추가하지 않는다.
 - transport 테스트는 Axios를 통째로 mock하지 않고 실제 adapter가 만든 요청과 응답을 검사한다. 취소·timeout·리다이렉트·잘못된 JSON·오류 원문 비노출과 기존 기능별 계약을 검증하고, 실제 쿠키/프록시는 Docker 인증 흐름에서 확인한다.
+- 401 헤더 후 본문 실패는 transport 상태 보존뿐 아니라 실제 인증 세션의 갱신 1회·회원 재조회·갱신 401 시 초기화까지 검사한다. 동시 요청의 status 격리와 로그아웃 후 늦은 실패도 포함한다. Node HTTP 서버에서 헤더를 실제 전송한 뒤 본문을 끊거나 지연하는 브라우저 회귀를 기존 앱 CI에 둔다.
 
 ## 테스트 배치와 변경 검증
 

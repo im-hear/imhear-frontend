@@ -10,6 +10,21 @@ export class AppError extends Error {
     this.name = 'AppError'
   }
 }
+type ObservedFetchOptions = RequestInit & {
+  onResponseHeaders?: (status: number) => void
+}
+
+// Keep one adapter environment; each request owns its observer, not a global status.
+async function fetchWithStatus(
+  input: URL | Request | string,
+  init?: RequestInit,
+): Promise<Response> {
+  const { onResponseHeaders, ...options } = (init ?? {}) as ObservedFetchOptions
+  const response = await fetch(input, options)
+  onResponseHeaders?.(response.status)
+  return response
+}
+
 // Keep browser redirect/cache policy: XHR cannot reject redirects before following them.
 const client = axios.create({
   adapter: 'fetch',
@@ -18,6 +33,7 @@ const client = axios.create({
   transformResponse: [(body: unknown) => body],
   validateStatus: () => true,
   withXSRFToken: false,
+  env: { fetch: fetchWithStatus },
   fetchOptions: { cache: 'no-store', redirect: 'error' },
 })
 
@@ -54,6 +70,7 @@ export async function requestResponse(
 ): Promise<HttpResponse> {
   const url = endpoint(path)
   if (init.signal?.aborted) throw new AppError('REQUEST_CANCELLED')
+  let status: number | undefined
   try {
     const headers = new Headers(init.headers)
     if (!headers.has('Accept')) headers.set('Accept', 'application/json')
@@ -63,6 +80,11 @@ export async function requestResponse(
       data: init.body,
       signal: init.signal ?? undefined,
       headers: Object.fromEntries(headers.entries()),
+      fetchOptions: {
+        onResponseHeaders: (received: number) => {
+          status = received
+        },
+      },
     })
     const body = response.data
     const responseHeaders = new Headers()
@@ -83,12 +105,13 @@ export async function requestResponse(
   } catch (error) {
     if (error instanceof AppError) throw error
     if (init.signal?.aborted || axios.isCancel(error))
-      throw new AppError('REQUEST_CANCELLED')
+      throw new AppError('REQUEST_CANCELLED', status)
     if (
       axios.isAxiosError(error) &&
       (error.code === 'ETIMEDOUT' || error.code === 'ECONNABORTED')
     )
-      throw new AppError('REQUEST_TIMEOUT')
+      throw new AppError('REQUEST_TIMEOUT', status)
+    if (status !== undefined) throw new AppError('INVALID_RESPONSE', status)
     throw new AppError('NETWORK_ERROR')
   }
 }

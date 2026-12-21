@@ -1,5 +1,22 @@
 import { expect, test } from './fixtures'
 
+for (const status of [202, 204]) {
+  test(`Axios accepts an empty ${status} response in the browser`, async ({
+    page,
+  }) => {
+    await page.route('**/api/v1/axios-empty', (route) =>
+      route.fulfill({ status }),
+    )
+    await page.goto('/')
+    const result = await page.evaluate(async () => {
+      const modulePath = '/src/lib/http.ts'
+      const { request } = await import(modulePath)
+      return (await request('/api/v1/axios-empty')) === undefined
+    })
+    expect(result).toBe(true)
+  })
+}
+
 test('Axios refuses redirects before forwarding authenticated writes', async ({
   page,
 }) => {

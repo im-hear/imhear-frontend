@@ -35,6 +35,7 @@ describe('Axios HTTP boundary through its real fetch adapter', () => {
         }),
       ).toEqual({ accepted: true })
       const wire = fetcher.mock.calls[0]?.[0] as Request
+      expect(fetcher.mock.calls[0]?.[1]).not.toHaveProperty('onResponseHeaders')
       expect(wire.url).toBe(
         window.location.origin + '/api/v1/example?symbol=005930',
       )
@@ -222,7 +223,69 @@ describe('Axios HTTP boundary through its real fetch adapter', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  it('keeps its deadline active while a response body is stalled after headers', async () => {
+  it.each([200, 401, 403, 503])(
+    'preserves received status %s when its response body exceeds the deadline',
+    async (status) => {
+      vi.useFakeTimers()
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((input: Request) =>
+          Promise.resolve(
+            new Response(
+              new ReadableStream({
+                start(controller) {
+                  controller.enqueue(new TextEncoder().encode('{"partial":'))
+                  input.signal.addEventListener(
+                    'abort',
+                    () => controller.error(input.signal.reason),
+                    { once: true },
+                  )
+                },
+              }),
+              { status, headers: { 'Content-Type': 'application/json' } },
+            ),
+          ),
+        ),
+      )
+      const pending = request('/api/v1/example').catch(
+        (error: unknown) => error,
+      )
+      await vi.advanceTimersByTimeAsync(15000)
+      const failure = await pending
+      expect(failure).toBeInstanceOf(AppError)
+      expect(failure).toMatchObject({ code: 'REQUEST_TIMEOUT', status })
+      expect(vi.getTimerCount()).toBe(0)
+    },
+  )
+
+  it.each([401, 403, 503])(
+    'preserves status %s after a truncated response without leaking its contents',
+    async (status) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(
+          new Response(
+            new ReadableStream({
+              start(controller) {
+                controller.error(new TypeError('sensitive-provider-detail'))
+              },
+            }),
+            { status },
+          ),
+        ),
+      )
+      const failure = await request('/api/v1/example', {
+        headers: { Authorization: 'Bearer sensitive-token' },
+      }).catch((error: unknown) => error)
+      expect(failure).toBeInstanceOf(AppError)
+      expect(failure).toMatchObject({ code: 'INVALID_RESPONSE', status })
+      expect(JSON.stringify(failure)).not.toMatch(
+        /sensitive|config|request|response|cause/,
+      )
+    },
+  )
+
+  it('keeps cancellation distinct after receiving unauthorized headers and releases the deadline', async () => {
     vi.useFakeTimers()
     vi.stubGlobal(
       'fetch',
@@ -231,7 +294,6 @@ describe('Axios HTTP boundary through its real fetch adapter', () => {
           new Response(
             new ReadableStream({
               start(controller) {
-                controller.enqueue(new TextEncoder().encode('{"partial":'))
                 input.signal.addEventListener(
                   'abort',
                   () => controller.error(input.signal.reason),
@@ -239,17 +301,71 @@ describe('Axios HTTP boundary through its real fetch adapter', () => {
                 )
               },
             }),
-            { headers: { 'Content-Type': 'application/json' } },
+            { status: 401 },
           ),
         ),
       ),
     )
-    const pending = request('/api/v1/example')
+    const controller = new AbortController()
+    const pending = request('/api/v1/example', { signal: controller.signal })
     const result = expect(pending).rejects.toMatchObject({
-      code: 'REQUEST_TIMEOUT',
+      code: 'REQUEST_CANCELLED',
+      status: 401,
     })
-    await vi.advanceTimersByTimeAsync(15000)
+    await vi.advanceTimersByTimeAsync(0)
+    controller.abort()
     await result
     expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it.each([202, 204])(
+    'cleans the deadline for an empty %s response',
+    async (status) => {
+      vi.useFakeTimers()
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(new Response(null, { status })),
+      )
+      expect(await request('/api/v1/empty')).toBeUndefined()
+      expect(vi.getTimerCount()).toBe(0)
+    },
+  )
+
+  it('does not reuse another requests received status for a pre-header network failure', async () => {
+    let failBody!: () => void
+    let received!: () => void
+    const headers = new Promise<void>((resolve) => {
+      received = resolve
+    })
+    const fetcher = vi
+      .fn()
+      .mockImplementationOnce(() => {
+        const response = new Response(
+          new ReadableStream({
+            start(controller) {
+              failBody = () =>
+                controller.error(new TypeError('body disconnected'))
+            },
+          }),
+          { status: 401 },
+        )
+        received()
+        return Promise.resolve(response)
+      })
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    vi.stubGlobal('fetch', fetcher)
+    const first = request('/api/v1/first')
+    const rejected = expect(first).rejects.toMatchObject({
+      code: 'INVALID_RESPONSE',
+      status: 401,
+    })
+    await headers
+    await expect(request('/api/v1/second')).rejects.toMatchObject({
+      code: 'NETWORK_ERROR',
+      status: undefined,
+    })
+    failBody()
+    await rejected
+    expect(fetcher).toHaveBeenCalledTimes(2)
   })
 })
