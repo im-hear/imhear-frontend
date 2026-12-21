@@ -1,0 +1,19 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "headers": [
+    {
+      "source": "/api/v1/:path*",
+      "headers": [{ "key": "Cache-Control", "value": "private, no-store" }]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/api/v1/:path*",
+      "destination": "https://13.125.117.165/api/v1/:path*"
+    },
+    {
+      "source": "/(home|search|watchlist|assets|orders|news|notifications|profile|settings|setup|login|signup|recover|recover/passkey|auth/confirm|security|agent|stocks/[^/]+|order/[^/]+|news/[^/]+)",
+      "destination": "/index.html"
+    }
+  ]
+}
