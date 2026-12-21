@@ -1,7 +1,7 @@
 import { expect, test, quoteFixture } from './fixtures'
 import AxeBuilder from '@axe-core/playwright'
 
-test('mobile agent stays an icon-only floating action above the four-item footer', async ({
+test('mobile agent uses a dedicated space between footer links without covering content', async ({
   page,
 }) => {
   await page.goto('/home')
@@ -15,10 +15,18 @@ test('mobile agent stays an icon-only floating action above the four-item footer
     await expect(agent).toHaveJSProperty('innerText', '')
     const navBox = await footer.boundingBox()
     const fabBox = await agent.boundingBox()
-    expect(fabBox!.y + fabBox!.height).toBeLessThan(navBox!.y)
+    expect(fabBox!.y).toBeGreaterThanOrEqual(navBox!.y)
+    expect(fabBox!.y + fabBox!.height).toBeLessThanOrEqual(
+      navBox!.y + navBox!.height,
+    )
     expect(fabBox!.width).toBeGreaterThanOrEqual(48)
     expect(fabBox!.height).toBeGreaterThanOrEqual(48)
-    expect(fabBox!.x).toBeGreaterThan(width / 2)
+    expect(fabBox!.x + fabBox!.width / 2).toBeCloseTo(width / 2, 0)
+    const links = footer.getByRole('link')
+    const left = await links.nth(1).boundingBox()
+    const right = await links.nth(2).boundingBox()
+    expect(left!.x + left!.width).toBeLessThanOrEqual(fabBox!.x)
+    expect(right!.x).toBeGreaterThanOrEqual(fabBox!.x + fabBox!.width)
   }
   await page.locator('.agent-fab').click()
   await expect(page.getByRole('dialog')).toBeVisible()
@@ -59,7 +67,11 @@ test('search, chart keyboard controls and order preview never submit a trade', a
 }) => {
   const writes: string[] = []
   page.on('request', (request) => {
-    if (request.method() !== 'GET') writes.push(request.url())
+    if (
+      request.method() !== 'GET' &&
+      !request.url().endsWith('/api/v1/auth/refresh')
+    )
+      writes.push(request.url())
   })
   await page.goto('/search')
   await page.getByRole('searchbox').fill('005930')
@@ -72,21 +84,17 @@ test('search, chart keyboard controls and order preview never submit a trade', a
   await expect(
     page.getByRole('button', { name: '모의 매수', exact: true }),
   ).toBeDisabled()
+  await page.route('**/api/v1/auth/csrf', (route) =>
+    route.fulfill({ json: { headerName: 'X-CSRF-TOKEN', token: 'fixture' } }),
+  )
+  await page.route('**/api/v1/auth/refresh', (route) =>
+    route.fulfill({ status: 401, json: { code: 'UNAUTHORIZED' } }),
+  )
   await page.goto('/order/005930?side=buy')
-  await page.getByRole('textbox', { name: '주문 수량' }).fill('0')
-  await page.getByRole('button', { name: '주문 내용 확인' }).click()
-  await expect(page.getByRole('alert')).toBeVisible()
-  await page.getByRole('textbox', { name: '주문 수량' }).fill('3')
-  await page.getByRole('button', { name: '주문 내용 확인' }).click()
-  await expect(page.getByRole('dialog')).toContainText('216,900원')
   await expect(
-    page.getByRole('button', { name: '서버 연결 후 승인 가능' }),
-  ).toBeDisabled()
-  await page.keyboard.press('Escape')
-  await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(
-    page.getByRole('button', { name: '주문 내용 확인' }),
-  ).toBeFocused()
+    page.getByRole('heading', { name: '로그인이 필요해요' }),
+  ).toBeVisible()
+  await expect(page.getByRole('button', { name: '초안 만들기' })).toHaveCount(0)
   expect(writes).toEqual([])
 })
 
@@ -127,6 +135,26 @@ test('microphone is centered, closes with Escape and tool cancellation stays sto
   release()
   await expect(page.locator('.answer-text')).toContainText('요청을 중지했어요')
   await expect(page.locator('.tool-status')).toHaveText('중지됨')
+})
+
+test('a fresh quote links to the selected side without copying prices', async ({
+  page,
+}) => {
+  const now = new Date().toISOString()
+  await page.route('**/api/v1/quotes/005930', (route) =>
+    route.fulfill({
+      json: { ...quoteFixture('005930', 'fresh'), asOf: now, receivedAt: now },
+    }),
+  )
+  await page.goto('/stocks/005930')
+  await expect(page.getByRole('link', { name: '모의 매수' })).toHaveAttribute(
+    'href',
+    '/order/005930?side=buy',
+  )
+  await expect(page.getByRole('link', { name: '모의 매도' })).toHaveAttribute(
+    'href',
+    '/order/005930?side=sell',
+  )
 })
 
 test('delayed prices do not allow an order entry', async ({ page }) => {
@@ -363,4 +391,27 @@ test('capture implementation screens and reject runtime errors', async ({
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.screenshot({ path: 'test-results/screenshots/voice-mobile.png' })
   expect(errors).toEqual([])
+})
+
+test('stock names and codes fit at intermediate magnification on narrow screens', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 740 })
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'imhear.preferences.v1',
+      JSON.stringify({ mode: 'large', fontScale: 1.25 }),
+    ),
+  )
+  for (const path of ['/search', '/watchlist']) {
+    await page.goto(path)
+    const rows = page.locator('.stock-identity')
+    await expect(rows.first()).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    expect(
+      await rows.evaluateAll((items) =>
+        items.every((item) => item.scrollWidth <= item.clientWidth),
+      ),
+    ).toBe(true)
+  }
 })

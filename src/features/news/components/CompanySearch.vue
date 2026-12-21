@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import AppIcon from '@/components/ui/AppIcon.vue'
+
 import { computed, ref, useId, watch } from 'vue'
 import { useCompanySearch } from '@/features/news/composables/useCompanySearch'
 import type { CompanyCandidate } from '@/features/news/api/documents.api'
@@ -143,7 +145,9 @@ const status = computed(() => {
           <button type="button" class="company-choice" @click="choose(company)">
             <strong>{{ company.companyName }}</strong>{{ ' '
             }}<span class="section-caption numeric">{{ company.symbol }}</span
-            ><span class="sr-only">{{ ' 선택' }}</span>
+            ><span class="choice-action"
+              >선택<AppIcon name="ChevronRight"
+            /></span>
           </button>
         </li>
       </ul>
@@ -190,7 +194,20 @@ const status = computed(() => {
   margin: 8px 0 0;
 }
 .company-choice-list li + li {
-  border-top: 1px solid var(--line);
+  margin-top: 8px;
+}
+.choice-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 650;
+  color: var(--focus);
+}
+@media (max-width: 26rem) {
+  .company-search input,
+  .company-search > .button {
+    grid-column: 1/-1;
+  }
 }
 .company-choice {
   display: flex;
@@ -202,11 +219,11 @@ const status = computed(() => {
   width: 100%;
   min-height: 56px;
   padding: 12px 8px;
-  border: 0;
-  border-radius: 8px;
+  border: 1px solid var(--control-line);
+  border-radius: 12px;
   background: transparent;
   color: var(--ink);
-  font-size: 1rem;
+  font-size: 1.125rem;
 }
 .company-choice strong {
   overflow-wrap: anywhere;

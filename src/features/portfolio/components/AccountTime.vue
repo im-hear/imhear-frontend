@@ -15,7 +15,7 @@ const formatter = new Intl.DateTimeFormat('ko-KR', {
 time {
   display: block;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 1rem;
   line-height: 1.6;
 }
 </style>

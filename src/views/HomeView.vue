@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GuideNote from '@/components/ui/GuideNote.vue'
 import { stocks } from '@/features/stock/utils/stockCatalog'
 import { news } from '@/features/news/constants/sampleNews'
 import AccountConnection from '@/features/portfolio/components/AccountConnection.vue'
@@ -26,13 +27,13 @@ import AppIcon from '@/components/ui/AppIcon.vue'
         <section class="panel" aria-labelledby="recent-title">
           <div class="section-heading">
             <h2 id="recent-title">주요 종목</h2>
-            <RouterLink to="/search" class="subtle-link"
-              >전체 <AppIcon name="ChevronRight" :size="17"
+            <RouterLink
+              to="/search"
+              class="button button-secondary button-small"
+              >전체 종목 <AppIcon name="ChevronRight" :size="17"
             /></RouterLink>
           </div>
-          <p class="section-caption">
-            Spring 수집 시세 · 종목별 기준 시각 확인
-          </p>
+          <p class="section-caption">종목마다 시세 기준 시각이 달라요.</p>
           <StockList :items="stocks.slice(0, 2)" />
         </section>
         <section class="panel market-panel" aria-labelledby="market-title">
@@ -46,7 +47,7 @@ import AppIcon from '@/components/ui/AppIcon.vue'
             /></RouterLink>
           </div>
           <p class="section-caption">
-            등록된 국내 종목 · 인기·등락 순위가 아니에요
+            국내 종목 목록이에요. 인기순이나 등락률순은 아니에요.
           </p>
           <StockList :items="stocks" />
         </section>
@@ -57,6 +58,9 @@ import AppIcon from '@/components/ui/AppIcon.vue'
             <h2 id="overview-title">시장 한눈에</h2>
             <span class="badge">예시</span>
           </div>
+          <p class="section-caption">
+            아래 지수는 화면을 설명하기 위한 예시예요.
+          </p>
           <div class="index-row">
             <div>
               <span>코스피</span><strong class="numeric">2,482.29</strong
@@ -85,13 +89,12 @@ import AppIcon from '@/components/ui/AppIcon.vue'
               />
             </svg>
           </div>
-          <p class="fine-print">시장 지수도 디자인용 예시예요.</p>
         </section>
         <section class="panel news-panel" aria-labelledby="news-title">
           <div class="section-heading">
             <h2 id="news-title">투자 이야기</h2>
-            <RouterLink to="/news" class="subtle-link"
-              >더 보기 <AppIcon name="ChevronRight" :size="17"
+            <RouterLink to="/news" class="button button-secondary button-small"
+              >뉴스 더 보기 <AppIcon name="ChevronRight" :size="17"
             /></RouterLink>
           </div>
           <RouterLink
@@ -110,13 +113,9 @@ import AppIcon from '@/components/ui/AppIcon.vue'
               ><ThreeDIcon kind="news" :size="68" /></span
           ></RouterLink>
         </section>
-        <section class="quiet-note">
-          <AppIcon name="CircleHelp" :size="20" />
-          <p>
-            ImHear는 모의투자 서비스예요.<br />실제 자금이나 계좌를 연결하지
-            않아요.
-          </p>
-        </section>
+        <GuideNote icon="Wallet" title="모의투자 안내"
+          >실제 자금이나 계좌를 연결하지 않아요.</GuideNote
+        >
       </div>
     </div>
   </div>

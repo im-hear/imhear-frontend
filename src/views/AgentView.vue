@@ -7,6 +7,7 @@ import {
   stopAudio,
   stopAudioWithFeedback,
 } from '@/features/accessibility/stores/audio'
+import GuideNote from '@/components/ui/GuideNote.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import ThreeDIcon from '@/components/common/ThreeDIcon.vue'
 import VoiceDialog from '@/features/agent/components/VoiceDialog.vue'
@@ -126,10 +127,10 @@ onBeforeUnmount(() => {
             ><AppIcon name="ArrowUpRight" :size="18" />
           </button>
         </div>
-        <p class="fine-print">
-          현재가는 Spring을 통해 조회해요.<br />AI 분석·뉴스·주문 실행은 아직
-          연결되지 않았어요.
-        </p>
+        <GuideNote title="현재가를 물어보세요" icon="Volume2"
+          >AI 분석과 뉴스는 아직 지원하지 않아요. 모의주문은 초안에서 조건을
+          확인하고 패스키로 승인해 주세요.</GuideNote
+        >
       </div>
       <article v-for="message in messages" :key="message.id" class="chat-turn">
         <h2 class="sr-only">질문과 답변</h2>
@@ -200,12 +201,12 @@ onBeforeUnmount(() => {
             >
               <AppIcon name="Volume2" :size="18" />답변 듣기</button
             ><button class="text-button" @click="stopAudioWithFeedback">
-              음성 중지</button
+              <AppIcon name="Square" />음성 중지</button
             ><button
               class="text-button"
               @click="editQuestion(message.question)"
             >
-              질문 수정
+              <AppIcon name="SlidersHorizontal" />질문 수정
             </button>
           </div>
         </div>

@@ -61,7 +61,7 @@ const investmentLinks = [
     to: '/orders',
     icon: 'ChartNoAxesCombined',
     title: '주문·체결 내역',
-    note: '주문·체결 내역 확인하기',
+    note: '오늘의 체결 수량과 주문 잔량 확인하기',
   },
 ] as const
 </script>
@@ -77,7 +77,7 @@ const investmentLinks = [
       <div class="profile-identity">
         <ThreeDIcon kind="profile" :size="112" />
         <div>
-          <p class="section-caption">
+          <p class="section-caption" role="status">
             {{ member ? '로그인했어요' : '아직 로그인하지 않았어요' }}
           </p>
           <h2 id="profile-account-title">

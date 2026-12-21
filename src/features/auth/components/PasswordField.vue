@@ -22,8 +22,8 @@ withDefaults(
 const visible = ref(false)
 </script>
 <template>
-  <label class="form-field" :for="id"
-    ><span>{{ label }}</span>
+  <div class="form-field">
+    <label :for="id">{{ label }}</label>
     <span class="auth-password-control"
       ><input
         :id="id"
@@ -50,5 +50,5 @@ const visible = ref(false)
         <AppIcon :name="visible ? 'EyeOff' : 'Eye'" :size="22" />
       </button>
     </span>
-  </label>
+  </div>
 </template>

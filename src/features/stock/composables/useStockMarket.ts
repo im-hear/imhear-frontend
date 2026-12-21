@@ -20,7 +20,10 @@ import {
 import { absent, tradingDay, withReference } from '../utils/quoteChange'
 import { ageQuote, newerQuote } from '@/features/stock/utils/quoteState'
 
-export function useStockMarket(symbol: Ref<string>) {
+export function useStockMarket(
+  symbol: Ref<string>,
+  { quoteOnly = false } = {},
+) {
   const displayed = shallowRef<QuoteView | null>(null)
   const chart = shallowRef<MarketBars | null>(null)
   const holdChart = computed(
@@ -222,8 +225,11 @@ export function useStockMarket(symbol: Ref<string>) {
         recovery?.abort()
         publish(result)
       }
-      if (!stopStream) reconnect()
-      await refreshBars(force)
+      // REST aggregates lack the order key required by the stream gateway.
+      if (!quoteOnly || result.orderKey) {
+        if (!stopStream || (force && connection.value === 'failed')) reconnect()
+      }
+      if (!quoteOnly) await refreshBars(force)
     } catch (cause) {
       // A response failure must not hide a quote accepted meanwhile from SSE.
       if (active() && latest === acceptedBefore)
@@ -284,7 +290,10 @@ export function useStockMarket(symbol: Ref<string>) {
   const poll = () => {
     if (document.visibilityState !== 'visible') return
     now.value = Date.now()
-    if (latest?.source.startsWith('kiwoom-')) {
+    if (quoteOnly) {
+      if (connection.value !== 'connected' || quote.value?.status !== 'fresh')
+        void refresh()
+    } else if (latest?.source.startsWith('kiwoom-')) {
       if (period.value !== '3개월') void refreshBars()
     } else void refresh()
   }

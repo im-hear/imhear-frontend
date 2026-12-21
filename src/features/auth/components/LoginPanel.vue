@@ -15,6 +15,7 @@ const auth = useAuthSession(),
   password = ref(''),
   busy = ref(false),
   error = ref(''),
+  missing = ref(false),
   emailField = ref<HTMLInputElement>()
 let alive = true
 onBeforeUnmount(() => {
@@ -24,7 +25,9 @@ onBeforeUnmount(() => {
 async function login(device = false) {
   if (busy.value) return
   error.value = ''
+  missing.value = false
   if (!device && (!email.value.trim() || !password.value)) {
+    missing.value = true
     error.value = authFailure(new AppError('LOGIN_INPUT_REQUIRED'))
     await nextTick()
     ;(!email.value.trim()
@@ -59,6 +62,7 @@ async function login(device = false) {
     </div>
     <AuthNotice
       v-if="error"
+      id="login-error"
       kind="error"
       title="다시 확인해 주세요"
       :message="error"
@@ -72,10 +76,16 @@ async function login(device = false) {
     >
       <AppIcon name="ShieldCheck" />패스키로 로그인
     </button>
-    <p id="passkey-hint" class="fine-print auth-device-hint">
+    <p id="passkey-hint" class="auth-device-hint">
       등록한 기기의 얼굴·지문·PIN·패턴으로 인증해요.
     </p>
-    <form novalidate :aria-busy="busy" @submit.prevent="login()">
+    <form
+      aria-labelledby="login-by-email"
+      novalidate
+      :aria-busy="busy"
+      @submit.prevent="login()"
+    >
+      <h2 id="login-by-email"><AppIcon name="Mail" />이메일로 로그인</h2>
       <label for="login-email" class="form-field"
         ><span>이메일</span
         ><input
@@ -89,10 +99,22 @@ async function login(device = false) {
           required
           :disabled="busy"
           placeholder="name@example.com"
+          :aria-invalid="missing && !email.trim()"
+          :aria-describedby="
+            missing && !email.trim() ? 'login-error' : undefined
+          "
       /></label>
-      <PasswordField id="login-password" v-model="password" :disabled="busy" />
+      <PasswordField
+        id="login-password"
+        v-model="password"
+        :disabled="busy"
+        :invalid="missing && !password"
+        :described-by="missing && !password ? 'login-error' : undefined"
+      />
       <div class="auth-forgot">
-        <RouterLink to="/recover">비밀번호 찾기</RouterLink>
+        <RouterLink to="/recover" class="text-button"
+          ><AppIcon name="CircleHelp" />비밀번호 찾기</RouterLink
+        >
       </div>
       <button
         class="button button-secondary full-width"
@@ -104,10 +126,33 @@ async function login(device = false) {
       </button>
     </form>
     <RouterLink to="/recover/passkey" class="text-button full-width"
-      >복구 코드로 패스키 재설정</RouterLink
+      ><AppIcon name="ShieldCheck" />복구 코드로 패스키 재설정</RouterLink
     >
     <RouterLink to="/signup" class="text-button full-width"
-      >이메일로 회원가입</RouterLink
+      ><AppIcon name="Mail" />이메일로 회원가입</RouterLink
     >
   </div>
 </template>
+<style scoped>
+.auth-device-hint {
+  color: var(--ink);
+  font-size: 1.125rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+#login-by-email {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 1.5rem 0 0;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--control-line);
+  font-size: 1.25rem;
+}
+.auth-forgot .text-button {
+  min-height: 48px;
+}
+.auth-portal > .text-button {
+  margin-top: 12px;
+}
+</style>
