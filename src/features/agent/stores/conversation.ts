@@ -95,7 +95,7 @@ export function createConversation() {
     target.link = { label: `${name} 상세 보기`, to: `/stocks/${symbol}` }
     if (trade) {
       tool.state = 'unavailable'
-      tool.detail = '주문 실행 없음 · 서버 연결 필요'
+      tool.detail = '주문 실행 없음 · 패스키 승인 필요'
       target.answer = `${name} 주문을 실행하지 않았어요. 초안 화면에서 모의계좌의 주문 가능 금액과 수량을 직접 확인해 주세요.`
       target.link = {
         label: '주문 초안 살펴보기',

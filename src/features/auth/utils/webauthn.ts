@@ -97,7 +97,10 @@ export async function registerPasskey(options: Ceremony): Promise<unknown> {
     return failure(error)
   }
 }
-export async function authenticatePasskey(options: Ceremony): Promise<unknown> {
+export async function authenticatePasskey(
+  options: Ceremony,
+  signal?: AbortSignal,
+): Promise<unknown> {
   if (!window.isSecureContext) throw new AppError('PASSKEY_INSECURE_CONTEXT')
   if (!passkeysAvailable()) throw new AppError('PASSKEY_UNAVAILABLE')
   if (options.publicKey.rpId !== location.hostname)
@@ -106,6 +109,7 @@ export async function authenticatePasskey(options: Ceremony): Promise<unknown> {
     stopAudio()
     return serialize(
       await navigator.credentials.get({
+        signal,
         publicKey: {
           ...options.publicKey,
           challenge: decode(options.publicKey.challenge),

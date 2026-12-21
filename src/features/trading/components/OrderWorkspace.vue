@@ -1,0 +1,191 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { findStock } from '@/features/stock/utils/stockCatalog'
+import { formatDecimal } from '@/features/portfolio/utils/formatDecimal'
+import { useOrderAccount } from '../composables/useOrderAccount'
+import { useOrderExecution } from '../composables/useOrderExecution'
+import OrderTicket from './OrderTicket.vue'
+
+defineProps<{ symbol?: string; initialSide?: 'BUY' | 'SELL' }>()
+const { accountId, state, pending, load } = useOrderAccount()
+const { submission, busy, error, submit, recheck, reset } = useOrderExecution(
+  accountId,
+  pending,
+  load,
+)
+const receipt = computed(() => submission.value?.receipt)
+const draft = computed(() => submission.value?.draft)
+const resultHeading = ref<HTMLElement>()
+watch(submission, () => resultHeading.value?.focus(), { flush: 'post' })
+const labels = {
+  ACCEPTED: '주문 접수',
+  REJECTED: '주문 거절',
+  UNKNOWN: '결과 미확정',
+  SUBMITTING: '전송 중',
+}
+const rejection = computed(() => {
+  switch (receipt.value?.failureCode) {
+    case 'ORDER_CAPACITY_EXCEEDED':
+      return '주문 가능 금액 또는 수량을 초과했어요.'
+    case 'ORDER_DRAFT_EXPIRED':
+      return '전송 전에 초안이 만료됐어요.'
+    case 'ORDER_PREFLIGHT_UNAVAILABLE':
+      return '전송 전 계좌 조회에 실패했어요.'
+    default:
+      return '이 초안으로 다시 제출할 수 없어요.'
+  }
+})
+const clock = new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'Asia/Seoul',
+  dateStyle: 'medium',
+  timeStyle: 'medium',
+})
+</script>
+<template>
+  <div class="page order-page">
+    <div class="page-heading">
+      <h1 v-if="submission">모의주문 제출 기록</h1>
+      <h1 v-else-if="symbol">
+        {{ findStock(symbol)?.name ?? '종목' }} {{ symbol }}
+      </h1>
+      <h1 v-else>주문·체결 내역</h1>
+      <span class="badge">키움 모의</span>
+    </div>
+    <section v-if="state !== 'ready'" class="panel order-info">
+      <p v-if="state === 'loading'" role="status">
+        계좌와 처리 중인 주문을 확인하고 있어요.
+      </p>
+      <template v-else-if="state === 'login'">
+        <h2>로그인이 필요해요</h2>
+        <p>이미 제출했다면 로그인 후 주문·체결 내역에서 먼저 확인해 주세요.</p>
+        <RouterLink to="/login" class="button button-primary"
+          >로그인하기</RouterLink
+        >
+      </template>
+      <template v-else-if="state === 'passkey'">
+        <h2>패스키를 먼저 등록해 주세요</h2>
+        <RouterLink to="/security" class="button button-primary"
+          >보안 설정으로 이동</RouterLink
+        >
+      </template>
+      <template v-else>
+        <h2>
+          {{
+            state === 'unlinked'
+              ? '연결된 모의계좌가 없어요'
+              : '계좌나 미확정 주문을 확인하지 못했어요'
+          }}
+        </h2>
+        <button class="button button-secondary" @click="load">
+          계좌 다시 확인
+        </button>
+      </template>
+    </section>
+    <section v-else-if="submission" class="panel order-info" :aria-busy="busy">
+      <h2 ref="resultHeading" tabindex="-1" aria-live="polite">
+        {{
+          receipt
+            ? labels[receipt.status]
+            : busy
+              ? '제출 기록 확인 중'
+              : '결과 미확정'
+        }}
+      </h2>
+      <p v-if="receipt?.status === 'ACCEPTED'">
+        키움 모의투자에서 주문을 접수했어요. 체결 여부는 키움에서 확인해 주세요.
+      </p>
+      <p v-else-if="receipt?.status === 'REJECTED'">{{ rejection }}</p>
+      <p v-else>
+        같은 주문을 다시 제출하지 마세요. 기록을 다시 확인하고 결과가 계속
+        불분명하면 키움 모의투자 주문 내역과 대조해 주세요.
+      </p>
+      <dl class="detail-list">
+        <div>
+          <dt>모의계좌</dt>
+          <dd>연결 ID · {{ accountId.slice(-6) }}</dd>
+        </div>
+        <template v-if="draft">
+          <div>
+            <dt>종목</dt>
+            <dd>{{ findStock(draft.symbol)?.name }} {{ draft.symbol }}</dd>
+          </div>
+          <div>
+            <dt>주문 조건</dt>
+            <dd>
+              {{ draft.orderType === 'LIMIT' ? '지정가' : '시장가' }}
+              {{ draft.side === 'BUY' ? '매수' : '매도' }}
+              {{ formatDecimal(draft.quantity) }}주
+            </dd>
+          </div>
+          <div v-if="draft.limitPrice">
+            <dt>지정가</dt>
+            <dd>{{ formatDecimal(draft.limitPrice) }}원</dd>
+          </div>
+        </template>
+        <div v-if="receipt?.orderNumber">
+          <dt>주문번호</dt>
+          <dd>{{ receipt.orderNumber }}</dd>
+        </div>
+        <div v-if="receipt">
+          <dt>기록 시각</dt>
+          <dd>{{ clock.format(new Date(receipt.updatedAt)) }} KST</dd>
+        </div>
+      </dl>
+      <p v-if="error" class="error-text" role="alert">{{ error }}</p>
+      <button :disabled="busy" class="button button-primary" @click="recheck">
+        제출 기록 다시 확인
+      </button>
+      <RouterLink class="button button-secondary" to="/assets"
+        >내 자산 보기</RouterLink
+      >
+    </section>
+    <template v-else-if="symbol && initialSide">
+      <p class="section-caption">
+        초안은 자산을 예약하지 않아요. 제출하려면 주문 조건을 확인하고 패스키로
+        인증해 주세요.
+      </p>
+      <OrderTicket
+        :account-id="accountId"
+        :symbol="symbol"
+        :initial-side="initialSide"
+        :approving="busy"
+        :approval-error="error"
+        @submit="submit"
+        @reset="reset"
+        @access-lost="load"
+      />
+      <RouterLink class="back-link" :to="'/stocks/' + symbol"
+        >종목으로 돌아가기</RouterLink
+      >
+    </template>
+    <section v-else class="panel order-info">
+      <h2>현재 미확정 주문이 없어요</h2>
+      <p>
+        전송 중이거나 결과가 확인되지 않은 주문만 표시해요. 이미 접수된 주문과
+        체결 내역은 키움 모의투자에서 확인해 주세요.
+      </p>
+      <button class="button button-secondary" @click="load">
+        미확정 주문 다시 확인
+      </button>
+      <RouterLink to="/search" class="button button-primary"
+        >종목 살펴보기</RouterLink
+      >
+    </section>
+  </div>
+</template>
+<style scoped>
+.order-info {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.order-info :is(h2, p, dl) {
+  margin: 0;
+}
+.order-info dt {
+  flex-shrink: 0;
+}
+.back-link {
+  margin-top: 20px;
+}
+</style>

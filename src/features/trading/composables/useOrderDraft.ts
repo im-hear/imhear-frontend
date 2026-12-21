@@ -1,6 +1,5 @@
 import { computed, ref, shallowRef, watch, onScopeDispose } from 'vue'
 import { useAuthSession } from '@/features/auth/stores/session'
-import { listAccounts } from '@/features/portfolio/api/accounts'
 import { AppError } from '@/lib/http'
 import {
   createDraft,
@@ -13,11 +12,13 @@ import {
 
 const positive = (value: string) => /^[1-9]\d{0,11}$/.test(value)
 
-export function useOrderDraft(symbol: string, initialSide: OrderTerms['side']) {
+export function useOrderDraft(
+  accountId: string,
+  symbol: string,
+  initialSide: OrderTerms['side'],
+  onAccessLost: () => void,
+) {
   const auth = useAuthSession()
-  const state = ref<
-    'loading' | 'login' | 'passkey' | 'unlinked' | 'error' | 'ready'
-  >('loading')
   const side = ref(initialSide),
     orderType = ref<OrderTerms['orderType']>('LIMIT')
   const price = ref(''),
@@ -27,8 +28,7 @@ export function useOrderDraft(symbol: string, initialSide: OrderTerms['side']) {
   const expired = ref(false),
     busy = ref(false),
     error = ref('')
-  let accountId = '',
-    key = '',
+  let key = '',
     pending: AbortController | undefined,
     timer: number | undefined
   const terms = computed<OrderTerms>(() => ({
@@ -65,17 +65,6 @@ export function useOrderDraft(symbol: string, initialSide: OrderTerms['side']) {
     key = ''
     error.value = ''
   }
-  function reset() {
-    pending?.abort()
-    pending = undefined
-    busy.value = false
-    accountId = ''
-    edit()
-    side.value = initialSide
-    orderType.value = 'LIMIT'
-    price.value = ''
-    quantity.value = '1'
-  }
   watch(
     terms,
     () => {
@@ -105,7 +94,7 @@ export function useOrderDraft(symbol: string, initialSide: OrderTerms['side']) {
         expired.value = true
       }, remaining)
   }
-  async function run(action: 'accounts' | 'capacity' | 'create' | 'check') {
+  async function run(action: 'capacity' | 'create' | 'check') {
     if (busy.value) return
     const controller = new AbortController()
     const { signal } = controller
@@ -113,25 +102,7 @@ export function useOrderDraft(symbol: string, initialSide: OrderTerms['side']) {
     busy.value = true
     error.value = ''
     try {
-      if (action === 'accounts') {
-        state.value = 'loading'
-        await auth.restore()
-        if (signal.aborted) return
-        if (!auth.state.member) {
-          state.value = 'login'
-          return
-        }
-        await auth.readPrivate(
-          (token) => listAccounts(token, signal),
-          (rows) => {
-            if (signal.aborted) return
-            accountId = rows[0]?.accountId ?? ''
-            state.value = accountId ? 'ready' : 'unlinked'
-          },
-        )
-        if (!signal.aborted && state.value === 'loading')
-          throw new AppError('SESSION_CHANGED')
-      } else if (action === 'capacity') {
+      if (action === 'capacity') {
         capacity.value = undefined
         const result = await getCapacity(auth, accountId, terms.value, signal)
         if (!signal.aborted) capacity.value = result
@@ -171,17 +142,8 @@ export function useOrderDraft(symbol: string, initialSide: OrderTerms['side']) {
         code === 'PAPER_ACCOUNT_MISMATCH' ||
         (status === 404 && code !== 'ORDER_DRAFT_NOT_FOUND')
       ) {
-        reset()
-        state.value =
-          status === 401
-            ? 'login'
-            : code === 'PASSKEY_REQUIRED'
-              ? 'passkey'
-              : 'error'
-        error.value = '계좌 연결과 접근 권한을 다시 확인해 주세요.'
-      } else if (action === 'accounts') {
-        state.value = 'error'
-        error.value = '모의계좌를 조회하지 못했어요.'
+        edit()
+        onAccessLost()
       } else if (
         status === 410 ||
         code === 'ORDER_DRAFT_NOT_FOUND' ||
@@ -211,20 +173,11 @@ export function useOrderDraft(symbol: string, initialSide: OrderTerms['side']) {
       }
     }
   }
-  watch(
-    () => auth.state.member?.id,
-    (id, previous) => {
-      if (!previous && state.value === 'loading' && busy.value) return
-      reset()
-      if (id) void run('accounts')
-      else state.value = 'login'
-    },
-    { flush: 'sync' },
-  )
-  onScopeDispose(reset)
-  void run('accounts')
+  onScopeDispose(() => {
+    pending?.abort()
+    window.clearTimeout(timer)
+  })
   return {
-    state,
     side,
     orderType,
     price,
@@ -239,7 +192,6 @@ export function useOrderDraft(symbol: string, initialSide: OrderTerms['side']) {
     exceeds,
     canCreate,
     edit,
-    retry: () => run('accounts'),
     lookup: () => validPrice.value && run('capacity'),
     create: () => canCreate.value && run('create'),
     check: () => run('check'),

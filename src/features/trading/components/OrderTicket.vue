@@ -3,9 +3,41 @@ import { ref, watch } from 'vue'
 import { formatDecimal as number } from '@/features/portfolio/utils/formatDecimal'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { useOrderDraft } from '../composables/useOrderDraft'
-const props = defineProps<{ symbol: string; initialSide: 'BUY' | 'SELL' }>()
+import type { OrderDraft } from '../api/orders'
+const props = defineProps<{
+  accountId: string
+  symbol: string
+  initialSide: 'BUY' | 'SELL'
+  approving: boolean
+  approvalError: string
+}>()
+const emit = defineEmits<{
+  submit: [draft: OrderDraft]
+  reset: []
+  accessLost: []
+}>()
+const confirmed = ref(false)
+function recheckDraft() {
+  confirmed.value = false
+  void check()
+}
+function editConditions() {
+  emit('reset')
+  edit()
+}
+function submit() {
+  if (
+    !confirmed.value ||
+    busy.value ||
+    props.approving ||
+    !draft.value ||
+    expired.value
+  )
+    return
+  confirmed.value = false
+  emit('submit', draft.value)
+}
 const {
-  state,
   side,
   orderType,
   price,
@@ -20,16 +52,18 @@ const {
   exceeds,
   canCreate,
   edit,
-  retry,
   lookup,
   create,
   check,
-} = useOrderDraft(props.symbol, props.initialSide)
+} = useOrderDraft(props.accountId, props.symbol, props.initialSide, () =>
+  emit('accessLost'),
+)
 const heading = ref<HTMLElement>()
 const rechecked = ref(false)
 watch(
   draft,
   (next, old) => {
+    confirmed.value = false
     rechecked.value = !!next && !!old
     if (!!next !== !!old) heading.value?.focus()
   },
@@ -47,34 +81,8 @@ const clock = new Intl.DateTimeFormat('ko-KR', {
 const time = (iso: string) => clock.format(new Date(iso))
 </script>
 <template>
-  <section class="panel ticket" :aria-busy="busy">
-    <p v-if="state === 'loading'" role="status">모의계좌를 확인하고 있어요.</p>
-    <template v-else-if="state === 'login'">
-      <h2>로그인이 필요해요</h2>
-      <p>로그인 후 연결된 모의계좌의 주문 한도를 확인할 수 있어요.</p>
-      <RouterLink to="/login" class="button button-primary"
-        >로그인하기</RouterLink
-      >
-    </template>
-    <template v-else-if="state === 'passkey'">
-      <h2>패스키를 먼저 등록해 주세요</h2>
-      <RouterLink to="/security" class="button button-primary"
-        >보안 설정으로 이동</RouterLink
-      >
-    </template>
-    <template v-else-if="state !== 'ready'">
-      <h2>
-        {{
-          state === 'unlinked'
-            ? '연결된 모의계좌가 없어요'
-            : '계좌 확인이 필요해요'
-        }}
-      </h2>
-      <button class="button button-secondary" @click="retry">
-        계좌 다시 확인
-      </button>
-    </template>
-    <template v-else-if="!draft">
+  <section class="panel ticket" :aria-busy="busy || approving">
+    <template v-if="!draft">
       <h2 ref="heading" tabindex="-1">주문 조건</h2>
       <div role="radiogroup" aria-label="매매 구분" class="choices">
         <label
@@ -224,6 +232,10 @@ const time = (iso: string) => clock.format(new Date(iso))
       </p>
       <dl class="detail-list">
         <div>
+          <dt>계좌</dt>
+          <dd>키움 모의 · 연결 ID {{ accountId.slice(-6) }}</dd>
+        </div>
+        <div>
           <dt>종목 코드</dt>
           <dd>{{ draft.symbol }}</dd>
         </div>
@@ -250,28 +262,87 @@ const time = (iso: string) => clock.format(new Date(iso))
       <p v-if="expired" role="status">
         초안이 만료됐어요. 조건을 다시 확인해 주세요.
       </p>
-      <p v-else-if="rechecked && !busy && !error" role="status">
+      <p
+        v-else-if="rechecked && !busy && !error && !approving && !approvalError"
+        role="status"
+      >
         저장된 초안과 내용이 일치해요.
+      </p>
+      <template v-if="!expired">
+        <p v-if="draft.orderType === 'MARKET'" class="fine-print">
+          시장가는 실제 체결 가격이 표시된 기준가와 다를 수 있어요.
+        </p>
+        <div class="approval">
+          <p>
+            패스키 인증을 마치면 위 조건으로 키움 모의투자에
+            {{ draft.side === 'BUY' ? '매수' : '매도' }} 주문이 전송돼요.
+          </p>
+          <label
+            ><input
+              v-model="confirmed"
+              type="checkbox"
+              :disabled="busy || approving"
+            />주문 조건을 확인했어요</label
+          >
+          <button
+            class="button button-primary"
+            :disabled="busy || approving || !confirmed"
+            @click="submit"
+          >
+            패스키로 모의주문 제출
+          </button>
+        </div>
+      </template>
+      <p v-if="approving" role="status">
+        인증과 주문 제출을 확인하고 있어요. 화면을 닫지 마세요.
+      </p>
+      <p v-else-if="approvalError" class="error-text" role="alert">
+        {{ approvalError }}
       </p>
       <button
         v-if="!expired"
-        class="button button-primary"
-        :disabled="busy"
-        @click="check"
+        class="button button-secondary"
+        :disabled="busy || approving"
+        @click="recheckDraft"
       >
         초안 다시 확인
       </button>
-      <button class="button button-secondary" :disabled="busy" @click="edit">
+      <button
+        class="text-button"
+        :disabled="busy || approving"
+        @click="editConditions"
+      >
         조건 수정하기
       </button>
     </template>
-    <p v-if="busy && state === 'ready'" role="status">
-      서버에서 확인하고 있어요.
-    </p>
+    <p v-if="busy" role="status">서버에서 확인하고 있어요.</p>
     <p v-if="error" class="error-text" role="alert">{{ error }}</p>
   </section>
 </template>
 <style scoped>
+.approval {
+  display: grid;
+  gap: 12px;
+  background: var(--soft);
+  border-radius: 16px;
+  padding: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.approval label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.approval input {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  accent-color: var(--focus);
+}
+
 .ticket {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

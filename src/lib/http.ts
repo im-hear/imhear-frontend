@@ -123,6 +123,10 @@ export async function request(
 ): Promise<unknown> {
   const response = await requestResponse(path, init)
   if (response.status === 202 || response.status === 204) return undefined
+  return readJson(response)
+}
+
+export async function readJson(response: HttpResponse): Promise<unknown> {
   let body: unknown
   try {
     body = await response.json()

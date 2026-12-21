@@ -12,6 +12,7 @@ RISK = [
     "src/features/auth/stores/session.ts",
     "src/features/auth/utils/emailLink.ts",
     "src/features/trading/api/orders.ts",
+    "src/features/trading/api/execution.ts",
     "tests/unit/features/auth/stores/session.test.ts",
     "tests/unit/features/auth/api/auth.test.ts",
     "tests/fixtures/stock/fixtures.ts",

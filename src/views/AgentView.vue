@@ -127,8 +127,9 @@ onBeforeUnmount(() => {
           </button>
         </div>
         <p class="fine-print">
-          현재가는 Spring을 통해 조회해요.<br />AI 분석·뉴스·주문 실행은 아직
-          연결되지 않았어요.
+          현재가는 Spring을 통해 조회해요.<br />AI 분석·뉴스는 아직 연결되지
+          않았어요. 모의주문은 초안 화면에서 직접 조건을 확인하고 패스키로
+          승인해 주세요.
         </p>
       </div>
       <article v-for="message in messages" :key="message.id" class="chat-turn">
