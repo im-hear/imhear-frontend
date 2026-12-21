@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import ThreeDIcon from '@/components/common/ThreeDIcon.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import AuthNotice from '@/features/auth/components/AuthNotice.vue'
 import PasswordField from '@/features/auth/components/PasswordField.vue'
@@ -49,9 +50,12 @@ async function login(device = false) {
 </script>
 <template>
   <div class="auth-portal">
-    <div class="page-heading">
-      <h1>로그인</h1>
-      <p>패스키가 없으면 이메일과 비밀번호로 로그인하세요.</p>
+    <div class="page-heading login-heading">
+      <div>
+        <h1>로그인</h1>
+        <p>패스키가 없으면 이메일과 비밀번호로 로그인하세요.</p>
+      </div>
+      <ThreeDIcon kind="chart" :size="112" />
     </div>
     <AuthNotice
       v-if="error"

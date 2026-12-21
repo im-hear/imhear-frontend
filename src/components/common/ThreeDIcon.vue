@@ -1,7 +1,15 @@
 <script setup lang="ts">
 withDefaults(
   defineProps<{
-    kind: 'mic' | 'wallet' | 'news' | 'shield' | 'agent' | 'profile' | 'bell'
+    kind:
+      | 'mic'
+      | 'wallet'
+      | 'news'
+      | 'shield'
+      | 'agent'
+      | 'profile'
+      | 'bell'
+      | 'chart'
     size?: number
   }>(),
   { size: 88 },

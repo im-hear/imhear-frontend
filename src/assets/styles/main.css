@@ -594,6 +594,7 @@ dd,
 }
 .three-d--agent,
 .three-d--profile,
+.three-d--chart,
 .three-d--bell {
   background-size: contain;
   background-position: center;
@@ -606,6 +607,9 @@ dd,
 }
 .three-d--bell {
   background-image: url('/assets/illustrations/imhear-bell-3d.webp');
+}
+.three-d--chart {
+  background-image: url('/assets/illustrations/imhear-stock-chart-3d.webp');
 }
 .profile-identity {
   display: flex;
@@ -3100,6 +3104,21 @@ html[data-mode='voice'] .profile-actions {
 }
 .auth-page .page-heading {
   margin-bottom: 2rem;
+}
+.login-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.login-heading p,
+.auth-device-hint {
+  word-break: keep-all;
+  text-wrap: balance;
+}
+.login-heading .three-d {
+  max-width: 27%;
+  max-height: 24vw;
 }
 .auth-portal .button + .button {
   margin-top: 0.75rem;
