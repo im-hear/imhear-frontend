@@ -12,15 +12,14 @@ import {
   stopAudioWithFeedback,
   speechMode,
 } from '@/features/accessibility/stores/audio'
-import { useToastStore } from '@/stores/toast'
+import ChartSoundToggle from './ChartSoundToggle.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import ChartSonification from '@/features/stock/components/ChartSonification.vue'
 import {
   candleNarration,
   type NarrationContext,
 } from '@/features/stock/utils/candleNarration'
-const { preferences, updatePreferences } = usePreferencesStore()
-const { showToast } = useToastStore()
+const { preferences } = usePreferencesStore()
 const props = withDefaults(
   defineProps<{
     candles: Candle[]
@@ -125,16 +124,6 @@ function readSelected(mode: 'brief' | 'detail' = 'brief') {
     },
   })
   selectedReading = { mode, active }
-}
-function toggleChartSound() {
-  stopAudio()
-  updatePreferences({ sound: !preferences.sound })
-  showToast(
-    preferences.sound
-      ? '차트 소리를 켰어요. 차트를 움직이면 가격 변화를 소리로 들을 수 있어요.'
-      : '차트 소리를 껐어요.',
-    { title: '차트 소리', icon: 'Volume2' },
-  )
 }
 function pointerSelect(event: PointerEvent) {
   const bounds =
@@ -395,16 +384,10 @@ watch(
       ><button class="button button-secondary" @click="readSelected('brief')">
         <AppIcon name="Volume2" />선택 시점 읽기</button
       ><button class="button button-secondary" @click="readSelected('detail')">
-        <AppIcon name="Volume2" />상세 읽기</button
-      ><button
-        class="button button-secondary"
-        :aria-pressed="preferences.sound"
-        @click="toggleChartSound"
-      >
-        <AppIcon name="Volume2" />{{
-          preferences.sound ? '차트 소리 끄기' : '차트 소리 켜기'
-        }}</button
-      ><button class="button button-secondary" @click="stopAudioWithFeedback">
+        <AppIcon name="Volume2" />상세 읽기
+      </button>
+      <ChartSoundToggle />
+      <button class="button button-secondary" @click="stopAudioWithFeedback">
         <AppIcon name="Square" />소리 중지
       </button>
     </div>

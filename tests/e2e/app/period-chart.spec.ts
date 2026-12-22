@@ -230,3 +230,38 @@ test('period speech follows navigation only while reading', async ({
   await click('이전 봉')
   await expect(body).not.toHaveAttribute('data-spoken', /시가/)
 })
+
+test('period candle clicks play directional tones and respect mute', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const start = OscillatorNode.prototype.start
+    OscillatorNode.prototype.start = function (
+      this: OscillatorNode,
+      when?: number,
+    ) {
+      document.body.dataset.tones =
+        (document.body.dataset.tones ?? '') + this.frequency.value + ','
+      start.call(this, when)
+    }
+  })
+  await page.route('**/api/v1/charts/**', (r) =>
+    r.fulfill({ json: { ...data, interval: 'DAY', bars: records.DAY } }),
+  )
+  await page.goto('/stocks/005930')
+  const click = (name: string) =>
+    page.getByRole('button', { name, exact: true }).click()
+  await click('3개월')
+  const chart = page.locator('.history .scroll')
+  const body = page.locator('body')
+  await chart.click({ position: { x: 30, y: 80 } })
+  await expect(body).toHaveAttribute('data-tones', '330,')
+  await click('다음 봉')
+  await expect(body).toHaveAttribute('data-tones', '330,660,')
+  await click('차트 소리 끄기')
+  await click('이전 봉')
+  await expect(page.locator('.selected-candle')).toContainText('2026-12-09')
+  await click('차트 소리 켜기')
+  await page.getByRole('slider', { name: '선택 봉 탐색' }).press('ArrowRight')
+  await expect(body).toHaveAttribute('data-tones', '330,660,660,')
+})

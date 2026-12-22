@@ -1,9 +1,14 @@
 <script setup lang="ts">
+import ChartSoundToggle from './ChartSoundToggle.vue'
 import CandleWindow from './CandleWindow.vue'
 import { speechDateTime, spokenNumber } from '@/utils/spoken'
 import { computed, ref, onBeforeUnmount } from 'vue'
 import { usePreferencesStore } from '@/features/accessibility/stores/preferences'
-import { speak, stopAudio } from '@/features/accessibility/stores/audio'
+import {
+  playTone,
+  speak,
+  stopAudio,
+} from '@/features/accessibility/stores/audio'
 import { formatWon } from '@/utils/format'
 import {
   intervals,
@@ -37,10 +42,12 @@ let reading: { detail: boolean; active: () => boolean } | undefined
 function select(i: number, resume = false) {
   const next = bars.value[i]
   if (!next || selected.value === next.startDate) return
+  const change = Number(next.close) - Number(bar.value.close)
   const previous = resume && reading?.active() ? reading : undefined
   stopAudio()
   selected.value = next.startDate
   if (previous) read(previous.detail)
+  else if (preferences.sound) void playTone(change)
 }
 function read(detail = false) {
   const b = bar.value
@@ -148,12 +155,13 @@ onBeforeUnmount(() => {
       <button class="button button-secondary" @click="read(true)">
         상세 읽기
       </button>
+      <ChartSoundToggle />
       <button class="button button-secondary" @click="stopAudio">
         소리 중지
       </button>
     </div>
     <p class="section-caption">
-      구간 음향 재생은 1일 차트의 1분봉에서 이용할 수 있어요.
+      이전 선택보다 종가가 오르면 높은 소리, 내리면 낮은 소리가 나요.
     </p>
     <button
       class="disclosure-button"
