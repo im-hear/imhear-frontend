@@ -9,7 +9,11 @@ import { marketQuoteNarration } from '@/features/stock/utils/quote'
 import { getQuote, MarketApiError } from '@/features/stock/api/market.api'
 import type { askAgent } from '../api/questions'
 import { orderHandoff } from '../utils/orderHandoff'
-import { documentLink, navigationLink } from '../utils/navigation'
+import {
+  documentLink,
+  navigationLink,
+  publicAccountLink,
+} from '../utils/navigation'
 export type Tool = {
   title: string
   state: 'running' | 'done' | 'unavailable' | 'stopped' | 'linked' | 'clarify'
@@ -144,6 +148,15 @@ export function createConversation(
     const tool = target.tools[0]!
     const chartNavigation = /차트(?:화면)?(?:를|을)?(?:열|보여|이동)/.test(compact)
     const ask = document || trade || !trend || chartNavigation ? gateway() : undefined
+    const accountLink = !ask && publicAccountLink(question)
+    if (accountLink) {
+      target.answer = '계정 화면을 열 수 있어요.'
+      target.link = accountLink
+      tool.title = '계정 화면 안내'
+      tool.state = 'linked'
+      tool.detail = accountLink.label
+      return
+    }
     if (ask) {
       if (question.length > 500) {
         tool.state = 'clarify'

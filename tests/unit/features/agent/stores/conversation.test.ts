@@ -30,6 +30,16 @@ afterEach(() => {
   vi.clearAllMocks()
   vi.useRealTimers()
 })
+
+it('links account recovery without a signed-in gateway session', async () => {
+  const conversation = createConversation()
+  await conversation.send('비밀번호를 잊었어요')
+  expect(conversation.messages.value.at(-1)?.link).toEqual({
+    label: '비밀번호 찾기',
+    to: '/recover',
+  })
+  expect(getQuote).not.toHaveBeenCalled()
+})
 describe('agent financial query', () => {
   it.each([
     ['삼성전자 뉴스 살펴보기', '005930', 'news'],
@@ -142,6 +152,18 @@ describe('agent financial query', () => {
     expect(getQuote).not.toHaveBeenCalled()
   })
   it.each([
+    ['홈 열어줘', 'HOME', undefined, '/home'],
+    ['종목 검색', 'SEARCH', undefined, '/search'],
+    ['관심종목 보기', 'WATCHLIST', undefined, '/watchlist'],
+    ['내 자산', 'ASSETS', undefined, '/assets'],
+    ['주문 내역 보기', 'ORDERS', undefined, '/orders'],
+    ['뉴스 보기', 'NEWS', undefined, '/news?type=news'],
+    ['내 프로필', 'PROFILE', undefined, '/profile'],
+    ['보기 설정', 'SETTINGS', undefined, '/settings'],
+    ['계정 보안', 'SECURITY', undefined, '/security'],
+    ['로그인 화면', 'LOGIN', undefined, '/login'],
+    ['회원가입 화면', 'SIGNUP', undefined, '/signup'],
+    ['비밀번호 찾기', 'RECOVER', undefined, '/recover'],
     [
       '내 관심종목 알림 화면 열어줘',
       'NOTIFICATIONS',

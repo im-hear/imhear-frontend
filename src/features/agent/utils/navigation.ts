@@ -34,3 +34,12 @@ export function navigationLink(destination?: string, symbol?: string) {
   if (destination && Object.hasOwn(destinations, destination))
     return destinations[destination as keyof typeof destinations]
 }
+
+export function publicAccountLink(question: string) {
+  const compact = question.normalize('NFKC').replace(/\s+/g, '')
+  if (/아니|않|말고|취소|하지마/.test(compact)) return
+  if (/비밀번호(?:를)?(?:찾|잊|재설정)|계정복구/.test(compact))
+    return destinations.RECOVER
+  if (/회원가입|가입화면/.test(compact)) return destinations.SIGNUP
+  if (/로그인/.test(compact)) return destinations.LOGIN
+}
