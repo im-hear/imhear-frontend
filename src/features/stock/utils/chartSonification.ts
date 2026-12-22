@@ -27,10 +27,9 @@ export function buildSonification(
     summary: '',
     reason,
   })
-  if (options.intervalMinutes !== 1)
-    return fail(
-      '구간 소리는 현재 1분봉 차트에서만 지원해요. 1일을 선택해주세요.',
-    )
+  const step = options.intervalMinutes * 60000
+  if (![1, 5].includes(options.intervalMinutes))
+    return fail('구간 소리는 1분봉과 5분봉에서 지원해요.')
   if (!input.length) return fail('재생할 분봉이 없어요.')
   if (input.length > 10080) return fail('재생할 데이터 범위를 확인해주세요.')
   let previous = -Infinity,
@@ -47,7 +46,11 @@ export function buildSonification(
       c.close <= 0
     )
       return fail('가격이나 시각 순서를 확인할 수 없어 재생하지 않아요.')
-    if (previous !== -Infinity && time - previous > 60000) gapCount++
+    if (
+      previous !== -Infinity &&
+      (time - previous > step || c.gapBefore === 'unknown')
+    )
+      gapCount++
     gaps.push(gapCount)
     previous = time
     low = Math.min(low, c.close)
@@ -93,9 +96,10 @@ export function buildSonification(
       : `${delta > 0 ? '상승' : '하락'} ${spokenNumber(Math.abs(delta))} 원`
   const ongoing =
     Date.parse(last.time) <= options.now &&
-    options.now < Date.parse(last.time) + 60000
+    options.now < Date.parse(last.time) + step
   const future = Date.parse(last.time) > options.now
   const summary = [
+    options.intervalMinutes + '분봉.',
     options.sample ? '예시 데이터.' : '수집된 시세.',
     `${start.day} ${start.time}부터 ${start.day === end.day ? '' : `${end.day} `}${end.time} 시작 봉까지, 한국 시간.`,
     `첫 종가 대비 마지막 종가 ${difference}.`,

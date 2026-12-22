@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { chartScale } from '../utils/chartScale'
 import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import type { Candle, Stock } from '@/features/stock/types/stock.types'
 import { formatTime, formatWon } from '@/utils/format'
@@ -42,30 +43,20 @@ const max = computed(() => Math.max(...props.candles.map((c) => c.high)))
 const min = computed(() => Math.min(...props.candles.map((c) => c.low)))
 const y = (value: number) =>
   28 + ((max.value - value) / Math.max(1, max.value - min.value)) * 180
-const x = (index: number) => {
-  const first = Date.parse(props.candles[0]!.time)
-  const last = Date.parse(props.candles.at(-1)!.time)
-  return (
-    12 +
-    ((Date.parse(props.candles[index]!.time) - first) /
-      Math.max(1, last - first)) *
-      496
-  )
-}
+const scale = computed(() => chartScale(props.candles, props.intervalMinutes))
+const x = (index: number) => scale.value.positions[index]!
+const direction = computed(() =>
+  Math.sign((props.candles.at(-1)?.close ?? 0) - (props.candles[0]?.open ?? 0)),
+)
 const segments = computed(() => {
   const groups: number[][] = []
-  props.candles.forEach((c, index) => {
-    const previous = props.candles[index - 1]
-    if (
-      !previous ||
-      Date.parse(c.time) - Date.parse(previous.time) >
-        props.intervalMinutes * 60000
-    )
-      groups.push([])
+  props.candles.forEach((_, index) => {
+    if (!index || scale.value.breaks.has(index)) groups.push([])
     groups.at(-1)!.push(index)
   })
   return groups.map((indices) => ({
     first: x(indices[0]!),
+    single: indices.length === 1 ? y(props.candles[indices[0]!]!.close) : null,
     last: x(indices.at(-1)!),
     points: indices
       .map((i) => `${x(i)},${y(props.candles[i]!.close)}`)
@@ -229,7 +220,22 @@ watch(
         visualRequested ? '차트 그림 숨기기' : '차트 그림 보기'
       }}
     </button>
-    <div v-if="visualVisible" class="chart-frame">
+    <div
+      v-if="visualVisible"
+      class="chart-frame"
+      :style="{
+        '--series':
+          direction > 0
+            ? 'var(--up)'
+            : direction < 0
+              ? 'var(--down)'
+              : 'var(--muted)',
+      }"
+    >
+      <div class="range-prices">
+        <span>최고 {{ formatWon(String(max)) }}</span>
+        <span>최저 {{ formatWon(String(min)) }}</span>
+      </div>
       <svg
         class="chart-svg"
         viewBox="0 0 520 250"
@@ -256,7 +262,15 @@ watch(
               :points="`${segment.first},214 ${segment.points} ${segment.last},214`"
               class="chart-area"
             />
-            <polyline :points="segment.points" class="chart-line" />
+            <circle
+              v-if="segment.single !== null"
+              class="chart-single"
+              :cx="segment.first"
+              :cy="segment.single"
+              r="2"
+              fill="var(--series)"
+            />
+            <polyline v-else :points="segment.points" class="chart-line" />
           </template>
         </template>
         <g v-else>
@@ -272,9 +286,9 @@ watch(
               :y2="y(candle.low)"
             />
             <rect
-              :x="x(index) - 4"
+              :x="x(index) - scale.width / 2"
               :y="Math.min(y(candle.open), y(candle.close))"
-              width="8"
+              :width="scale.width"
               :height="Math.max(2, Math.abs(y(candle.open) - y(candle.close)))"
             />
           </g>
@@ -307,6 +321,10 @@ watch(
         }}</span>
       </div>
     </div>
+    <p v-if="visualVisible && scale.breaks.size" class="section-caption">
+      시간 간격은 줄여 표시해요. 선이 끊긴 구간은 경향 읽기에서 확인할 수
+      있어요.
+    </p>
     <ChartSonification
       :candles="candles"
       :interval-minutes="intervalMinutes"
@@ -453,6 +471,46 @@ watch(
 </template>
 
 <style scoped>
+.chart-frame {
+  container-type: inline-size;
+}
+.chart-time-labels {
+  grid-column: 1/-1;
+}
+@container (max-width: 32rem) {
+  .chart-time-labels span:nth-child(2):not(:last-child) {
+    display: none;
+  }
+  .chart-time-labels {
+    font-size: 0.875rem;
+  }
+}
+
+.range-prices {
+  grid-column: 1/-1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.chart-frame .chart-svg .chart-line {
+  stroke: var(--series);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.chart-frame .chart-svg .chart-area {
+  fill: var(--series);
+  opacity: 0.09;
+}
+.chart-frame .chart-dot {
+  fill: var(--series);
+}
+.chart-frame .candle-up,
+.chart-frame .candle-down {
+  stroke-width: 0.7;
+}
+
 .price-chart > .chart-controls {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }

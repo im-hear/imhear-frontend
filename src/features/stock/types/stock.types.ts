@@ -12,6 +12,7 @@ export type Stock = {
   sample: true
 }
 export type Candle = {
+  gapBefore?: 'none' | 'closed' | 'unknown'
   status?: 'provisional'
   time: string
   open: number
