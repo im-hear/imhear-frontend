@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useMarketQuotes } from '@/features/stock/composables/useMarketQuotes'
-import { marketQuoteNarration } from '@/features/stock/utils/quote'
+import {
+  marketQuoteNarration,
+  stockListNotice,
+} from '@/features/stock/utils/quote'
 import type { Stock } from '@/features/stock/types/stock.types'
 import { formatWon } from '@/utils/format'
 import { usePreferencesStore } from '@/features/accessibility/stores/preferences'
@@ -20,6 +23,14 @@ const props = defineProps<{
 }>()
 const { quotes } = useMarketQuotes(
   computed(() => props.items.map((item) => item.symbol)),
+)
+const notices = computed(() =>
+  Object.fromEntries(
+    props.items.map(({ symbol }) => {
+      const entry = quotes.value[symbol]
+      return [symbol, stockListNotice(entry?.quote ?? null, entry?.error)]
+    }),
+  ),
 )
 function narration(stock: Stock) {
   const entry = quotes.value[stock.symbol]
@@ -55,11 +66,14 @@ function narration(stock: Stock) {
           }}</strong>
         </span>
         <span
-          v-if="!quotes[stock.symbol]?.quote"
+          v-if="notices[stock.symbol]"
           class="stock-source"
-          :class="{ 'loading-status': !quotes[stock.symbol]?.error }"
+          :class="{
+            'loading-status':
+              !quotes[stock.symbol]?.quote && !quotes[stock.symbol]?.error,
+          }"
         >
-          {{ quotes[stock.symbol]?.error ? '시세 확인 불가' : '시세 확인 중' }}
+          {{ notices[stock.symbol] }}
         </span>
       </RouterLink>
       <button

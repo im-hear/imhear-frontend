@@ -27,8 +27,7 @@ async function logout() {
   error.value = ''
   logoutFailed.value = false
   try {
-    await unsubscribeDevice(auth).catch(() => undefined)
-    await auth.logout()
+    await auth.logout(unsubscribeDevice)
   } catch (cause) {
     logoutFailed.value = true
     error.value = authMessage(cause)

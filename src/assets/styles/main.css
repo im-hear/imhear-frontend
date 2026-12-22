@@ -273,6 +273,7 @@ dd,
 .button-secondary {
   background: var(--blue-soft);
   color: var(--down);
+  transition: transform 160ms ease;
   border-radius: 16px;
 }
 .button-secondary:hover:not(:disabled) {

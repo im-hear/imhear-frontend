@@ -16,6 +16,7 @@ onBeforeUnmount(() => panel.value?.close())
     <dialog
       ref="panel"
       class="agent-panel"
+      data-voice-panel
       aria-label="투자 에이전트"
       @cancel.prevent="emit('close')"
       @click.self="emit('close')"

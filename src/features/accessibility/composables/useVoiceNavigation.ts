@@ -15,7 +15,18 @@ export function useVoiceNavigation(enabled: () => boolean, back: () => void) {
       usesNativeNavigation(event.target)
     )
       return
+    const dialogs = document.querySelectorAll('dialog[open]')
+    const panel = dialogs.item(0)
+    if (
+      panel &&
+      (dialogs.length > 1 ||
+        !panel.hasAttribute('data-voice-panel') ||
+        !(event.target instanceof Node) ||
+        !panel.contains(event.target))
+    )
+      return
     if (event.key === 'Backspace') {
+      if (panel) return
       if (event.repeat) return
       event.preventDefault()
       back()
@@ -28,10 +39,14 @@ export function useVoiceNavigation(enabled: () => boolean, back: () => void) {
           ? -1
           : 0
     if (!direction) return
+    const controls =
+      ':is(a[href], button, input, select, textarea, summary, [tabindex])'
     const nodes = Array.from(
-      document.querySelectorAll<HTMLElement>(
-        ':is(.app-header, .app-layout) :is(a[href], button, input, select, textarea, summary, [tabindex])',
-      ),
+      panel
+        ? panel.querySelectorAll<HTMLElement>(controls)
+        : document.querySelectorAll<HTMLElement>(
+            ':is(.app-header, .app-layout) ' + controls,
+          ),
     ).filter(
       (node) =>
         node.tabIndex >= 0 &&

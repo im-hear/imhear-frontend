@@ -1,7 +1,7 @@
 import { onMounted, onScopeDispose, ref, watch } from 'vue'
 import {
   useAuthSession,
-  type AuthSession,
+  type LogoutCleanup,
 } from '@/features/auth/stores/session'
 import { record, request } from '@/lib/http'
 import { changeInbox } from '../api/notifications'
@@ -23,18 +23,23 @@ async function registration() {
     ? worker
     : undefined
 }
-export async function unsubscribeDevice(auth: AuthSession) {
+export const unsubscribeDevice: LogoutCleanup = async ({
+  token,
+  csrf,
+  isCurrent,
+}) => {
   if (!('serviceWorker' in navigator)) return
   const subscription = await (
     await registration()
   )?.pushManager?.getSubscription()
-  if (!subscription) return
+  if (!subscription || !isCurrent()) return
   const endpoint = subscription.endpoint
   await Promise.allSettled([
     subscription.unsubscribe(),
-    auth.writePrivate((token, csrf) =>
-      changeInbox(token, csrf, 'DELETE', '/push', { endpoint }),
-    ),
+    csrf.then((value) => {
+      if (value?.trim() && isCurrent())
+        return changeInbox(token, value, 'DELETE', '/push', { endpoint })
+    }),
   ])
 }
 function keyBytes(key: string) {
