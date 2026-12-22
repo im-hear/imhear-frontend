@@ -19,7 +19,7 @@ const selected = computed(
 function apply(step: (typeof steps)[number]) {
   updatePreferences({ fontScale: step.value })
   showToast(`글자 크기를 ${step.percent}%로 변경했어요.`, {
-    title: '보기 설정',
+    title: '설정',
     icon: 'Settings',
   })
   if (

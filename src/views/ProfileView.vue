@@ -161,7 +161,7 @@ const investmentLinks = [
           ><AppIcon name="SlidersHorizontal"
         /></span>
         <span class="profile-row-copy"
-          ><strong>보기 설정</strong
+          ><strong>설정</strong
           ><span>{{ viewingSummary }}<br />{{ themeLabel }}</span></span
         >
         <AppIcon name="ChevronRight" :size="20" />

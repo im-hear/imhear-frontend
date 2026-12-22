@@ -8,10 +8,24 @@ import { stocks } from '@/features/stock/utils/stockCatalog'
 import { marketQuoteNarration } from '@/features/stock/utils/quote'
 import { getQuote, MarketApiError } from '@/features/stock/api/market.api'
 import type { askAgent } from '../api/questions'
-import { orderHandoff } from '../utils/orderHandoff'
+import { cancelsOrderContext, orderHandoff } from '../utils/orderHandoff'
+import { conversationHistory, type HistoryEntry } from '../utils/history'
+import {
+  documentLink,
+  navigationLink,
+  publicAccountLink,
+  type ResultLink,
+} from '../utils/navigation'
 export type Tool = {
   title: string
-  state: 'running' | 'done' | 'unavailable' | 'stopped' | 'linked' | 'clarify'
+  state:
+    | 'running'
+    | 'done'
+    | 'answered'
+    | 'unavailable'
+    | 'stopped'
+    | 'linked'
+    | 'clarify'
   detail: string
   sample: boolean
 }
@@ -24,8 +38,9 @@ export type Message = {
   question: string
   answer: string
   tools: Tool[]
-  link?: { label: string; to: string }
-  disclosureLink?: { label: string; to: string }
+  link?: ResultLink
+  disclosureLink?: ResultLink
+  historyExcluded?: boolean
 }
 
 // 카카오뱅크·삼성전자우처럼 다른 종목명의 일부인 경우는 제외한다.
@@ -38,7 +53,11 @@ function mentionsCompany(question: string, name: string) {
   )
 }
 
-type Ask = (query: string, signal: AbortSignal) => ReturnType<typeof askAgent>
+type Ask = (
+  query: string,
+  signal: AbortSignal,
+  history?: HistoryEntry[],
+) => ReturnType<typeof askAgent>
 
 export function createConversation(
   gateway: () => Ask | undefined = () => undefined,
@@ -48,6 +67,13 @@ export function createConversation(
   const pending = ref(false)
   let controller: AbortController | undefined
   let generation = 0
+  let orderContext:
+    | {
+        symbol: string
+        at: number
+        handoff: NonNullable<ReturnType<typeof orderHandoff>>
+      }
+    | undefined
   function stop() {
     generation++
     controller?.abort()
@@ -66,6 +92,7 @@ export function createConversation(
   async function send(input: string, selected?: string) {
     const question = input.trim().slice(0, 2000)
     if (!question || pending.value) return
+    const history = conversationHistory(messages.value)
     const current = ++generation
     const news = question.includes('뉴스')
     const disclosures = question.includes('공시')
@@ -83,14 +110,15 @@ export function createConversation(
         ...question.matchAll(/(?<!\d)\d{6}(?!\d)/g),
       ].map((item) => (typeof item === 'string' ? item : item[0])),
     )
-    const trade = /매수|매도|구매|주문/.test(question)
+    const spokenOrder = orderHandoff(question)
+    const explicitTrade = !!spokenOrder || /매수|매도|구매|주문/.test(question)
     const compact = normalized.replace(/\s+/g, '')
     const fallback = messages.value.at(-1)?.symbol ?? selected
     const trend =
-      /분석|거래량|추세|흐름|차트|고점|고가|저점|저가|수익률|변화|개월|달|분기|년|주간|[0-9]+[일주]|어제|작년|전망|예측/.test(
+      /분석|거래량|추세|흐름|차트|고점|고가|저점|저가|수익률|변화|개월|(?:[0-9]+|한|두|세|네|지난|이번|저번|다음)달|분기|[0-9]+년|연간|올해|주간|[0-9]+[일주]|어제|작년|전망|예측/.test(
         compact,
       )
-    if (!document && !trade) {
+    if (!document && !explicitTrade) {
       for (const [alias, code] of Object.entries({
         삼전: '005930',
         삼성전자: '005930',
@@ -117,6 +145,19 @@ export function createConversation(
         candidates.add(fallback)
     }
     const symbol = candidates.size === 1 ? [...candidates][0] : undefined
+    if (
+      cancelsOrderContext(question) ||
+      (orderContext &&
+        (current - orderContext.at > 4 ||
+          (candidates.size > 0 &&
+            (candidates.size !== 1 || symbol !== orderContext.symbol))))
+    )
+      orderContext = undefined
+    const trade =
+      explicitTrade ||
+      !!(
+        orderContext && orderHandoff(question, orderContext.handoff.conditions)
+      )
     const name =
       stocks.find((item) => item.symbol === symbol)?.name ?? `종목 ${symbol}`
     messages.value.push({
@@ -141,7 +182,25 @@ export function createConversation(
     })
     const target = messages.value.at(-1)!
     const tool = target.tools[0]!
-    const ask = !document && (trade || !trend) ? gateway() : undefined
+    const chartNavigation = /차트(?:화면)?(?:를|을)?(?:열|보여|이동)/.test(
+      compact,
+    )
+    const orderConcept =
+      /시장가|지정가|호가|패스키/.test(compact) &&
+      /뭐|무엇|차이|뜻|의미|설명|왜/.test(compact)
+    const ask =
+      document || trade || !trend || chartNavigation || orderConcept
+        ? gateway()
+        : undefined
+    const accountLink = !ask && publicAccountLink(question)
+    if (accountLink) {
+      target.answer = accountLink.answer ?? '계정 화면을 열 수 있어요.'
+      target.link = accountLink
+      tool.title = accountLink.title ?? '계정 화면 안내'
+      tool.state = 'linked'
+      tool.detail = accountLink.label
+      return
+    }
     if (ask) {
       if (question.length > 500) {
         tool.state = 'clarify'
@@ -153,16 +212,45 @@ export function createConversation(
       const request = new AbortController()
       controller = request
       try {
-        const result = await ask(question, request.signal)
+        const result = history.length
+          ? await ask(question, request.signal, history)
+          : await ask(question, request.signal)
         if (current !== generation) return
         target.symbol = result.symbol
+        target.historyExcluded = result.historyExcluded
         target.answer = result.answer || '추가로 확인할 내용을 알려주세요.'
         tool.state = result.intent ? 'done' : 'clarify'
         tool.detail = 'Spring 에이전트 응답'
-        if (result.symbol && result.intent) {
+        if (result.intent === 'GUIDE') {
+          target.symbol = undefined
+          tool.title = '에이전트 안내'
+          tool.state = result.answer.trim() ? 'answered' : 'clarify'
+          tool.detail = ''
+        } else if (result.intent === 'NAVIGATE') {
+          target.link = navigationLink(result.destination, result.symbol)
+          tool.title = target.link?.title ?? '화면 이동 안내'
+          tool.state = target.link ? 'linked' : 'clarify'
+          target.answer = target.link?.answer ?? '어느 화면을 열까요?'
+        } else if (result.intent === 'NEWS') {
+          const documentSymbol = result.symbol ?? symbol
+          target.link = documentLink(
+            !news && disclosures ? 'DISCLOSURES' : 'NEWS',
+            documentSymbol,
+          )
+          if (news && disclosures)
+            target.disclosureLink = documentLink('DISCLOSURES', documentSymbol)
+          if (!result.answer)
+            target.answer = target.link.answer ?? target.answer
+          tool.state = 'linked'
+        } else if (result.symbol && result.intent) {
+          const previous =
+            orderContext?.symbol === result.symbol
+              ? orderContext.handoff.conditions
+              : undefined
           const handoff =
-            result.intent === 'ORDER_DRAFT' && orderHandoff(question)
+            result.intent === 'ORDER_DRAFT' && orderHandoff(question, previous)
           if (handoff) {
+            orderContext = { symbol: result.symbol, at: current, handoff }
             target.orderSide = handoff.side
             target.link = {
               label: '모의주문 조건 확인',
@@ -201,18 +289,24 @@ export function createConversation(
       tool.detail = `${name} · ${symbol}`
       target.answer = `${name}의 ${kind} 목록에서 원문과 출처를 확인해 보세요.`
       const disclosureLink = {
+        ...documentLink('DISCLOSURES', symbol),
         label: `${name} 공시 보기`,
         to: `/news?symbol=${symbol}&type=disclosures`,
       }
       target.link = news
-        ? { label: `${name} 뉴스 보기`, to: `/news?symbol=${symbol}&type=news` }
+        ? {
+            ...documentLink('NEWS', symbol),
+            label: `${name} 뉴스 보기`,
+            to: `/news?symbol=${symbol}&type=news`,
+          }
         : disclosureLink
       if (news && disclosures) target.disclosureLink = disclosureLink
       return
     }
     target.link = { label: `${name} 상세 보기`, to: `/stocks/${symbol}` }
     if (trade) {
-      target.orderSide = /매도/.test(question) ? 'sell' : 'buy'
+      target.orderSide =
+        spokenOrder?.side ?? (/매도/.test(question) ? 'sell' : 'buy')
       tool.state = 'unavailable'
       tool.detail = '주문 실행 없음 · 패스키 승인 필요'
       target.answer = `${name} 주문을 실행하지 않았어요. 초안 화면에서 모의계좌의 주문 가능 금액과 수량을 직접 확인해 주세요.`
@@ -299,6 +393,7 @@ export function createConversation(
   function reset() {
     stop()
     messages.value = []
+    orderContext = undefined
   }
   return { messages, pending, send, stop, reset }
 }

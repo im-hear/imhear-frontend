@@ -36,7 +36,11 @@ const capturing = computed(
 const message = ref('말하기를 시작하면 마이크 사용 권한을 확인해요.')
 let recognition: Recognition | undefined
 let generation = 0
+let settleTimer: number | undefined
+const settleDelay = 1800
 function stop() {
+  window.clearTimeout(settleTimer)
+  settleTimer = undefined
   generation++
   const previous = recognition
   recognition = undefined
@@ -79,10 +83,12 @@ function start() {
   const current = ++generation
   let failed = false
   recognition.lang = 'ko-KR'
-  recognition.continuous = false
+  recognition.continuous = true
   recognition.interimResults = true
   recognition.onresult = (event) => {
     if (current !== generation || failed) return
+    window.clearTimeout(settleTimer)
+    settleTimer = undefined
     const results = Array.from(event.results)
     transcript.value = results
       .map((result) => result[0]?.transcript ?? '')
@@ -92,22 +98,21 @@ function start() {
       results.length &&
       results.every((result) => result.isFinal) &&
       transcript.value
-    )
-      confirmTranscript()
+    ) {
+      state.value = 'processing'
+      message.value = '잠시 후 검색해요. 계속 말하면 질문을 이어서 받아요.'
+      settleTimer = window.setTimeout(() => {
+        if (current === generation) confirmTranscript()
+      }, settleDelay)
+    } else {
+      state.value = 'listening'
+      message.value = '듣고 있어요. 궁금한 내용을 말씀해주세요.'
+    }
   }
   recognition.onspeechend = () => {
     if (current !== generation || failed || state.value !== 'listening') return
     state.value = 'processing'
     message.value = '인식이 완료되면 입력한 질문으로 자동 검색해요.'
-    try {
-      recognition?.stop()
-    } catch {
-      failed = true
-      stop()
-      state.value = 'error'
-      message.value =
-        '인식을 마무리하지 못했어요. 다시 말하거나 직접 입력해주세요.'
-    }
   }
   recognition.onerror = (event) => {
     if (current !== generation) return
@@ -122,10 +127,12 @@ function start() {
   }
   recognition.onend = () => {
     if (current !== generation) return
+    if (settleTimer !== undefined) return
     stop()
-    transcript.value = ''
     if (!failed) {
-      message.value = '말씀을 듣지 못했어요. 다시 시작하거나 직접 입력해주세요.'
+      message.value = transcript.value
+        ? '인식이 끝났어요. 질문을 확인하고 직접 검색할 수 있어요.'
+        : '말씀을 듣지 못했어요. 다시 시작하거나 직접 입력해주세요.'
     }
   }
   registerRecognitionStop(stop)

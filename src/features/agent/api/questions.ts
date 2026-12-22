@@ -1,10 +1,13 @@
 import type { AuthSession } from '@/features/auth/stores/session'
 import { AppError, record, request } from '@/lib/http'
+import { currentQuoteAnswer } from '../utils/currentQuoteAnswer'
+import type { HistoryEntry } from '../utils/history'
 
 export async function askAgent(
   auth: AuthSession,
   query: string,
   signal: AbortSignal,
+  history?: HistoryEntry[],
 ) {
   const body = await auth.writePrivate((token, csrf) =>
     request('/api/v1/agent/questions', {
@@ -16,7 +19,7 @@ export async function askAgent(
         'X-CSRF-TOKEN': csrf,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ query }),
+      body: JSON.stringify(history?.length ? { query, history } : { query }),
     }),
   )
   const result = record(body)
@@ -28,7 +31,8 @@ export async function askAgent(
     ? (record(decision.result)?.reasonSummary ??
       decision.message ??
       record(decision.error)?.detail)
-    : (record(market?.result)?.interpretation ??
+    : (currentQuoteAnswer(route, market) ??
+      record(market?.result)?.interpretation ??
       market?.message ??
       record(market?.error)?.detail)
   return {
@@ -37,6 +41,12 @@ export async function askAgent(
         ? route.symbol
         : undefined,
     intent: typeof route.intent === 'string' ? route.intent : undefined,
+    ...(typeof route.destination === 'string'
+      ? { destination: route.destination }
+      : {}),
+    ...(record(decision?.error) || record(market?.error)
+      ? { historyExcluded: true }
+      : {}),
     answer:
       typeof message === 'string'
         ? message

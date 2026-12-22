@@ -119,8 +119,15 @@ const clock = new Intl.DateTimeFormat('ko-KR', {
         수량을 확인해 주세요.
       </p>
       <p v-else-if="receipt?.status === 'REJECTED'">{{ rejection }}</p>
+      <p v-else-if="receipt?.status === 'SUBMITTING'">
+        키움 모의투자의 접수 결과를 기다리고 있어요.
+      </p>
+      <p v-else>
+        키움 주문번호가 아직 확인되지 않았어요. 주문·체결 내역에서 확인해
+        주세요.
+      </p>
       <GuideNote
-        v-else
+        v-if="receipt?.status !== 'ACCEPTED' && receipt?.status !== 'REJECTED'"
         icon="CircleAlert"
         title="같은 주문을 다시 제출하지 마세요"
       >
