@@ -17,6 +17,11 @@ defineProps<{
   symbol?: string
   initialSide?: 'BUY' | 'SELL'
   resumeDraftId?: string
+  initialTerms?: {
+    quantity?: string
+    orderType?: 'MARKET' | 'LIMIT'
+    limitPrice?: string
+  }
 }>()
 const { accountId, state, pending, load } = useOrderAccount()
 const livePrice = ref<string>()
@@ -180,6 +185,7 @@ const clock = new Intl.DateTimeFormat('ko-KR', {
         :symbol="symbol"
         :initial-side="initialSide"
         :resume-draft-id="resumeDraftId"
+        :initial-terms="initialTerms"
         :approving="busy"
         :approval-error="error"
         @submit="submit"

@@ -2,6 +2,12 @@ import { computed, ref, shallowRef, watch, onScopeDispose } from 'vue'
 import { useAuthSession } from '@/features/auth/stores/session'
 import { AppError } from '@/lib/http'
 import {
+  clearDraftKey,
+  draftRecoverySlot,
+  readDraftKey,
+  writeDraftKey,
+} from './draftRecovery'
+import {
   createDraft,
   getCapacity,
   getDraft,
@@ -17,20 +23,23 @@ export function useOrderDraft(
   symbol: string,
   initialSide: OrderTerms['side'],
   onAccessLost: () => void,
+  initial?: {
+    quantity?: string
+    orderType?: 'MARKET' | 'LIMIT'
+    limitPrice?: string
+  },
 ) {
   const auth = useAuthSession()
   const side = ref(initialSide),
-    orderType = ref<OrderTerms['orderType']>('LIMIT')
-  const price = ref(''),
-    quantity = ref('1')
+    orderType = ref<OrderTerms['orderType']>(initial?.orderType ?? 'LIMIT')
+  const price = ref(initial?.limitPrice ?? ''),
+    quantity = ref(initial?.quantity ?? '1')
   const capacity = shallowRef<OrderCapacity>(),
     draft = shallowRef<OrderDraft>()
   const expired = ref(false),
     busy = ref(false),
     error = ref('')
-  let key = '',
-    pending: AbortController | undefined,
-    timer: number | undefined
+  let pending: AbortController | undefined, timer: number | undefined
   const terms = computed<OrderTerms>(() => ({
     symbol,
     side: side.value,
@@ -41,6 +50,18 @@ export function useOrderDraft(
     () => orderType.value === 'MARKET' || positive(price.value),
   )
   const validQuantity = computed(() => positive(quantity.value))
+  const slot = computed(() => {
+    const memberId = auth.state.member?.id
+    return memberId && validPrice.value && validQuantity.value
+      ? draftRecoverySlot(memberId, accountId, terms.value, quantity.value)
+      : undefined
+  })
+  const recoveryVersion = ref(0)
+  const recoveryKey = computed(() => {
+    void recoveryVersion.value
+    return slot.value ? readDraftKey(slot.value) : undefined
+  })
+  const recovering = computed(() => !!recoveryKey.value && !draft.value)
   const exceeds = computed(
     () =>
       !!capacity.value &&
@@ -49,10 +70,9 @@ export function useOrderDraft(
   )
   const canCreate = computed(
     () =>
-      !!capacity.value &&
       validPrice.value &&
       validQuantity.value &&
-      !exceeds.value &&
+      (!!recoveryKey.value || (!!capacity.value && !exceeds.value)) &&
       !busy.value &&
       !draft.value,
   )
@@ -62,7 +82,6 @@ export function useOrderDraft(
     expired.value = false
     draft.value = undefined
     capacity.value = undefined
-    key = ''
     error.value = ''
   }
   watch(
@@ -78,7 +97,6 @@ export function useOrderDraft(
   watch(
     quantity,
     () => {
-      key = ''
       error.value = ''
     },
     { flush: 'sync' },
@@ -104,6 +122,7 @@ export function useOrderDraft(
     pending = controller
     busy.value = true
     error.value = ''
+    let creation: { slot: string; key: string } | undefined
     try {
       if (action === 'resume' && draftId) {
         const result = await getDraft(auth, accountId, draftId, signal)
@@ -116,8 +135,16 @@ export function useOrderDraft(
         const result = await getCapacity(auth, accountId, terms.value, signal)
         if (!signal.aborted) capacity.value = result
       } else if (action === 'create') {
-        // 응답 유실 시 같은 조건으로 직접 재시도할 때만 키를 재사용한다.
-        key ||= crypto.randomUUID()
+        const target = slot.value
+        if (!target) throw new AppError('SESSION_CHANGED')
+        const key = recoveryKey.value ?? crypto.randomUUID()
+        if (!writeDraftKey(target, key)) {
+          error.value =
+            '초안 복구 정보를 저장할 수 없어요. 브라우저 저장 설정을 확인해 주세요.'
+          return
+        }
+        creation = { slot: target, key }
+        recoveryVersion.value++
         const result = await createDraft(
           auth,
           accountId,
@@ -126,7 +153,11 @@ export function useOrderDraft(
           key,
           signal,
         )
-        if (!signal.aborted) showDraft(result)
+        if (!signal.aborted && slot.value === target) {
+          clearDraftKey(target, key)
+          recoveryVersion.value++
+          showDraft(result)
+        }
       } else {
         const original = draft.value
         if (!original || expired.value) return
@@ -162,6 +193,10 @@ export function useOrderDraft(
         // 저장 후 응답 본문이 유실된 경우에도 같은 키로만 재시도한다.
         (code === 'INVALID_RESPONSE' && action !== 'create')
       ) {
+        if (creation && status !== 409) {
+          clearDraftKey(creation.slot, creation.key)
+          recoveryVersion.value++
+        }
         edit()
         error.value =
           status === 410
@@ -200,6 +235,7 @@ export function useOrderDraft(
     validQuantity,
     exceeds,
     canCreate,
+    recovering,
     edit,
     lookup: () => validPrice.value && run('capacity'),
     create: () => canCreate.value && run('create'),

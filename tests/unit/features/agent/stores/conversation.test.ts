@@ -136,7 +136,9 @@ describe('agent financial query', () => {
       '삼성전자 매수 초안',
       expect.any(AbortSignal),
     )
-    expect(chat.messages.value[0]?.link?.to).toBe('/order/005930?side=buy')
+    expect(chat.messages.value[0]?.link?.to).toBe(
+      '/order/005930?side=buy&handoff=1',
+    )
     expect(getQuote).not.toHaveBeenCalled()
     await chat.send('삼성전자 공시')
     expect(ask).toHaveBeenCalledTimes(1)
