@@ -5,6 +5,7 @@ import { stocks } from '@/features/stock/utils/stockCatalog'
 import { marketQuoteNarration } from '@/features/stock/utils/quote'
 import { getQuote, MarketApiError } from '@/features/stock/api/market.api'
 import type { askAgent } from '../api/questions'
+import { orderHandoff } from '../utils/orderHandoff'
 export type Tool = {
   title: string
   state: 'running' | 'done' | 'unavailable' | 'stopped' | 'linked' | 'clarify'
@@ -120,13 +121,13 @@ export function createConversation(
         tool.state = result.intent ? 'done' : 'clarify'
         tool.detail = 'Spring 에이전트 응답'
         if (result.symbol && result.intent) {
-          const buy = /매수|구매/.test(question)
-          const sell = /매도/.test(question)
-          if (result.intent === 'ORDER_DRAFT' && buy !== sell) {
-            target.orderSide = sell ? 'sell' : 'buy'
+          const handoff =
+            result.intent === 'ORDER_DRAFT' && orderHandoff(question)
+          if (handoff) {
+            target.orderSide = handoff.side
             target.link = {
               label: '모의주문 조건 확인',
-              to: `/order/${result.symbol}?side=${target.orderSide}`,
+              to: `/order/${result.symbol}?${handoff.params}`,
             }
           } else {
             target.link = {

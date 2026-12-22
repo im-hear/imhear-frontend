@@ -3,6 +3,23 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import OrderWorkspace from '@/features/trading/components/OrderWorkspace.vue'
 const route = useRoute()
+function positive(value: unknown) {
+  return typeof value === 'string' && /^[1-9]\d{0,11}$/.test(value)
+    ? value
+    : undefined
+}
+const initialTerms = computed(() => {
+  if (route.query.handoff !== '1' || route.query.draft !== undefined) return
+  const type = route.query.orderType
+  const orderType: 'MARKET' | 'LIMIT' | undefined =
+    type === 'MARKET' || type === 'LIMIT' ? type : undefined
+  return {
+    quantity: positive(route.query.quantity) ?? '',
+    orderType,
+    limitPrice:
+      orderType === 'LIMIT' ? positive(route.query.limitPrice) : undefined,
+  }
+})
 const symbol = computed(() => String(route.params.symbol))
 const side = computed(() =>
   route.query.side === 'sell'
@@ -19,6 +36,7 @@ const side = computed(() =>
     :key="route.fullPath"
     :symbol="symbol"
     :initial-side="side"
+    :initial-terms="initialTerms"
     :resume-draft-id="
       typeof route.query.draft === 'string' ? route.query.draft : undefined
     "

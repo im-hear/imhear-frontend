@@ -17,6 +17,11 @@ const props = defineProps<{
   approving: boolean
   approvalError: string
   resumeDraftId?: string
+  initialTerms?: {
+    quantity?: string
+    orderType?: 'MARKET' | 'LIMIT'
+    limitPrice?: string
+  }
 }>()
 const emit = defineEmits<{
   submit: [draft: OrderDraft]
@@ -61,13 +66,18 @@ const {
   validQuantity,
   exceeds,
   canCreate,
+  recovering,
   edit,
   lookup,
   create,
   check,
   resume,
-} = useOrderDraft(props.accountId, props.symbol, props.initialSide, () =>
-  emit('accessLost'),
+} = useOrderDraft(
+  props.accountId,
+  props.symbol,
+  props.initialSide,
+  () => emit('accessLost'),
+  props.initialTerms,
 )
 onMounted(() => {
   if (props.resumeDraftId) void resume(props.resumeDraftId)
@@ -345,7 +355,8 @@ function readOrder() {
         :disabled="!canCreate"
         @click="create"
       >
-        초안 만들기<AppIcon name="ArrowRight" />
+        {{ recovering ? '기존 초안 복구' : '초안 만들기'
+        }}<AppIcon name="ArrowRight" />
       </button>
     </template>
     <template v-else>
