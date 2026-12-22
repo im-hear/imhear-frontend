@@ -1,3 +1,4 @@
+import { readNews } from './news'
 import type { AuthSession } from '@/features/auth/stores/session'
 import { AppError, record, request } from '@/lib/http'
 import { currentQuoteAnswer } from '../utils/currentQuoteAnswer'
@@ -8,6 +9,7 @@ export async function askAgent(
   query: string,
   signal: AbortSignal,
   history?: HistoryEntry[],
+  symbol?: string,
 ) {
   const body = await auth.writePrivate((token, csrf) =>
     request('/api/v1/agent/questions', {
@@ -19,7 +21,11 @@ export async function askAgent(
         'X-CSRF-TOKEN': csrf,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify(history?.length ? { query, history } : { query }),
+      body: JSON.stringify({
+        query,
+        symbol,
+        history: history?.length ? history : undefined,
+      }),
     }),
   )
   const result = record(body)
@@ -35,7 +41,19 @@ export async function askAgent(
       record(market?.result)?.interpretation ??
       market?.message ??
       record(market?.error)?.detail)
+  const news = ['NEWS', 'ANALYSIS', 'DECISION'].includes(String(route.intent))
+    ? readNews(result.news, route.symbol)
+    : undefined
+  if (symbol && route.symbol && symbol !== route.symbol)
+    throw new AppError('INVALID_RESPONSE')
+  const summary =
+    typeof message === 'string'
+      ? message
+      : typeof route.message === 'string'
+        ? route.message
+        : ''
   return {
+    ...(news ? { citations: news.citations } : {}),
     symbol:
       typeof route.symbol === 'string' && /^\d{6}$/.test(route.symbol)
         ? route.symbol
@@ -47,11 +65,6 @@ export async function askAgent(
     ...(record(decision?.error) || record(market?.error)
       ? { historyExcluded: true }
       : {}),
-    answer:
-      typeof message === 'string'
-        ? message
-        : typeof route.message === 'string'
-          ? route.message
-          : '',
+    answer: [summary, news?.answer].filter(Boolean).join(' '),
   }
 }

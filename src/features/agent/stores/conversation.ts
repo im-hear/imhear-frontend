@@ -1,3 +1,4 @@
+import type { Citation } from '../api/news'
 import type { AuthSession } from '@/features/auth/stores/session'
 import { analyze } from '../api/analysis'
 import { AppError } from '@/lib/http'
@@ -32,6 +33,7 @@ export type Tool = {
 export type Message = {
   symbol?: string
   evidence?: string
+  citations?: Citation[]
   quote?: MarketQuote
   orderSide?: 'buy' | 'sell'
   id: number
@@ -57,6 +59,7 @@ type Ask = (
   query: string,
   signal: AbortSignal,
   history?: HistoryEntry[],
+  symbol?: string,
 ) => ReturnType<typeof askAgent>
 
 export function createConversation(
@@ -94,7 +97,7 @@ export function createConversation(
     if (!question || pending.value) return
     const history = conversationHistory(messages.value)
     const current = ++generation
-    const news = question.includes('뉴스')
+    const news = /뉴스|기사/.test(question)
     const disclosures = question.includes('공시')
     const document = news || disclosures
     const normalized = question.toLowerCase()
@@ -182,6 +185,11 @@ export function createConversation(
     })
     const target = messages.value.at(-1)!
     const tool = target.tools[0]!
+    const analyzeDocs =
+      document &&
+      /요약|분석|이슈|주가|시세|현재가|차트|등락|호재|악재|판단|살까|팔까|영향|핵심|정리|해석|어때/.test(
+        compact,
+      )
     const chartNavigation = /차트(?:화면)?(?:를|을)?(?:열|보여|이동)/.test(
       compact,
     )
@@ -201,6 +209,16 @@ export function createConversation(
       tool.detail = accountLink.label
       return
     }
+    if (analyzeDocs) {
+      tool.title = '뉴스·공시 분석'
+      if (!ask) {
+        tool.state = 'unavailable'
+        tool.detail = '로그인 필요'
+        target.answer = '뉴스·공시 분석을 이용하려면 로그인해 주세요.'
+        return
+      }
+      tool.detail = '근거 문서를 찾고 있어요.'
+    }
     if (ask) {
       if (question.length > 500) {
         tool.state = 'clarify'
@@ -212,15 +230,43 @@ export function createConversation(
       const request = new AbortController()
       controller = request
       try {
-        const result = history.length
-          ? await ask(question, request.signal, history)
-          : await ask(question, request.signal)
+        const implicit =
+          /^(최근|오늘|지난|한달|일주일|1주|[0-9]+개월|[0-9]+일|1년|이종목|이회사|주가|와|과|및|·)*(뉴스|공시|기사)/.test(
+            compact,
+          )
+        const result = analyzeDocs
+          ? await ask(
+              question,
+              request.signal,
+              history.length ? history : undefined,
+              symbol ?? (implicit && !candidates.size ? selected : undefined),
+            )
+          : history.length
+            ? await ask(question, request.signal, history)
+            : await ask(question, request.signal)
         if (current !== generation) return
         target.symbol = result.symbol
         target.historyExcluded = result.historyExcluded
         target.answer = result.answer || '추가로 확인할 내용을 알려주세요.'
         tool.state = result.intent ? 'done' : 'clarify'
         tool.detail = 'Spring 에이전트 응답'
+        if (result.citations) {
+          target.citations = result.citations
+          tool.state = result.citations.length ? 'done' : 'unavailable'
+          tool.detail = result.citations.length
+            ? '뉴스·공시 분석 완료'
+            : '문서 근거 확인 필요'
+          if (result.symbol)
+            target.link = {
+              label: '뉴스·공시 목록 보기',
+              to:
+                '/news?symbol=' +
+                result.symbol +
+                '&type=' +
+                (news ? 'news' : 'disclosures'),
+            }
+          return
+        }
         if (result.intent === 'GUIDE') {
           target.symbol = undefined
           tool.title = '에이전트 안내'

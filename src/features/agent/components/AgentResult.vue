@@ -134,6 +134,13 @@ const time = new Intl.DateTimeFormat('ko-KR', {
       <p v-if="message.answer" class="answer-text">{{ message.answer }}</p>
       <small v-if="message.evidence">{{ message.evidence }}</small>
     </template>
+    <ol v-if="message.citations?.length" aria-label="분석 근거" class="sources">
+      <li v-for="(source, index) in message.citations" :key="index">
+        <a :href="source.url" target="_blank" rel="noopener noreferrer">
+          근거 {{ index + 1 }} · {{ source.label }} 원문 보기 (새 창)
+        </a>
+      </li>
+    </ol>
     <div v-if="links.length && tool.state !== 'stopped'" class="links">
       <RouterLink
         v-for="link in links"
@@ -183,6 +190,20 @@ const time = new Intl.DateTimeFormat('ko-KR', {
   </div>
 </template>
 <style scoped>
+.sources {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sources a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+
 .settings-icon {
   color: var(--muted);
   flex-shrink: 0;

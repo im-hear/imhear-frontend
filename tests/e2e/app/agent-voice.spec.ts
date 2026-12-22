@@ -440,25 +440,7 @@ test('cancelled recognition does not submit late results and manual input remain
 test('a spoken month question requests authenticated analysis and exposes the answer for TTS', async ({
   page,
 }) => {
-  await mockRecognition(page)
-  await page.route('**/api/v1/auth/csrf', (route) =>
-    route.fulfill({ json: { headerName: 'X-CSRF-TOKEN', token: 'mock-csrf' } }),
-  )
-  await page.route('**/api/v1/auth/refresh', (route) =>
-    route.fulfill({
-      json: {
-        tokenType: 'Bearer',
-        accessToken: 'fixture.payload.signature',
-        expiresAt: '2099-01-01T00:00:00Z',
-        member: {
-          id: '10000000-0000-4000-8000-000000000001',
-          email: 'member@example.com',
-          displayName: '회원',
-          investmentProfileConsent: false,
-        },
-      },
-    }),
-  )
+  await authenticatedSpeech(page)
   const text = '최근 한 달 동안 주가 흐름은 어때?'
   let calls = 0
   await page.route('**/api/v1/agent/market/analysis', (route) => {
@@ -487,6 +469,81 @@ test('a spoken month question requests authenticated analysis and exposes the an
   expect(calls).toBe(1)
   await page.screenshot({
     path: 'test-results/screenshots/agent-period.png',
+    fullPage: true,
+  })
+})
+
+async function authenticatedSpeech(page: Page) {
+  await mockRecognition(page)
+  await page.route('**/api/v1/auth/csrf', (route) =>
+    route.fulfill({ json: { headerName: 'X-CSRF-TOKEN', token: 'mock-csrf' } }),
+  )
+  await page.route('**/api/v1/auth/refresh', (route) =>
+    route.fulfill({
+      json: {
+        tokenType: 'Bearer',
+        accessToken: 'fixture.payload.signature',
+        expiresAt: '2099-01-01T00:00:00Z',
+        member: {
+          id: '10000000-0000-4000-8000-000000000001',
+          email: 'member@example.com',
+          displayName: '회원',
+          investmentProfileConsent: false,
+        },
+      },
+    }),
+  )
+}
+
+test('voice news summary uses selected symbol and exposes attributed links and speech', async ({
+  page,
+}) => {
+  await authenticatedSpeech(page)
+  const text = '최근 공시 요약해 줘'
+  const url = 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261222000001'
+  await page.route('**/api/v1/agent/questions', (route) => {
+    expect(route.request().postDataJSON()).toEqual({
+      query: text,
+      symbol: '005930',
+    })
+    return route.fulfill({
+      json: {
+        route: { intent: 'NEWS', symbol: '005930' },
+        news: {
+          symbol: '005930',
+          status: 'SUCCESS',
+          result: {
+            claims: [
+              {
+                claim: '배당 관련 언급이 있어요.',
+                evidence: [
+                  {
+                    documentId: 'dart:20261222000001',
+                    source: 'opendart',
+                    publishedDate: '2026-12-22',
+                    url,
+                  },
+                ],
+              },
+            ],
+            risks: [],
+            uncertainties: [],
+          },
+        },
+      },
+    })
+  })
+  await page.goto('/agent?voice=1')
+  await expect(page.getByRole('dialog')).toContainText('듣고 있어요')
+  await speech(page, { text })
+  await expect(page.locator('.answer-text')).toContainText('배당')
+  await expect(page.getByRole('link', { name: /DART/ })).toHaveAttribute(
+    'href',
+    url,
+  )
+  await expect(page.getByRole('button', { name: '답변 듣기' })).toBeVisible()
+  await page.screenshot({
+    path: 'test-results/screenshots/agent-news.png',
     fullPage: true,
   })
 })
