@@ -13,6 +13,9 @@ const props = defineProps<{ message: Message }>()
 const stock = computed(() => findStock(props.message.symbol ?? ''))
 const quote = computed(() => props.message.quote)
 const change = computed(() => quote.value && describeChange(quote.value))
+const destination = computed(() =>
+  props.message.link?.title ? props.message.link : undefined,
+)
 const links = computed(() =>
   [props.message.link, props.message.disclosureLink].filter(
     (link) => link !== undefined,
@@ -40,7 +43,17 @@ const time = new Intl.DateTimeFormat('ko-KR', {
 <template>
   <section v-for="tool in message.tools" :key="tool.title" class="tool-card">
     <div class="top">
-      <StockLogo v-if="stock" :stock="stock" :size="36" />
+      <ThreeDIcon
+        v-if="destination?.icon && 'kind' in destination.icon"
+        :kind="destination.icon.kind"
+        :size="36"
+      />
+      <AppIcon
+        v-else-if="destination?.icon && 'name' in destination.icon"
+        :name="destination.icon.name"
+        :size="22"
+      />
+      <StockLogo v-else-if="stock" :stock="stock" :size="36" />
       <AppIcon
         v-else
         :name="message.symbol ? 'ChartNoAxesCombined' : 'CircleAlert'"
@@ -48,11 +61,17 @@ const time = new Intl.DateTimeFormat('ko-KR', {
       />
       <div class="identity">
         <strong>{{
-          stock?.name ??
-          (message.symbol ? '종목 ' + message.symbol : '종목을 확인해 주세요')
+          destination?.title ??
+          (tool.title === '화면 이동 안내'
+            ? tool.title
+            : (stock?.name ??
+              (message.symbol
+                ? '종목 ' + message.symbol
+                : '종목을 확인해 주세요')))
         }}</strong>
         <small v-if="stock"
-          >{{ stock.symbol }} · {{ stock.market.split(' · ')[0] }}</small
+          >{{ destination ? stock.name + ' · ' : '' }}{{ stock.symbol }} ·
+          {{ stock.market.split(' · ')[0] }}</small
         >
       </div>
       <span
@@ -118,13 +137,19 @@ const time = new Intl.DateTimeFormat('ko-KR', {
         class="result-link"
       >
         <ThreeDIcon
-          v-if="tool.state === 'linked'"
-          :kind="link.to.endsWith('disclosures') ? 'disclosure' : 'news'"
+          v-if="link.icon && 'kind' in link.icon"
+          :kind="link.icon.kind"
           :size="32"
         />
         <AppIcon
           v-else
-          :name="message.orderSide ? 'Wallet' : 'ChartNoAxesCombined'"
+          :name="
+            link.icon && 'name' in link.icon
+              ? link.icon.name
+              : message.orderSide
+                ? 'Wallet'
+                : 'ChartNoAxesCombined'
+          "
           :size="18"
         />
         <span class="result-label">{{ link.label }}</span>

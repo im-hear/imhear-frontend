@@ -13,6 +13,7 @@ import {
   documentLink,
   navigationLink,
   publicAccountLink,
+  type ResultLink,
 } from '../utils/navigation'
 export type Tool = {
   title: string
@@ -29,8 +30,8 @@ export type Message = {
   question: string
   answer: string
   tools: Tool[]
-  link?: { label: string; to: string }
-  disclosureLink?: { label: string; to: string }
+  link?: ResultLink
+  disclosureLink?: ResultLink
 }
 
 // 카카오뱅크·삼성전자우처럼 다른 종목명의 일부인 경우는 제외한다.
@@ -150,9 +151,9 @@ export function createConversation(
     const ask = document || trade || !trend || chartNavigation ? gateway() : undefined
     const accountLink = !ask && publicAccountLink(question)
     if (accountLink) {
-      target.answer = '계정 화면을 열 수 있어요.'
+      target.answer = accountLink.answer ?? '계정 화면을 열 수 있어요.'
       target.link = accountLink
-      tool.title = '계정 화면 안내'
+      tool.title = accountLink.title ?? '계정 화면 안내'
       tool.state = 'linked'
       tool.detail = accountLink.label
       return
@@ -176,9 +177,9 @@ export function createConversation(
         tool.detail = 'Spring 에이전트 응답'
         if (result.intent === 'NAVIGATE') {
           target.link = navigationLink(result.destination, result.symbol)
-          tool.title = '화면 이동 안내'
+          tool.title = target.link?.title ?? '화면 이동 안내'
           tool.state = target.link ? 'linked' : 'clarify'
-          if (!target.link) target.answer = '어느 화면을 열까요?'
+          target.answer = target.link?.answer ?? '어느 화면을 열까요?'
         } else if (result.intent === 'NEWS') {
           const documentSymbol = result.symbol ?? symbol
           target.link = documentLink(
@@ -187,6 +188,8 @@ export function createConversation(
           )
           if (news && disclosures)
             target.disclosureLink = documentLink('DISCLOSURES', documentSymbol)
+          if (!result.answer)
+            target.answer = target.link.answer ?? target.answer
           tool.state = 'linked'
         } else if (result.symbol && result.intent) {
           const handoff =
@@ -230,11 +233,16 @@ export function createConversation(
       tool.detail = `${name} · ${symbol}`
       target.answer = `${name}의 ${kind} 목록에서 원문과 출처를 확인해 보세요.`
       const disclosureLink = {
+        ...documentLink('DISCLOSURES', symbol),
         label: `${name} 공시 보기`,
         to: `/news?symbol=${symbol}&type=disclosures`,
       }
       target.link = news
-        ? { label: `${name} 뉴스 보기`, to: `/news?symbol=${symbol}&type=news` }
+        ? {
+            ...documentLink('NEWS', symbol),
+            label: `${name} 뉴스 보기`,
+            to: `/news?symbol=${symbol}&type=news`,
+          }
         : disclosureLink
       if (news && disclosures) target.disclosureLink = disclosureLink
       return

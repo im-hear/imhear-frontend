@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createConversation } from '@/features/agent/stores/conversation'
+import { createApp, defineComponent, h } from 'vue'
+import AgentResult from '@/features/agent/components/AgentResult.vue'
 import {
   getQuote,
   MarketApiError,
@@ -34,7 +36,7 @@ afterEach(() => {
 it('links account recovery without a signed-in gateway session', async () => {
   const conversation = createConversation()
   await conversation.send('비밀번호를 잊었어요')
-  expect(conversation.messages.value.at(-1)?.link).toEqual({
+  expect(conversation.messages.value.at(-1)?.link).toMatchObject({
     label: '비밀번호 찾기',
     to: '/recover',
   })
@@ -207,5 +209,56 @@ describe('agent financial query', () => {
       '/news?type=disclosures&symbol=005930',
     )
     expect(getQuote).not.toHaveBeenCalled()
+  })
+
+  it('uses settings-specific content for a navigation result without a symbol', async () => {
+    const ask = vi.fn(async () => ({
+      symbol: undefined,
+      intent: 'NAVIGATE',
+      destination: 'SETTINGS',
+      answer: '기본 안내',
+    }))
+    const chat = createConversation(() => ask)
+    await chat.send('글자 크게 보고 싶어')
+    const message = chat.messages.value[0]
+    expect(message?.tools[0]).toMatchObject({
+      title: '보기 설정',
+      state: 'linked',
+    })
+    expect(message?.answer).toContain('글자 크기')
+    expect(message?.link).toMatchObject({
+      title: '보기 설정',
+      label: '보기 설정 열기',
+      icon: { kind: 'settings' },
+      to: '/settings',
+    })
+    expect(message?.symbol).toBeUndefined()
+    const host = document.createElement('div')
+    const app = createApp(() => h(AgentResult, { message: message! }))
+    app.component(
+      'RouterLink',
+      defineComponent({
+        props: { to: String },
+        setup:
+          (props, { slots }) =>
+          () =>
+            h('a', { href: props.to }, slots.default?.()),
+      }),
+    )
+    app.mount(host)
+    try {
+      expect(host.querySelector('.identity')?.textContent).toContain(
+        '보기 설정',
+      )
+      expect(host.textContent).not.toContain('종목을 확인해 주세요')
+      expect(
+        host.querySelector('a[href="/settings"] .three-d--settings'),
+      ).not.toBeNull()
+      expect(host.querySelector('.answer-text')?.textContent).toContain(
+        '글자 크기',
+      )
+    } finally {
+      app.unmount()
+    }
   })
 })
