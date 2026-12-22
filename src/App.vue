@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   computed,
+  defineAsyncComponent,
   nextTick,
   onScopeDispose,
   provide,
@@ -56,6 +57,18 @@ onScopeDispose(bindAudioNotifications(showToast))
 const route = useRoute()
 const router = useRouter()
 const helpOpen = ref(false)
+const AgentPanel = defineAsyncComponent(() => import('@/views/AgentPanel.vue'))
+const panelOpen = ref(false)
+function openPanel() {
+  stopAudio()
+  panelOpen.value = true
+}
+watch(
+  () => route.fullPath,
+  () => {
+    panelOpen.value = false
+  },
+)
 const canUseAgentKey = computed(
   () =>
     preferences.mode === 'voice' &&
@@ -162,6 +175,7 @@ watch(
 const navigation = [
   { to: '/home', label: '홈', icon: 'House' },
   { to: '/watchlist', label: '관심', icon: 'Star' },
+  { to: '/orders', label: '주문·체결 내역', icon: 'ListChecks' },
   { to: '/assets', label: '자산', icon: 'Wallet' },
   { to: '/settings', label: '설정', icon: 'Settings' },
 ] as const
@@ -284,25 +298,39 @@ watch(
       </p>
       <PwaStatus />
       <RouterView />
-      <RouterLink
+      <button
         v-if="!route.meta.onboarding && route.name !== 'agent'"
-        to="/agent?voice=1"
+        type="button"
         class="agent-fab"
         aria-label="투자 에이전트"
+        aria-haspopup="dialog"
+        :aria-expanded="panelOpen"
         :aria-keyshortcuts="canUseAgentKey ? 'A' : undefined"
-        ><ThreeDIcon kind="agent" :size="48"
-      /></RouterLink>
+        @click="openPanel"
+      >
+        <ThreeDIcon kind="agent" :size="48" />
+      </button>
+      <AgentPanel
+        v-if="panelOpen"
+        :voice="preferences.mode === 'voice'"
+        @close="panelOpen = false"
+      />
     </main>
     <nav
       v-if="!route.meta.onboarding"
       class="bottom-nav"
       aria-label="하단 메뉴"
     >
-      <RouterLink v-for="item in navigation" :key="item.to" :to="item.to"
-        ><AppIcon :name="item.icon" :size="23" /><span>{{
-          item.label
-        }}</span></RouterLink
+      <RouterLink
+        v-for="item in navigation"
+        :key="item.to"
+        :to="item.to"
+        :aria-label="item.to === '/orders' ? item.label : undefined"
       >
+        <AppIcon :name="item.icon" :size="23" />
+        <span v-if="item.to === '/orders'">주문<span>·</span>체결</span>
+        <span v-else>{{ item.label }}</span>
+      </RouterLink>
     </nav>
     <div id="app-toast-root" data-read-exclude />
     <AccessibilityHelp

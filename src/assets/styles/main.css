@@ -526,7 +526,7 @@ body:has(
 .main-content {
   grid-column: 2;
   grid-row: 1;
-  padding: 32px 36px 112px;
+  padding: 32px 36px calc(112px + env(safe-area-inset-bottom, 0px));
   min-width: 0;
 }
 .bottom-nav {
@@ -535,8 +535,8 @@ body:has(
 .agent-fab {
   display: inline-flex;
   position: fixed;
-  bottom: 28px;
-  right: max(32px, calc((100vw - 1440px) / 2));
+  bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+  right: max(32px, env(safe-area-inset-right, 0px), calc((100vw - 1440px) / 2));
   z-index: 25;
   align-items: center;
   justify-content: center;
@@ -2451,7 +2451,9 @@ html[data-large-text='true'] .agent-promo .three-d {
 }
 @media (width < 768px) {
   :root {
-    --nav-height: calc(78px + env(safe-area-inset-bottom, 0px));
+    --nav-height: calc(
+      max(78px, 42px + 2.25rem) + env(safe-area-inset-bottom, 0px)
+    );
     --header-height: max(80px, calc(2.4rem + 44px));
   }
   body {
@@ -2602,25 +2604,35 @@ html[data-large-text='true'] .agent-promo .three-d {
     left: 0;
     right: 0;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    align-items: start;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    min-height: var(--nav-height);
     gap: 4px;
     background: var(--surface);
     border-top: 1px solid var(--line);
-    padding: 9px 14px calc(8px + env(safe-area-inset-bottom, 0px));
+    padding: 5px max(6px, env(safe-area-inset-right, 0px))
+      calc(5px + env(safe-area-inset-bottom, 0px))
+      max(6px, env(safe-area-inset-left, 0px));
   }
   .bottom-nav a {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
+    display: grid;
+    grid-template-rows: 23px 1fr;
+    place-items: center;
     min-height: 58px;
     gap: 3px;
     color: var(--muted);
-    padding: 5px 2px;
+    padding: 2px;
     border-radius: 12px;
     font-weight: 550;
-    font-size: 1rem;
+    font-size: min(0.9375rem, 8vw);
+    container-type: inline-size;
+    text-align: center;
+    line-height: 1.2;
+  }
+  @container (width < 4.25em) {
+    .bottom-nav a > span > span {
+      display: block;
+      font-size: 0;
+    }
   }
   .bottom-nav .router-link-active {
     background: var(--blue-soft);
@@ -2761,37 +2773,11 @@ html[data-large-text='true'] .agent-promo .three-d {
   }
 }
 @media (width < 768px) {
-  :root {
-    --nav-height: calc(4.875rem + env(safe-area-inset-bottom, 0px));
-  }
-  .bottom-nav {
-    min-height: var(--nav-height);
-  }
-  /* Reserve a slot for the shortcut so it never floats over page text. */
-  html[data-large-text='false']
-    .main-content:has(.agent-fab):not(:has(.order-page))
-    + .bottom-nav {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) 64px repeat(
-        2,
-        minmax(0, 1fr)
-      );
-    align-items: center;
-    padding-inline: 8px;
-  }
-  html[data-large-text='false']
-    .main-content:has(.agent-fab):not(:has(.order-page))
-    + .bottom-nav
-    a:nth-child(3) {
-    grid-column: 4;
-  }
-  .agent-fab,
-  .agent-fab:hover {
-    z-index: 35;
-    right: calc(50% - 32px);
-    bottom: calc(
-      (var(--nav-height) - 64px + env(safe-area-inset-bottom, 0px)) / 2
-    );
-    transform: none;
+  .agent-fab {
+    right: calc(16px + env(safe-area-inset-right, 0px));
+    bottom: calc(var(--nav-height) + 16px);
+    width: 56px;
+    height: 56px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -3129,18 +3115,10 @@ html[data-large-text='true'] .bottom-nav a {
 @media (width < 960px) {
   html[data-large-text='true'] {
     --header-height: 0px;
-    --nav-height: calc(44px + 1.4rem + env(safe-area-inset-bottom, 0px));
   }
   html[data-large-text='true'] .app-header {
     position: relative;
   }
-}
-
-html[data-large-text='true'] .main-content .agent-fab,
-.order-page ~ .agent-fab {
-  position: static;
-  display: flex;
-  margin: 24px auto 0;
 }
 
 @media (768px <= width < 960px) {

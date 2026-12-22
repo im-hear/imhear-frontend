@@ -19,10 +19,14 @@ import { createTripleTap } from '@/utils/tripleTap'
 import { usePreferencesStore } from '@/features/accessibility/stores/preferences'
 import { agentVoiceRequest } from '@/features/agent/composables/useAgentShortcut'
 const { preferences } = usePreferencesStore()
+const props = defineProps<{ floating?: boolean; startVoice?: boolean }>()
+const emit = defineEmits<{ dismiss: [] }>()
 const route = useRoute()
 const { messages, pending, send, stop, reset } = createConversation()
 const question = ref('')
-const voiceOpen = ref(route.query.voice === '1')
+const voiceOpen = ref(
+  props.floating ? props.startVoice === true : route.query.voice === '1',
+)
 const voiceAutoStart = ref(voiceOpen.value)
 const tripleTap = createTripleTap(
   openVoice,
@@ -99,7 +103,7 @@ onBeforeUnmount(() => {
 <template>
   <div
     class="agent-page page-enter"
-    :class="{ empty: !messages.length }"
+    :class="{ empty: !messages.length, floating }"
     @pointerdown="tripleTap.down"
     @pointermove="tripleTap.move"
     @pointerup="tripleTap.up"
@@ -109,6 +113,15 @@ onBeforeUnmount(() => {
       <h1>투자 에이전트</h1>
       <button class="new-chat" @click="newConversation">
         <SquarePen :size="17" aria-hidden="true" />새 대화
+      </button>
+      <button
+        v-if="floating"
+        type="button"
+        aria-label="에이전트 닫기"
+        class="icon-button"
+        @click="emit('dismiss')"
+      >
+        <AppIcon name="X" :size="20" />
       </button>
     </header>
     <div v-if="!messages.length" class="chat-welcome">
@@ -549,5 +562,43 @@ onBeforeUnmount(() => {
   .chat-composer textarea:focus-visible {
     outline: 2px solid Highlight;
   }
+}
+.agent-page.floating {
+  height: 100%;
+  min-height: 0;
+  padding: 12px 16px;
+  overflow: auto;
+}
+.floating .agent-page-header {
+  gap: 4px;
+}
+.floating .new-chat {
+  margin-inline-start: auto;
+}
+.floating .chat-welcome {
+  padding-top: 12px;
+  margin-block: auto 10px;
+}
+.floating .chat-welcome :deep(.three-d) {
+  width: 60px !important;
+  height: 60px !important;
+}
+.floating .chat-welcome h2 {
+  font-size: 1.4rem;
+}
+.floating .suggestions {
+  margin-top: 10px;
+}
+.floating .suggested-prompts button > svg {
+  display: none;
+}
+.floating .chat-composer {
+  flex: none;
+}
+.floating .chat-composer textarea {
+  min-height: 1.8em;
+}
+.floating .conversation {
+  padding-inline: 4px;
 }
 </style>

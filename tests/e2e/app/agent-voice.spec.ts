@@ -139,7 +139,7 @@ test('floating agent activation immediately listens and submits the final speech
   )
   await page.goto('/home')
   await page.locator('.agent-fab').click()
-  const dialog = page.getByRole('dialog')
+  const dialog = page.getByRole('dialog', { name: '음성 에이전트' })
   await expect(
     dialog.getByRole('heading', { name: '듣고 있어요', exact: true }),
   ).toBeVisible()

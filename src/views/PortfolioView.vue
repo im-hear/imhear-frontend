@@ -31,8 +31,20 @@ import AppIcon from '@/components/ui/AppIcon.vue'
         <AccountLoading v-else>보유 종목을 불러오고 있어요.</AccountLoading>
       </section>
     </AccountConnection>
-    <RouterLink class="button button-secondary full-width" to="/orders"
+    <RouterLink
+      class="button button-secondary full-width history-link"
+      to="/orders"
       >주문·체결 내역 <AppIcon name="ChevronRight"
     /></RouterLink>
   </div>
 </template>
+
+<style scoped>
+@media (width < 768px) {
+  .history-link {
+    max-width: calc(100% - 68px - env(safe-area-inset-right, 0px));
+    white-space: normal;
+    word-break: keep-all;
+  }
+}
+</style>
