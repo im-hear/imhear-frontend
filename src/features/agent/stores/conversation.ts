@@ -8,7 +8,8 @@ import { stocks } from '@/features/stock/utils/stockCatalog'
 import { marketQuoteNarration } from '@/features/stock/utils/quote'
 import { getQuote, MarketApiError } from '@/features/stock/api/market.api'
 import type { askAgent } from '../api/questions'
-import { orderHandoff } from '../utils/orderHandoff'
+import { cancelsOrderContext, orderHandoff } from '../utils/orderHandoff'
+import { conversationHistory, type HistoryEntry } from '../utils/history'
 import {
   documentLink,
   navigationLink,
@@ -39,6 +40,7 @@ export type Message = {
   tools: Tool[]
   link?: ResultLink
   disclosureLink?: ResultLink
+  historyExcluded?: boolean
 }
 
 // 카카오뱅크·삼성전자우처럼 다른 종목명의 일부인 경우는 제외한다.
@@ -51,7 +53,11 @@ function mentionsCompany(question: string, name: string) {
   )
 }
 
-type Ask = (query: string, signal: AbortSignal) => ReturnType<typeof askAgent>
+type Ask = (
+  query: string,
+  signal: AbortSignal,
+  history?: HistoryEntry[],
+) => ReturnType<typeof askAgent>
 
 export function createConversation(
   gateway: () => Ask | undefined = () => undefined,
@@ -61,6 +67,13 @@ export function createConversation(
   const pending = ref(false)
   let controller: AbortController | undefined
   let generation = 0
+  let orderContext:
+    | {
+        symbol: string
+        at: number
+        handoff: NonNullable<ReturnType<typeof orderHandoff>>
+      }
+    | undefined
   function stop() {
     generation++
     controller?.abort()
@@ -79,6 +92,7 @@ export function createConversation(
   async function send(input: string, selected?: string) {
     const question = input.trim().slice(0, 2000)
     if (!question || pending.value) return
+    const history = conversationHistory(messages.value)
     const current = ++generation
     const news = question.includes('뉴스')
     const disclosures = question.includes('공시')
@@ -97,14 +111,14 @@ export function createConversation(
       ].map((item) => (typeof item === 'string' ? item : item[0])),
     )
     const spokenOrder = orderHandoff(question)
-    const trade = !!spokenOrder || /매수|매도|구매|주문/.test(question)
+    const explicitTrade = !!spokenOrder || /매수|매도|구매|주문/.test(question)
     const compact = normalized.replace(/\s+/g, '')
     const fallback = messages.value.at(-1)?.symbol ?? selected
     const trend =
       /분석|거래량|추세|흐름|차트|고점|고가|저점|저가|수익률|변화|개월|달|분기|년|주간|[0-9]+[일주]|어제|작년|전망|예측/.test(
         compact,
       )
-    if (!document && !trade) {
+    if (!document && !explicitTrade) {
       for (const [alias, code] of Object.entries({
         삼전: '005930',
         삼성전자: '005930',
@@ -131,6 +145,19 @@ export function createConversation(
         candidates.add(fallback)
     }
     const symbol = candidates.size === 1 ? [...candidates][0] : undefined
+    if (
+      cancelsOrderContext(question) ||
+      (orderContext &&
+        (current - orderContext.at > 4 ||
+          (candidates.size > 0 &&
+            (candidates.size !== 1 || symbol !== orderContext.symbol))))
+    )
+      orderContext = undefined
+    const trade =
+      explicitTrade ||
+      !!(
+        orderContext && orderHandoff(question, orderContext.handoff.conditions)
+      )
     const name =
       stocks.find((item) => item.symbol === symbol)?.name ?? `종목 ${symbol}`
     messages.value.push({
@@ -180,9 +207,12 @@ export function createConversation(
       const request = new AbortController()
       controller = request
       try {
-        const result = await ask(question, request.signal)
+        const result = history.length
+          ? await ask(question, request.signal, history)
+          : await ask(question, request.signal)
         if (current !== generation) return
         target.symbol = result.symbol
+        target.historyExcluded = result.historyExcluded
         target.answer = result.answer || '추가로 확인할 내용을 알려주세요.'
         tool.state = result.intent ? 'done' : 'clarify'
         tool.detail = 'Spring 에이전트 응답'
@@ -208,8 +238,14 @@ export function createConversation(
             target.answer = target.link.answer ?? target.answer
           tool.state = 'linked'
         } else if (result.symbol && result.intent) {
-          const handoff = result.intent === 'ORDER_DRAFT' && spokenOrder
+          const previous =
+            orderContext?.symbol === result.symbol
+              ? orderContext.handoff.conditions
+              : undefined
+          const handoff =
+            result.intent === 'ORDER_DRAFT' && orderHandoff(question, previous)
           if (handoff) {
+            orderContext = { symbol: result.symbol, at: current, handoff }
             target.orderSide = handoff.side
             target.link = {
               label: '모의주문 조건 확인',
@@ -352,6 +388,7 @@ export function createConversation(
   function reset() {
     stop()
     messages.value = []
+    orderContext = undefined
   }
   return { messages, pending, send, stop, reset }
 }

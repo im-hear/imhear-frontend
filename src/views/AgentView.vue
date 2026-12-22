@@ -27,11 +27,20 @@ const auth = useAuthSession()
 const { messages, pending, send, stop, reset } = createConversation(
   () =>
     auth.state.status === 'authenticated'
-      ? (query, signal) => askAgent(auth, query, signal)
+      ? (query, signal, history) => askAgent(auth, query, signal, history)
       : undefined,
   auth,
 )
 const question = ref('')
+watch(
+  () => auth.state.member?.id,
+  (id, previous) => {
+    if (previous && previous !== id) {
+      reset()
+      question.value = ''
+    }
+  },
+)
 const preparingQuestion = ref(false)
 const voiceOpen = ref(
   props.floating ? props.startVoice === true : route.query.voice === '1',

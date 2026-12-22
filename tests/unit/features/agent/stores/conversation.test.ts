@@ -43,6 +43,84 @@ it('links account recovery without a signed-in gateway session', async () => {
   expect(getQuote).not.toHaveBeenCalled()
 })
 describe('agent financial query', () => {
+  it('sends only bounded previous turns and drops history after resetting chat', async () => {
+    const ask = vi.fn(async () => ({
+      intent: 'GUIDE',
+      symbol: undefined,
+      answer: '설명'.repeat(300),
+    }))
+    const chat = createConversation(() => ask)
+    for (let index = 1; index <= 6; index++) await chat.send(`질문 ${index}`)
+    expect(ask.mock.calls[0]).toHaveLength(2)
+    const call = ask.mock.calls.at(-1) as unknown as [
+      string,
+      AbortSignal,
+      { role: string; content: string }[],
+    ]
+    expect(call[2]).toHaveLength(8)
+    expect(call[2][0]).toEqual({ role: 'user', content: '질문 2' })
+    expect(call[2][7]?.content).toHaveLength(500)
+    chat.reset()
+    await chat.send('새 질문')
+    expect(ask.mock.calls.at(-1)).toHaveLength(2)
+  })
+
+  it('carries only explicit contextual order terms across a concept question', async () => {
+    const ask = vi
+      .fn()
+      .mockResolvedValueOnce({
+        intent: 'ORDER_DRAFT',
+        symbol: '005930',
+        answer: '수량은 몇 주인가요?',
+      })
+      .mockResolvedValueOnce({
+        intent: 'ORDER_DRAFT',
+        symbol: '005930',
+        answer: '가격 유형을 선택해 주세요.',
+      })
+      .mockResolvedValueOnce({
+        intent: 'GUIDE',
+        answer: '현재 형성된 가격과 지정한 가격의 차이예요.',
+      })
+      .mockResolvedValueOnce({
+        intent: 'ORDER_DRAFT',
+        symbol: '005930',
+        answer: '조건을 확인해 주세요.',
+      })
+      .mockResolvedValueOnce({
+        intent: 'ORDER_DRAFT',
+        symbol: '005930',
+        answer: '수량을 바꿨어요.',
+      })
+      .mockResolvedValueOnce({ intent: 'GUIDE', answer: '알겠습니다.' })
+      .mockResolvedValueOnce({
+        intent: 'ORDER_DRAFT',
+        symbol: '005930',
+        answer: '확인이 필요해요.',
+      })
+    const chat = createConversation(() => ask)
+    for (const question of [
+      '삼성전자 모의 매수하고 싶어',
+      '두 주',
+      '시장가랑 지정가는 뭐가 달라?',
+      '그럼 시장가로',
+      '3주로 바꿔줘',
+      '주문은 취소할래',
+      '그럼 5주로',
+    ])
+      await chat.send(question)
+    const links = chat.messages.value.map(({ link }) => link?.to)
+    expect(links[1]).toBe('/order/005930?side=buy&handoff=1&quantity=2')
+    expect(links[2]).toBeUndefined()
+    expect(links[3]).toBe(
+      '/order/005930?side=buy&handoff=1&quantity=2&orderType=MARKET',
+    )
+    expect(links[4]).toBe(
+      '/order/005930?side=buy&handoff=1&quantity=3&orderType=MARKET',
+    )
+    expect(links[6]).not.toContain('/order/')
+  })
+
   it('renders a GUIDE reply as a normal 3D agent answer without a status badge or order action', async () => {
     const ask = vi.fn(async () => ({
       intent: 'GUIDE',
