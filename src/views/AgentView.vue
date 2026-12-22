@@ -494,7 +494,7 @@ onBeforeUnmount(() => {
   scroll-padding-block: 12px;
 }
 .chat-turn + .chat-turn {
-  margin-top: 28px;
+  margin-top: 36px;
 }
 .user-message {
   border-radius: 20px 20px 5px 20px;

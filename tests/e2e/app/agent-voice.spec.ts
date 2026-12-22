@@ -111,6 +111,41 @@ test('recommended keywords fill the composer accessibly without sending a questi
   await expect(page.locator('.user-message')).toHaveCount(1)
 })
 
+test('recommended keywords retain spacing and touch targets in a narrow enlarged view', async ({
+  page,
+}) => {
+  await mockRecognition(page)
+  await page.setViewportSize({ width: 320, height: 760 })
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'imhear.preferences.v1',
+      JSON.stringify({
+        mode: 'large',
+        theme: 'dark',
+        fontScale: 2,
+        autoHelp: false,
+      }),
+    ),
+  )
+  await page.goto('/agent')
+  await page
+    .getByRole('textbox', { name: '투자 에이전트에게 질문하기' })
+    .fill('삼성전자 현재가')
+  await page.getByRole('button', { name: '질문 보내기' }).click()
+  const suggestions = page.getByRole('group', { name: '추천 키워드' })
+  await expect(suggestions).toBeVisible()
+  const bounds = (await suggestions.boundingBox())!
+  const card = (await page.locator('.tool-card').boundingBox())!
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(320)
+  expect(bounds.y - card.y - card.height).toBeGreaterThanOrEqual(16)
+  for (const chip of await suggestions.getByRole('button').all()) {
+    const target = (await chip.boundingBox())!
+    expect(target.width).toBeGreaterThanOrEqual(48)
+    expect(target.height).toBeGreaterThanOrEqual(48)
+    expect(target.x + target.width).toBeLessThanOrEqual(bounds.x + bounds.width)
+  }
+})
+
 test('spoken words appear live and a final result populates the composer and searches without an end event', async ({
   page,
 }) => {

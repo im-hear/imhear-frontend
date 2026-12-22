@@ -60,7 +60,7 @@ const time = new Intl.DateTimeFormat('ko-KR', {
       <StockLogo v-else-if="stock" :stock="stock" :size="36" />
       <AppIcon
         v-else
-        :name="message.symbol ? 'ChartNoAxesCombined' : 'CircleAlert'"
+        :name="message.symbol ? 'ChartNoAxesCombined' : 'Bot'"
         :size="22"
       />
       <div class="identity">
@@ -71,7 +71,7 @@ const time = new Intl.DateTimeFormat('ko-KR', {
             : (stock?.name ??
               (message.symbol
                 ? '종목 ' + message.symbol
-                : '종목을 확인해 주세요')))
+                : '에이전트 안내')))
         }}</strong>
         <small v-if="stock"
           >{{ destination ? stock.name + ' · ' : '' }}{{ stock.symbol }} ·
@@ -171,15 +171,25 @@ const time = new Intl.DateTimeFormat('ko-KR', {
     role="group"
     aria-label="추천 키워드"
   >
-    <span class="follow-up-title">추천 키워드</span>
-    <button
-      v-for="suggestion in suggestions"
-      :key="suggestion.question"
-      type="button"
-      @click="emit('suggest', suggestion.question)"
-    >
-      {{ suggestion.label }}
-    </button>
+    <div class="follow-up-heading">
+      <span class="follow-up-mark" aria-hidden="true">
+        <AppIcon name="CircleHelp" :size="17" />
+      </span>
+      <div>
+        <strong>추천 키워드</strong>
+        <p>키워드를 선택하면 질문을 이어서 쓸 수 있어요.</p>
+      </div>
+    </div>
+    <div class="follow-up-chips">
+      <button
+        v-for="suggestion in suggestions"
+        :key="suggestion.question"
+        type="button"
+        @click="emit('suggest', suggestion.question)"
+      >
+        {{ suggestion.label }}
+      </button>
+    </div>
   </div>
 </template>
 <style scoped>
@@ -281,30 +291,60 @@ small {
   flex: none;
 }
 .follow-ups {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
+  display: grid;
+  gap: 12px;
   max-width: 34rem;
+  margin: 18px 0 10px;
+  padding: clamp(12px, 4vw, 18px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--blue-soft);
+  overflow-wrap: anywhere;
 }
-.follow-up-title {
-  flex-basis: 100%;
+.follow-up-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.follow-up-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  color: var(--focus);
+  background: var(--surface);
+}
+.follow-up-heading strong {
+  color: var(--ink);
+  line-height: 1.4;
+}
+.follow-up-heading p {
+  margin: 3px 0 0;
   color: var(--muted);
   font-size: 0.9rem;
-  font-weight: 650;
+  line-height: 1.5;
+}
+.follow-up-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .follow-ups button {
-  min-height: 44px;
+  min-height: 48px;
+  min-width: min(5.25rem, 100%);
   max-width: 100%;
   padding: 8px 13px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-line);
   border-radius: 24px;
-  color: var(--ink);
+  color: var(--focus);
   background: var(--surface);
   font-weight: 650;
   overflow-wrap: anywhere;
 }
 .follow-ups button:hover {
   background: var(--blue-soft);
+  border-color: var(--focus);
 }
 </style>
