@@ -238,13 +238,16 @@ function readOrder() {
           :aria-invalid="!!price && !validPrice"
         />
       </div>
-      <GuideNote v-else title="시장가 주문 안내">
+      <GuideNote v-else-if="orderType === 'MARKET'" title="시장가 주문 안내">
         가격을 지정하지 않아요. 실제 체결 가격은 예상 금액을 계산할 때 쓴 가격과
         다를 수 있어요.
         <span v-if="side === 'BUY'"
           >매수 가능 수량은 당일 상한가를 기준으로 정해요.</span
         >
       </GuideNote>
+      <p v-else class="fine-print">
+        가격 유형을 선택해 주세요. 지정가를 선택하면 가격을 입력할 수 있어요.
+      </p>
       <p
         v-if="!validPrice && price"
         id="price-error"

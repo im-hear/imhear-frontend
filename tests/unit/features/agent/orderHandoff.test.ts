@@ -27,6 +27,17 @@ describe('agent order handoff', () => {
     expect(order?.params.get('quantity')).toBe('2')
   })
 
+  it.each([
+    ['삼성전자 모의 매수', null],
+    ['삼성전자 2주 모의 매수', '2'],
+  ])('leaves missing terms for manual entry in %s', (query, quantity) => {
+    const order = orderHandoff(query)
+    expect(order?.side).toBe('buy')
+    expect(order?.params.get('quantity')).toBe(quantity)
+    expect(order?.params.get('orderType')).toBeNull()
+    expect(order?.params.get('limitPrice')).toBeNull()
+  })
+
   it('does not mistake a fragment of a compound amount for the limit price', () => {
     expect(orderHandoff('삼성전자 2주 지정가 7만 5000원 매수')).toBeUndefined()
   })

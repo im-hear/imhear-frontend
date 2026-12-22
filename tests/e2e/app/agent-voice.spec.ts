@@ -113,7 +113,7 @@ test('spoken words appear live and a final result populates the composer and sea
         (window as unknown as { __voiceStats: { stopCalls: number } })
           .__voiceStats.stopCalls,
     ),
-  ).toBe(1)
+  ).toBe(0)
   await speech(page, { text: '삼성전자 현재가 알려줘' })
   await expect(dialog).toHaveCount(0)
   await expect(page.locator('.user-message')).toHaveText(
@@ -158,6 +158,28 @@ test('floating agent activation immediately listens and submits the final speech
   await expect(page.locator('.user-message')).toHaveCount(1)
   await expect(page.locator('.user-message')).toHaveText(
     '삼성전자 현재가 알려줘',
+  )
+})
+
+test('a pause and a finalized fragment do not submit before the next phrase', async ({
+  page,
+}) => {
+  await mockRecognition(page)
+  await page.goto('/agent?voice=1')
+  await expect(page.getByRole('dialog')).toContainText('듣고 있어요')
+  await page.clock.install()
+  await speech(page, { text: '삼성전자' })
+  await speech(page, { speechEnd: true })
+  await page.clock.fastForward(850)
+  await expect(page.locator('.user-message')).toHaveCount(0)
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await speech(page, { text: '삼성전자 2주를 모의 매수', interim: true })
+  await page.clock.fastForward(1200)
+  await expect(page.locator('.user-message')).toHaveCount(0)
+  await speech(page, { text: '삼성전자 2주를 모의 매수' })
+  await page.clock.fastForward(1801)
+  await expect(page.locator('.user-message')).toHaveText(
+    '삼성전자 2주를 모의 매수',
   )
 })
 
