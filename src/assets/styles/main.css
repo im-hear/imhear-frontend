@@ -301,6 +301,20 @@ dd,
 .button-row > * {
   flex: 1 1 130px;
 }
+.focus-action-hint {
+  position: fixed;
+  z-index: 90;
+  max-width: min(24rem, calc(100vw - 16px));
+  padding: 6px 12px;
+  border: 1px solid var(--control-line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 650;
+  pointer-events: none;
+  overflow-wrap: anywhere;
+}
 .icon-button {
   display: inline-flex;
   align-items: center;
