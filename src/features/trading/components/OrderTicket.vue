@@ -3,7 +3,7 @@ import RefreshIcon from '@/components/ui/RefreshIcon.vue'
 import GuideNote from '@/components/ui/GuideNote.vue'
 import { findStock } from '@/features/stock/utils/stockCatalog'
 import { speak, stopAudio } from '@/features/accessibility/stores/audio'
-import { computed, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { formatDecimal as number } from '@/features/portfolio/utils/formatDecimal'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import ThreeDIcon from '@/components/common/ThreeDIcon.vue'
@@ -16,6 +16,7 @@ const props = defineProps<{
   initialSide: 'BUY' | 'SELL'
   approving: boolean
   approvalError: string
+  resumeDraftId?: string
 }>()
 const emit = defineEmits<{
   submit: [draft: OrderDraft]
@@ -64,9 +65,13 @@ const {
   lookup,
   create,
   check,
+  resume,
 } = useOrderDraft(props.accountId, props.symbol, props.initialSide, () =>
   emit('accessLost'),
 )
+onMounted(() => {
+  if (props.resumeDraftId) void resume(props.resumeDraftId)
+})
 const currentPrice = computed(() =>
   props.livePrice && /^[1-9]\d{0,11}$/.test(props.livePrice)
     ? props.livePrice

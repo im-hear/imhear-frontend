@@ -19,6 +19,9 @@ const side = computed(() =>
     :key="route.fullPath"
     :symbol="symbol"
     :initial-side="side"
+    :resume-draft-id="
+      typeof route.query.draft === 'string' ? route.query.draft : undefined
+    "
   />
   <div v-else class="page empty-state">
     <h1>종목과 매매 구분을 확인해 주세요</h1>
