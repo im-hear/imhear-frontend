@@ -18,6 +18,7 @@ import {
   type StreamState,
 } from '@/features/stock/api/quoteStream'
 import { absent, tradingDay, withReference } from '../utils/quoteChange'
+import { fillMinuteGaps, type GapCache } from '../utils/fillMinuteGaps'
 import { ageQuote, newerQuote } from '@/features/stock/utils/quoteState'
 
 export function useStockMarket(
@@ -25,6 +26,7 @@ export function useStockMarket(
   { quoteOnly = false } = {},
 ) {
   const displayed = shallowRef<QuoteView | null>(null)
+  const gapCache: GapCache = new Map()
   const chart = shallowRef<MarketBars | null>(null)
   const holdChart = computed(
     () => speechMode.value !== 'idle' || rangePlaybackActive.value,
@@ -214,7 +216,7 @@ export function useStockMarket(
       const start = new Date(
         end.valueOf() - (range === '1주' ? 7 : 1) * 86400000,
       )
-      const result = await getBars(
+      let result = await getBars(
         code,
         start.toISOString(),
         end.toISOString(),
@@ -227,6 +229,8 @@ export function useStockMarket(
         result.sample !== snapshot.sample
       )
         throw new MarketApiError('INVALID_MARKET_RESPONSE')
+      result = await fillMinuteGaps(result, abort.signal, gapCache)
+      if (!active()) return
       if (!holdChart.value || !chart.value) {
         chart.value = result
         if (latest && latest.orderKey !== snapshot.orderKey) applyTrade(latest)
