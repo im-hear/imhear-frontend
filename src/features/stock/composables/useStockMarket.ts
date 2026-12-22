@@ -54,6 +54,7 @@ export function useStockMarket(
   let stopStream: (() => void) | undefined
   let recovery: AbortController | undefined
   let seenStream = false
+  let lastStreamQuote: QuoteView | null = null
 
   function publish(next: QuoteView) {
     now.value = Date.now()
@@ -163,6 +164,8 @@ export function useStockMarket(
           publish(withReference(next, latest))
           applyTrade(next)
         }
+        if (advanced || next.orderKey === latest.orderKey)
+          lastStreamQuote = next
         seenStream = true
         if (resumed || (changedDay && tradingDay(next))) void recoverReference()
       },
@@ -245,7 +248,7 @@ export function useStockMarket(
       }
     }
   }
-  async function refresh(force = false) {
+  async function refresh(force = false, includeBars = !quoteOnly) {
     if (
       disposed ||
       (!force &&
@@ -282,7 +285,7 @@ export function useStockMarket(
       if (!quoteOnly || result.orderKey) {
         if (!stopStream || (force && connection.value === 'failed')) reconnect()
       }
-      if (!quoteOnly) await refreshBars(force)
+      if (includeBars) await refreshBars(force)
     } catch (cause) {
       // A response failure must not hide a quote accepted meanwhile from SSE.
       if (active() && latest === acceptedBefore)
@@ -302,6 +305,7 @@ export function useStockMarket(
     generation++
     recovery?.abort()
     seenStream = false
+    lastStreamQuote = null
     requestedBucket = undefined
     stopStream?.()
     stopStream = undefined
@@ -346,10 +350,18 @@ export function useStockMarket(
   const poll = () => {
     if (document.visibilityState !== 'visible') return
     now.value = Date.now()
+    const needsQuote =
+      connection.value !== 'connected' || quote.value?.status !== 'fresh'
     if (quoteOnly) {
-      if (connection.value !== 'connected' || quote.value?.status !== 'fresh')
-        void refresh()
+      if (needsQuote) void refresh()
     } else if (latest?.source.startsWith('kiwoom-')) {
+      // Keep chart polling independent of slow or failed fallback quotes.
+      // A fresh REST response does not prove the stream has resumed.
+      if (
+        needsQuote ||
+        ageQuote(lastStreamQuote, now.value)?.status !== 'fresh'
+      )
+        void refresh(false, false)
       if (period.value !== '3개월') void refreshBars()
     } else void refresh()
   }
@@ -360,6 +372,7 @@ export function useStockMarket(
     generation++
     recovery?.abort()
     seenStream = false
+    lastStreamQuote = null
     stopStream?.()
     quoteAbort?.abort()
     barAbort?.abort()

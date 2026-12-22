@@ -106,12 +106,15 @@ it('holds only the newest quote while speaking and applies it on idle', async ()
   await nextTick()
   expect(state.quote.value?.price).toBe('72000')
 })
-it('ages price without events and polls bars without polling quotes or synthesizing bars', async () => {
+it('polls prices only after a silent stream becomes stale and keeps chart polling independent', async () => {
   const { state } = await start()
   last().message('snapshot', tick)
-  await vi.advanceTimersByTimeAsync(31000)
-  expect(state.quote.value?.status).toBe('stale')
+  await vi.advanceTimersByTimeAsync(25000)
   expect(requests.filter((x) => x.includes('/quotes/'))).toHaveLength(1)
+  await vi.advanceTimersByTimeAsync(6000)
+  expect(state.quote.value?.status).toBe('stale')
+  expect(state.connection.value).toBe('connected')
+  expect(requests.filter((x) => x.includes('/quotes/'))).toHaveLength(2)
   expect(requests.filter((x) => x.includes('/bars/')).length).toBeGreaterThan(1)
   expect(state.chart.value?.bars).toEqual([])
 })
@@ -468,4 +471,89 @@ it('requests a new candle only once per bucket and never invents a bar from a pr
   expect(requests).toHaveLength(before + 1)
   expect(state.chart.value?.bars).toHaveLength(1)
   expect(state.chart.value?.bars[0]?.close).toBe('70000')
+})
+
+it('uses REST after terminal failure and stops fallback when a fresh stream returns', async () => {
+  const { state, scope } = await start()
+  last().message('snapshot', tick)
+  last().message('stream.error', { retryable: false })
+  expect(state.connection.value).toBe('failed')
+  const original = globalThis.fetch
+  let calls = 0
+  vi.stubGlobal('fetch', async (input: Request) => {
+    if (!input.url.endsWith('/quotes/005930')) return original(input)
+    calls++
+    return new Response(
+      JSON.stringify({ ...restQuote, ...update(102, '72000') }),
+    )
+  })
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(state.quote.value?.price).toBe('72000')
+  expect(calls).toBe(1)
+  expect(FakeEventSource.instances).toHaveLength(1)
+  state.reconnect()
+  last().message('snapshot', update(103, '73000'))
+  await vi.advanceTimersByTimeAsync(10000)
+  expect(state.connection.value).toBe('connected')
+  expect(state.quote.value?.price).toBe('73000')
+  expect(calls).toBe(1)
+  scope.stop()
+  await vi.advanceTimersByTimeAsync(60000)
+  expect(calls).toBe(1)
+})
+
+it('pauses automatic fallback during speech and ignores a late fallback after symbol change', async () => {
+  const { state, symbol } = await start()
+  last().message('stream.error', { retryable: false })
+  speechMode.value = 'brief'
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(requests.filter((x) => x.includes('/quotes/'))).toHaveLength(1)
+  speechMode.value = 'idle'
+  const original = globalThis.fetch
+  let resolve!: (response: Response) => void
+  vi.stubGlobal('fetch', (input: Request) =>
+    input.url.endsWith('/quotes/005930')
+      ? new Promise<Response>((r) => {
+          resolve = r
+        })
+      : original(input),
+  )
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(resolve).toBeTypeOf('function')
+  symbol.value = '000660'
+  await vi.advanceTimersByTimeAsync(0)
+  resolve(new Response(JSON.stringify({ ...restQuote, ...update(120) })))
+  await vi.advanceTimersByTimeAsync(0)
+  expect(state.quote.value?.symbol).toBe('000660')
+})
+
+it('keeps polling a silent connection after a fresh REST quote until SSE catches up', async () => {
+  const { state } = await start()
+  last().message('snapshot', tick)
+  const original = globalThis.fetch
+  const current = {
+    ...restQuote,
+    price: '74000',
+    asOf: '2026-12-10T00:00:30Z',
+    receivedAt: '2026-12-10T00:00:30Z',
+    orderKey: '202612100000300000000000000000000104',
+  }
+  let calls = 0
+  vi.stubGlobal('fetch', async (input: Request) => {
+    if (!input.url.endsWith('/quotes/005930')) return original(input)
+    calls++
+    return new Response(JSON.stringify(current))
+  })
+  await vi.advanceTimersByTimeAsync(35000)
+  expect(calls).toBe(2)
+  expect(state.quote.value?.price).toBe('74000')
+  last().message('quote.updated', {
+    ...tick,
+    price: current.price,
+    asOf: current.asOf,
+    receivedAt: current.receivedAt,
+    orderKey: current.orderKey,
+  })
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(calls).toBe(2)
 })
