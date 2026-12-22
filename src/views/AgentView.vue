@@ -28,7 +28,7 @@ const auth = useAuthSession()
 const { messages, pending, send, stop, reset } = createConversation(
   () =>
     auth.state.status === 'authenticated'
-      ? (query, signal) => askAgent(auth, query, signal)
+      ? (query, signal, symbol) => askAgent(auth, query, signal, symbol)
       : undefined,
   auth,
 )
@@ -61,6 +61,11 @@ const suggested = [
     kind: 'chart',
     title: '3개월 분석',
     prompt: '최근 3개월 주가 흐름을 분석해 줘',
+  },
+  {
+    kind: 'news',
+    title: '뉴스·공시 요약',
+    prompt: '최근 뉴스와 공시 요약해 줘',
   },
   { kind: 'news', title: '기업 뉴스', prompt: '뉴스 살펴보기' },
   { kind: 'disclosure', title: '전자공시', prompt: '공시 확인하기' },
