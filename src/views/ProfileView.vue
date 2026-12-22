@@ -114,7 +114,7 @@ const investmentLinks = [
         <span class="profile-row-icon"
           ><ThreeDIcon kind="passkey" :size="32"
         /></span>
-        <strong>로그인·복구 관리</strong>
+        <strong>간편인증 등록</strong>
         <AppIcon name="ChevronRight" :size="20" />
       </RouterLink>
       <button

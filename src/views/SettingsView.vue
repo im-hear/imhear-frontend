@@ -229,7 +229,7 @@ const themes = [
         >내 프로필 <AppIcon name="ChevronRight"
       /></RouterLink>
       <RouterLink class="setting-link" to="/security"
-        >로그인·복구 관리 <AppIcon name="ChevronRight" /></RouterLink
+        >간편인증 등록 <AppIcon name="ChevronRight" /></RouterLink
       ><RouterLink class="setting-link" to="/notifications"
         >알림 설정 <AppIcon name="ChevronRight" /></RouterLink
       ><RouterLink class="setting-link" to="/"
