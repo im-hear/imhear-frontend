@@ -65,7 +65,13 @@ const time = new Intl.DateTimeFormat('ko-KR', {
           class="spinning"
           :size="16"
         />
-        {{ message.orderSide ? '모의주문' : labels[tool.state] }}
+        {{
+          message.orderSide
+            ? '모의주문'
+            : tool.title === '시장 분석'
+              ? tool.detail
+              : labels[tool.state]
+        }}
       </span>
     </div>
     <div v-if="quote" class="answer-text">
@@ -102,6 +108,7 @@ const time = new Intl.DateTimeFormat('ko-KR', {
         </div>
       </div>
       <p v-if="message.answer" class="answer-text">{{ message.answer }}</p>
+      <small v-if="message.evidence">{{ message.evidence }}</small>
     </template>
     <div v-if="links.length && tool.state !== 'stopped'" class="links">
       <RouterLink

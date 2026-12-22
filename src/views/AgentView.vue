@@ -25,10 +25,12 @@ const props = defineProps<{ floating?: boolean; startVoice?: boolean }>()
 const emit = defineEmits<{ dismiss: [] }>()
 const route = useRoute()
 const auth = useAuthSession()
-const { messages, pending, send, stop, reset } = createConversation(() =>
-  auth.state.status === 'authenticated'
-    ? (query, signal) => askAgent(auth, query, signal)
-    : undefined,
+const { messages, pending, send, stop, reset } = createConversation(
+  () =>
+    auth.state.status === 'authenticated'
+      ? (query, signal) => askAgent(auth, query, signal)
+      : undefined,
+  auth,
 )
 const question = ref('')
 const preparingQuestion = ref(false)
@@ -50,6 +52,16 @@ const thread = ref<HTMLElement>()
 const selected = ref(stocks[0]!)
 const suggested = [
   { kind: 'chart', title: '현재가', prompt: '현재가 알려줘' },
+  {
+    kind: 'chart',
+    title: '한 달 분석',
+    prompt: '최근 한 달 동안 주가 흐름은 어때?',
+  },
+  {
+    kind: 'chart',
+    title: '3개월 분석',
+    prompt: '최근 3개월 주가 흐름을 분석해 줘',
+  },
   { kind: 'news', title: '기업 뉴스', prompt: '뉴스 살펴보기' },
   { kind: 'disclosure', title: '전자공시', prompt: '공시 확인하기' },
   { kind: 'wallet', title: '모의주문 초안', prompt: '모의 매수하기' },
@@ -77,7 +89,7 @@ async function submit(text = question.value) {
   } finally {
     preparingQuestion.value = false
   }
-  void send(text)
+  void send(text, selected.value.symbol)
   question.value = ''
   await nextTick()
   thread.value?.lastElementChild?.scrollIntoView({
@@ -163,10 +175,13 @@ onBeforeUnmount(() => {
             <button
               class="text-button"
               @click="
-                speak(message.answer, {
-                  title: '답변 읽기',
-                  message: '투자 에이전트의 답변을 읽고 있어요.',
-                })
+                speak(
+                  [message.answer, message.evidence].filter(Boolean).join(' '),
+                  {
+                    title: '답변 읽기',
+                    message: '투자 에이전트의 답변을 읽고 있어요.',
+                  },
+                )
               "
             >
               <AppIcon name="Volume2" :size="18" />답변 듣기</button
@@ -243,7 +258,7 @@ onBeforeUnmount(() => {
       <div class="suggested-prompts">
         <button
           v-for="item in suggested"
-          :key="item.kind"
+          :key="item.prompt"
           @click="submit(selected.name + ' ' + item.prompt)"
         >
           <ThreeDIcon :kind="item.kind" :size="46" />

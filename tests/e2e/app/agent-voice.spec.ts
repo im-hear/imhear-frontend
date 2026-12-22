@@ -353,3 +353,57 @@ test('cancelled recognition does not submit late results and manual input remain
     page.getByRole('link', { name: '주문 초안 살펴보기' }),
   ).toBeVisible()
 })
+
+test('a spoken month question requests authenticated analysis and exposes the answer for TTS', async ({
+  page,
+}) => {
+  await mockRecognition(page)
+  await page.route('**/api/v1/auth/csrf', (route) =>
+    route.fulfill({ json: { headerName: 'X-CSRF-TOKEN', token: 'mock-csrf' } }),
+  )
+  await page.route('**/api/v1/auth/refresh', (route) =>
+    route.fulfill({
+      json: {
+        tokenType: 'Bearer',
+        accessToken: 'fixture.payload.signature',
+        expiresAt: '2099-01-01T00:00:00Z',
+        member: {
+          id: '10000000-0000-4000-8000-000000000001',
+          email: 'member@example.com',
+          displayName: '회원',
+          investmentProfileConsent: false,
+        },
+      },
+    }),
+  )
+  const text = '최근 한 달 동안 주가 흐름은 어때?'
+  let calls = 0
+  await page.route('**/api/v1/agent/market/analysis', (route) => {
+    const req = route.request()
+    expect(req.postDataJSON()).toEqual({ symbol: '005930', query: text })
+    expect(req.headers().authorization).toBe('Bearer fixture.payload.signature')
+    expect(req.headers()['x-csrf-token']).toBe('mock-csrf')
+    calls++
+    return route.fulfill({
+      json: {
+        symbol: '005930',
+        status: 'SUCCESS',
+        answer: '최근 30일 종가 기준 2% 상승입니다.',
+        horizon: 'recent',
+        sourceRef: 'live-paper:005930:DAY:2026-11-10:2026-12-09',
+        asOf: '2026-12-09T12:00:00Z',
+      },
+    })
+  })
+  await page.goto('/agent?voice=1')
+  await expect(page.getByRole('dialog')).toContainText('듣고 있어요')
+  await speech(page, { text })
+  await expect(page.locator('.answer-text')).toContainText('최근 30일')
+  await expect(page.locator('.tool-card')).toContainText('일봉')
+  await expect(page.getByRole('button', { name: '답변 듣기' })).toBeVisible()
+  expect(calls).toBe(1)
+  await page.screenshot({
+    path: 'test-results/screenshots/agent-period.png',
+    fullPage: true,
+  })
+})

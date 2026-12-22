@@ -1,3 +1,6 @@
+import type { AuthSession } from '@/features/auth/stores/session'
+import { analyze } from '../api/analysis'
+import { AppError } from '@/lib/http'
 import type { MarketQuote } from '@/features/stock/api/market.api'
 import { isRestQuote, providerName } from '@/features/stock/api/market.api'
 import { ref } from 'vue'
@@ -14,6 +17,7 @@ export type Tool = {
 }
 export type Message = {
   symbol?: string
+  evidence?: string
   quote?: MarketQuote
   orderSide?: 'buy' | 'sell'
   id: number
@@ -38,6 +42,7 @@ type Ask = (query: string, signal: AbortSignal) => ReturnType<typeof askAgent>
 
 export function createConversation(
   gateway: () => Ask | undefined = () => undefined,
+  auth?: AuthSession,
 ) {
   const messages = ref<Message[]>([])
   const pending = ref(false)
@@ -58,7 +63,7 @@ export function createConversation(
     }
     pending.value = false
   }
-  async function send(input: string) {
+  async function send(input: string, selected?: string) {
     const question = input.trim().slice(0, 2000)
     if (!question || pending.value) return
     const current = ++generation
@@ -78,10 +83,42 @@ export function createConversation(
         ...question.matchAll(/(?<!\d)\d{6}(?!\d)/g),
       ].map((item) => (typeof item === 'string' ? item : item[0])),
     )
+    const trade = /매수|매도|구매|주문/.test(question)
+    const compact = normalized.replace(/\s+/g, '')
+    const fallback = messages.value.at(-1)?.symbol ?? selected
+    const trend =
+      /분석|거래량|추세|흐름|차트|고점|고가|저점|저가|수익률|변화|개월|달|분기|년|주간|[0-9]+[일주]|어제|작년|전망|예측/.test(
+        compact,
+      )
+    if (!document && !trade) {
+      for (const [alias, code] of Object.entries({
+        삼전: '005930',
+        삼성전자: '005930',
+        네이버: '035420',
+        하이닉스: '000660',
+        현대자동차: '005380',
+        엘지에너지솔루션: '373220',
+        lg엔솔: '373220',
+        lg에너지솔루션: '373220',
+      })) {
+        if (compact.includes(alias)) candidates.add(code)
+      }
+      if (
+        /삼성전자우|카카오뱅크|카카오페이|카카오게임즈|현대차우/.test(compact)
+      )
+        candidates.clear()
+      else if (
+        !candidates.size &&
+        fallback &&
+        /^(?:최근|지난|지금|오늘)?(?:한달|1개월|3개월|1년|30일|고점|거래량|주가|현재가)(?:동안|간|주가|흐름|은|는|이|가|을|를|에|어때|어떻게|변화|있어|분석|종합|해|줘|알려|변했어|얼마야|대비|얼마나|낮아|[?.!])*$/u.test(
+          compact,
+        )
+      )
+        candidates.add(fallback)
+    }
     const symbol = candidates.size === 1 ? [...candidates][0] : undefined
     const name =
       stocks.find((item) => item.symbol === symbol)?.name ?? `종목 ${symbol}`
-    const trade = /매수|매도|구매|주문/.test(question)
     messages.value.push({
       id: current,
       symbol,
@@ -93,7 +130,9 @@ export function createConversation(
             ? '뉴스·공시 안내'
             : trade
               ? '모의주문 초안 확인'
-              : '금융정보 · 현재가 조회',
+              : trend
+                ? '시장 분석'
+                : '금융정보 · 현재가 조회',
           state: 'running',
           detail: '요청 내용을 확인하고 있어요.',
           sample: false,
@@ -102,7 +141,7 @@ export function createConversation(
     })
     const target = messages.value.at(-1)!
     const tool = target.tools[0]!
-    const ask = !document ? gateway() : undefined
+    const ask = !document && (trade || !trend) ? gateway() : undefined
     if (ask) {
       if (question.length > 500) {
         tool.state = 'clarify'
@@ -183,13 +222,46 @@ export function createConversation(
       }
       return
     }
+    if (
+      trend &&
+      (question.length > 500 || !stocks.some((item) => item.symbol === symbol))
+    ) {
+      tool.state = 'clarify'
+      target.answer = '추천 종목 한 개를 선택하고 500자 이내로 질문해 주세요.'
+      return
+    }
     pending.value = true
     controller = new AbortController()
     const request = controller
     const signal = request.signal
-    const deadline = setTimeout(() => request.abort(), 10000)
+    const deadline = setTimeout(() => request.abort(), trend ? 35000 : 10000)
     tool.detail = `${symbol} · Spring 현재가 API 조회 중`
     try {
+      if (trend) {
+        tool.detail = name + ' 시세와 차트를 분석하고 있어요.'
+        if (!auth) throw new AppError('AUTHENTICATION_REQUIRED', 401)
+        const reply = await analyze(auth, symbol, question, signal)
+        if (current !== generation) return
+        tool.state =
+          reply.status === 'CLARIFY'
+            ? 'clarify'
+            : reply.status === 'INSUFFICIENT_EVIDENCE'
+              ? 'unavailable'
+              : 'done'
+        tool.detail = {
+          SUCCESS: '시장 분석 완료',
+          PARTIAL: '일부 데이터만 분석',
+          CLARIFY: '질문 확인 필요',
+          INSUFFICIENT_EVIDENCE: '분석 근거 부족',
+        }[reply.status]
+        if ('evidence' in reply) target.evidence = reply.evidence
+        target.answer =
+          name +
+          '. ' +
+          (reply.status === 'PARTIAL' ? '일부 데이터만 분석했어요. ' : '') +
+          reply.answer
+        return
+      }
       const quote = await getQuote(symbol, signal)
       if (current !== generation) return
       target.quote = quote
@@ -200,6 +272,18 @@ export function createConversation(
     } catch (cause) {
       if (current !== generation) return
       tool.state = 'unavailable'
+      if (trend) {
+        tool.detail = '시장 분석 실패'
+        target.answer =
+          cause instanceof AppError && cause.status === 401
+            ? '시장 분석을 이용하려면 로그인해 주세요.'
+            : signal.aborted ||
+                (cause instanceof AppError &&
+                  (cause.status === 504 || cause.code === 'REQUEST_TIMEOUT'))
+              ? '시장 분석 시간이 초과됐어요. 다시 질문해 주세요.'
+              : '시장 분석 결과를 확인할 수 없어요. 잠시 후 다시 시도해 주세요.'
+        return
+      }
       tool.detail = '시세 조회 실패 · 예시 가격으로 대체하지 않음'
       target.answer =
         cause instanceof MarketApiError && cause.code === 'QUOTE_NOT_FOUND'
