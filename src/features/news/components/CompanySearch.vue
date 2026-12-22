@@ -8,7 +8,7 @@ const props = defineProps<{ symbol: string; context: string }>()
 const emit = defineEmits<{
   select: [company: { symbol: string; companyName?: string }]
 }>()
-const query = ref(props.symbol),
+const query = ref(''),
   enabled = ref(false),
   composing = ref(false)
 const input = ref<HTMLInputElement | null>(null),
@@ -31,7 +31,7 @@ watch(
   (symbol) => {
     enabled.value = false
     if (chosen.value?.symbol !== symbol) {
-      query.value = symbol
+      query.value = ''
       chosen.value = null
     }
   },
@@ -118,7 +118,6 @@ const status = computed(() => {
       autocomplete="off"
       autocapitalize="none"
       spellcheck="false"
-      placeholder="예: 삼성전자, 005930"
       :aria-describedby="id + '-status'"
       :aria-controls="id + '-results'"
       @input="typed"
@@ -131,6 +130,7 @@ const status = computed(() => {
       <p
         :id="id + '-status'"
         class="section-caption company-search-status"
+        :class="{ 'loading-status': loading }"
         role="status"
         aria-atomic="true"
       >

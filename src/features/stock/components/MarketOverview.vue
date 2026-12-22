@@ -11,7 +11,7 @@ const { data, failed } = useMarketBoard(getIndices, 30000)
         data ? '지수 갱신 실패 · 마지막 조회 값' : '지수를 불러오지 못했어요.'
       }}
     </p>
-    <p v-else-if="!data">지수 조회 중…</p>
+    <p v-else-if="!data" role="status" class="loading-status">지수 조회 중…</p>
     <div class="indices">
       <div v-for="entry in data" :key="entry.name">
         <span>{{ entry.name }}</span>

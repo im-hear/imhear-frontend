@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RefreshIcon from '@/components/ui/RefreshIcon.vue'
 import GuideNote from '@/components/ui/GuideNote.vue'
 import { findStock } from '@/features/stock/utils/stockCatalog'
 import { speak, stopAudio } from '@/features/accessibility/stores/audio'
@@ -437,11 +438,11 @@ function readOrder() {
       </p>
       <button
         v-if="!expired"
-        class="button button-secondary"
+        class="refresh-action"
         :disabled="busy || approving"
         @click="recheckDraft"
       >
-        <AppIcon name="RefreshCw" />초안 다시 확인
+        <RefreshIcon :spinning="busy" />초안 다시 확인
       </button>
       <button
         class="button button-secondary"
@@ -451,7 +452,9 @@ function readOrder() {
         <AppIcon name="SlidersHorizontal" />조건 수정하기
       </button>
     </template>
-    <p v-if="busy" role="status">서버에서 확인하고 있어요.</p>
+    <p v-if="busy" class="loading-status" role="status">
+      서버에서 확인하고 있어요.
+    </p>
     <p v-if="error" class="error-text" role="alert">{{ error }}</p>
   </section>
 </template>

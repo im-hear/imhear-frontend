@@ -4,6 +4,7 @@ import { useAuthSession } from '@/features/auth/stores/session'
 import { authMessage } from '@/features/auth/utils/messages'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import ThreeDIcon from '@/components/common/ThreeDIcon.vue'
+import { unsubscribeDevice } from '@/features/notifications/composables/useWebPush'
 import { usePreferencesStore } from '@/features/accessibility/stores/preferences'
 const { preferences } = usePreferencesStore()
 
@@ -26,6 +27,7 @@ async function logout() {
   error.value = ''
   logoutFailed.value = false
   try {
+    await unsubscribeDevice(auth).catch(() => undefined)
     await auth.logout()
   } catch (cause) {
     logoutFailed.value = true
@@ -74,19 +76,22 @@ const investmentLinks = [
       class="panel profile-overview"
       aria-labelledby="profile-account-title"
     >
-      <div class="profile-identity">
+      <div class="profile-identity" :class="{ 'signed-in': member }">
         <ThreeDIcon kind="profile" :size="112" />
         <div>
           <p class="section-caption" role="status">
-            {{ member ? '로그인했어요' : '아직 로그인하지 않았어요' }}
+            {{ member ? '로그인 중' : '아직 로그인하지 않았어요' }}
           </p>
           <h2 id="profile-account-title">
             <template v-if="member">{{ member.displayName }}님</template
             ><template v-else>로그인하고<br />내 계좌를 확인하세요</template>
           </h2>
+          <p v-if="member" class="account-email" data-read-exclude>
+            <AppIcon name="Mail" :size="18" />
+            <span>{{ member.email }}</span>
+          </p>
         </div>
       </div>
-      <p v-if="member" data-read-exclude>{{ member.email }}</p>
       <p v-if="error" class="error-text" role="alert">{{ error }}</p>
       <div v-if="!member" class="profile-actions">
         <RouterLink to="/login" class="button button-primary"
@@ -99,6 +104,7 @@ const investmentLinks = [
       <button
         v-if="member || logoutFailed"
         class="button button-secondary full-width"
+        :aria-busy="busy"
         :disabled="busy"
         @click="logout"
       >
@@ -161,3 +167,44 @@ const investmentLinks = [
     </section>
   </div>
 </template>
+<style scoped>
+.signed-in {
+  margin-bottom: 1.25rem;
+  gap: clamp(12px, 3vw, 24px);
+}
+.signed-in .section-caption {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+.signed-in .section-caption::before {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: #16a36b;
+}
+.account-email {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  margin-top: 0.35rem;
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.account-email svg {
+  flex: none;
+  align-self: flex-start;
+  margin-top: calc(0.75em - 9px);
+}
+@media (max-width: 520px) {
+  .signed-in .three-d {
+    max-width: 21vw;
+    max-height: 21vw;
+  }
+}
+</style>

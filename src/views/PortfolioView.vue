@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import GuideNote from '@/components/ui/GuideNote.vue'
+import AccountLoading from '@/features/portfolio/components/AccountLoading.vue'
 import AccountConnection from '@/features/portfolio/components/AccountConnection.vue'
 import HoldingsList from '@/features/portfolio/components/HoldingsList.vue'
 import AccountTime from '@/features/portfolio/components/AccountTime.vue'
@@ -27,7 +28,7 @@ import AppIcon from '@/components/ui/AppIcon.vue'
             >{{ error }} ‘다시 시도’ 버튼을 눌러 주세요.</span
           ></GuideNote
         >
-        <p v-else role="status">보유 종목을 불러오고 있어요.</p>
+        <AccountLoading v-else>보유 종목을 불러오고 있어요.</AccountLoading>
       </section>
     </AccountConnection>
     <RouterLink class="button button-secondary full-width" to="/orders"

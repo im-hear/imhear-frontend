@@ -62,7 +62,12 @@ function sourceLabel(stock: Stock) {
               : '—'
           }}</strong>
         </span>
-        <span class="stock-source"
+        <span
+          class="stock-source"
+          :class="{
+            'loading-status':
+              !quotes[stock.symbol]?.quote && !quotes[stock.symbol]?.error,
+          }"
           >{{ sourceLabel(stock) }}
           <span
             v-if="quotes[stock.symbol]?.quote?.source.endsWith('-rest-price')"

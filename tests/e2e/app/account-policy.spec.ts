@@ -92,6 +92,36 @@ test.describe('member portfolio', () => {
       r.fulfill({ json: session }),
     )
   })
+  test('account progress respects motion preferences and stops on failure', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    let release!: () => void
+    const hold = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await page.route('**/api/v1/accounts', async (route) => {
+      await hold
+      await route.fulfill({ status: 503, json: {} })
+    })
+    await page.goto('/assets')
+    const placeholder = page.locator('.account-loading')
+    const animation = () =>
+      page
+        .locator('.app-header')
+        .evaluate((el) => getComputedStyle(el, '::after').animationName)
+    try {
+      await expect(placeholder).toBeVisible()
+      await expect.poll(animation).toBe('request-progress')
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await expect.poll(animation).toBe('none')
+    } finally {
+      release()
+    }
+    await expect(placeholder).toHaveCount(0)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await expect.poll(animation).toBe('none')
+  })
   test('home loads balance only, assets distinguishes failed, empty and populated holdings', async ({
     page,
   }) => {

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import RefreshIcon from '@/components/ui/RefreshIcon.vue'
+import AccountLoading from './AccountLoading.vue'
 import AccountTime from './AccountTime.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import ThreeDIcon from '@/components/common/ThreeDIcon.vue'
@@ -29,9 +31,7 @@ const labels = {
     aria-labelledby="account-connection-title"
   >
     <div class="account-card-heading">
-      <span class="account-card-symbol" aria-hidden="true"
-        ><AppIcon name="Wallet" :size="23"
-      /></span>
+      <ThreeDIcon kind="wallet" :size="44" />
       <component :is="heading ?? 'h2'" id="account-connection-title"
         >내 계좌</component
       >
@@ -48,8 +48,10 @@ const labels = {
           <dd>{{ formatDecimal(balance.balance.cashBalance) }}원</dd>
         </div>
       </dl>
-      <AccountTime :value="balance.fetchedAt" />
     </template>
+    <AccountLoading v-else-if="state === 'loading'">{{
+      labels.loading
+    }}</AccountLoading>
     <p v-else class="account-card-description" role="status">
       {{ labels[state] || error }}
     </p>
@@ -68,22 +70,26 @@ const labels = {
         :size="18"
     /></RouterLink>
     <div v-else class="actions">
+      <AccountTime v-if="balance" :value="balance.fetchedAt" />
+      <button
+        type="button"
+        class="refresh-action"
+        :disabled="busy"
+        :aria-busy="busy"
+        :title="busy ? '조회 중' : error ? '다시 시도' : '새로고침'"
+        @click="load"
+      >
+        <RefreshIcon :spinning="busy" />
+        <span :class="{ 'sr-only': balance && !error }">{{
+          busy ? '조회 중' : error ? '다시 시도' : '새로고침'
+        }}</span>
+      </button>
       <RouterLink
         v-if="balance && !slots.default"
         to="/assets"
         class="button button-secondary account-action"
         >포트폴리오 보기<AppIcon name="ChevronRight" :size="18"
       /></RouterLink>
-      <button
-        type="button"
-        class="button button-secondary account-action"
-        :disabled="busy"
-        @click="load"
-      >
-        <AppIcon name="RefreshCw" :size="22" />{{
-          busy ? '조회 중' : error ? '다시 시도' : '새로고침'
-        }}
-      </button>
     </div>
   </section>
   <slot v-if="balance" :positions="positions" :error="error" />
@@ -120,7 +126,13 @@ const labels = {
 .actions {
   border-top: 1px solid var(--line);
   margin-top: 16px;
-  padding-top: 16px;
+  padding-top: 12px;
+  justify-content: flex-end;
+}
+.actions time {
+  flex: 1 1 8rem;
+  font-size: 0.875rem;
+  text-wrap: balance;
 }
 .account-action {
   flex: 1 1 auto;
@@ -129,10 +141,7 @@ const labels = {
   overflow-wrap: anywhere;
 }
 .actions .account-action {
-  width: auto;
+  width: 100%;
   padding-inline: 12px;
-}
-.actions button:disabled {
-  color: var(--muted);
 }
 </style>

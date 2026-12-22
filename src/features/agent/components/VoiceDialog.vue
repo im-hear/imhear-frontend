@@ -2,7 +2,6 @@
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import BaseDialog from '@/components/ui/BaseDialog.vue'
 import ThreeDIcon from '@/components/common/ThreeDIcon.vue'
-import GuideNote from '@/components/ui/GuideNote.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import {
   stopAudio,
@@ -150,21 +149,12 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <BaseDialog
-    title="음성으로 대화하기"
+    title="음성 에이전트"
     labelledby="voice-dialog-title"
     @close="emit('close')"
     ><div class="voice-body">
-      <div
-        class="microphone-stage"
-        :class="{ listening: state === 'listening' }"
-      >
-        <ThreeDIcon kind="mic" :size="196" />
-      </div>
-      <div
-        class="voice-bars"
-        aria-hidden="true"
-        :class="{ active: state === 'listening' }"
-      >
+      <ThreeDIcon kind="mic" :size="108" />
+      <div v-if="state === 'listening'" class="voice-bars" aria-hidden="true">
         <i v-for="n in 9" :key="n" :style="{ '--bar': n }" />
       </div>
       <h3>
@@ -197,26 +187,20 @@ onBeforeUnmount(() => {
       ><span>{{ capturing ? '인식 중인 질문' : '질문 직접 입력' }}</span>
       <textarea
         v-model="transcript"
-        rows="2"
+        rows="1"
         maxlength="2000"
         :readonly="capturing"
         :aria-busy="state === 'processing'"
-        placeholder="음성 대신 질문을 직접 입력할 수 있어요"
       /></label
     ><button
+      v-if="!capturing && transcript.trim()"
       class="button button-primary full-width"
-      :disabled="capturing || !transcript.trim()"
       @click="confirmTranscript"
     >
       이 질문으로 검색
     </button>
-    <GuideNote
-      id="voice-send-help"
-      icon="Volume2"
-      title="말이 끝나면 바로 검색해요"
+    <span id="voice-send-help" class="sr-only"
+      >말이 끝나면 자동으로 검색해요.</span
     >
-      브라우저가 음성을 글로 바꿔요. 인식 중에 중지하거나 창을 닫으면 질문을
-      보내지 않아요.
-    </GuideNote></BaseDialog
-  >
+  </BaseDialog>
 </template>

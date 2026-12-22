@@ -65,7 +65,7 @@ const stamp = computed(() => quote.value?.asOf ?? quote.value?.receivedAt)
         <div v-if="isRestQuote(quote)">체결 시각은 제공되지 않아요.</div>
       </div>
     </template>
-    <span v-else>{{
+    <span v-else :class="{ 'loading-status': !error }">{{
       error ? '시세를 확인하지 못했어요.' : '시세를 확인하고 있어요.'
     }}</span>
     <button

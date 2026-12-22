@@ -107,7 +107,7 @@ function time(value: unknown): string {
   date(result.slice(0, 10))
   return result
 }
-function url(value: unknown): string {
+export function parseDocumentUrl(value: unknown): string {
   const result = text(value, 2048)
   if (!/^https?:\/\/[^/?#]/i.test(result)) throw invalid()
   let parsed: URL
@@ -167,7 +167,7 @@ function common(
     companyName: nullableText(n.companyName, 300),
     title: text(n.title, titleLimit),
     collectedAt: time(n.collectedAt),
-    originalUrl: url(n.originalUrl),
+    originalUrl: parseDocumentUrl(n.originalUrl),
     revision: Number(n.revision),
   }
 }
@@ -186,7 +186,7 @@ function news(value: unknown, symbol: string): NewsDocument {
     kind: 'news',
     source: 'naver-api-hub',
     publishedAt: time(n.publishedAt),
-    providerUrl: url(n.providerUrl),
+    providerUrl: parseDocumentUrl(n.providerUrl),
     contentHash: hash(n.contentHash),
     summary,
     summaryType: summary === null ? null : 'provider-search-snippet',

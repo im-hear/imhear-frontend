@@ -25,12 +25,7 @@ test('login starts with passkeys and keeps email signup and recovery available',
   await expect(
     portal.getByRole('link', { name: '비밀번호 찾기' }),
   ).toHaveAttribute('href', '/recover')
-  await expect(
-    portal.getByRole('link', { name: '복구 코드로 패스키 재설정' }),
-  ).toHaveAttribute('href', '/recover/passkey')
-  await expect(
-    portal.locator('a[href="/recover/passkey"] .three-d--passkey'),
-  ).toBeVisible()
+  await expect(portal.locator('a[href="/recover/passkey"]')).toHaveCount(0)
   await expect(
     portal.getByRole('button', { name: '로그인', exact: true }),
   ).toBeEnabled()

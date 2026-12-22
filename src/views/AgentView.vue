@@ -7,7 +7,10 @@ import {
   stopAudio,
   stopAudioWithFeedback,
 } from '@/features/accessibility/stores/audio'
-import GuideNote from '@/components/ui/GuideNote.vue'
+import { ArrowUp, PencilLine, SquarePen } from '@lucide/vue'
+import AgentResult from '@/features/agent/components/AgentResult.vue'
+import StockLogo from '@/features/stock/components/StockLogo.vue'
+import { stocks } from '@/features/stock/utils/stockCatalog'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import ThreeDIcon from '@/components/common/ThreeDIcon.vue'
 import VoiceDialog from '@/features/agent/components/VoiceDialog.vue'
@@ -31,23 +34,20 @@ const tripleTap = createTripleTap(
 )
 watch(agentVoiceRequest, openVoice)
 const input = ref<HTMLTextAreaElement>()
-const end = ref<HTMLElement>()
+const thread = ref<HTMLElement>()
+const selected = ref(stocks[0]!)
 const suggested = [
-  '삼성전자 현재가 알려줘',
-  '삼성전자 뉴스 살펴보기',
-  '삼성전자 모의 매수하기',
-]
-const toolStatus = {
-  running: '진행 중',
-  done: '조회 완료',
-  stopped: '중지됨',
-  unavailable: '연결 필요',
-  linked: '바로가기',
-  clarify: '입력 필요',
-}
-function newConversation() {
+  { kind: 'chart', title: '현재가', prompt: '현재가 알려줘' },
+  { kind: 'news', title: '기업 뉴스', prompt: '뉴스 살펴보기' },
+  { kind: 'disclosure', title: '전자공시', prompt: '공시 확인하기' },
+  { kind: 'wallet', title: '모의주문 초안', prompt: '모의 매수하기' },
+] as const
+async function newConversation() {
   reset()
+  question.value = ''
   stopAudio()
+  await nextTick()
+  input.value?.focus()
 }
 async function editQuestion(value: string) {
   question.value = value
@@ -59,7 +59,10 @@ async function submit(text = question.value) {
   send(text)
   question.value = ''
   await nextTick()
-  end.value?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+  thread.value?.lastElementChild?.scrollIntoView({
+    block: 'nearest',
+    behavior: 'instant',
+  })
 }
 async function receive(text: string) {
   question.value = text.trim()
@@ -96,104 +99,36 @@ onBeforeUnmount(() => {
 <template>
   <div
     class="agent-page page-enter"
+    :class="{ empty: !messages.length }"
     @pointerdown="tripleTap.down"
     @pointermove="tripleTap.move"
     @pointerup="tripleTap.up"
     @pointercancel="tripleTap.cancel"
   >
-    <div class="agent-page-header">
-      <div>
-        <h1>투자 에이전트</h1>
-        <span class="section-caption">대화와 도구 실행</span>
-      </div>
-      <button
-        class="button button-secondary button-small"
-        @click="newConversation"
-      >
-        <AppIcon name="Plus" :size="18" />새 대화
+    <header class="agent-page-header">
+      <h1>투자 에이전트</h1>
+      <button class="new-chat" @click="newConversation">
+        <SquarePen :size="17" aria-hidden="true" />새 대화
       </button>
+    </header>
+    <div v-if="!messages.length" class="chat-welcome">
+      <ThreeDIcon kind="agent" :size="84" />
+      <h2>무엇이 궁금하세요?</h2>
     </div>
-    <div class="conversation">
-      <div v-if="!messages.length" class="chat-welcome">
-        <ThreeDIcon kind="agent" :size="148" />
-        <h2>무엇이 궁금하세요?</h2>
-        <div class="suggested-prompts">
-          <button
-            v-for="(text, index) in suggested"
-            :key="text"
-            @click="submit(text)"
-          >
-            <AppIcon
-              :name="
-                index === 0
-                  ? 'ChartNoAxesCombined'
-                  : index === 1
-                    ? 'Newspaper'
-                    : 'Wallet'
-              "
-            /><span>{{ text }}</span
-            ><AppIcon name="ArrowUpRight" :size="18" />
-          </button>
-        </div>
-        <GuideNote title="종목 이름이나 6자리 코드를 알려주세요" icon="Volume2"
-          >현재가를 조회하거나 뉴스와 공시 목록을 열 수 있어요. 모의주문은
-          초안에서 조건을 확인하고 패스키로 승인해 주세요.</GuideNote
-        >
-      </div>
+    <div
+      v-else
+      ref="thread"
+      class="conversation"
+      role="region"
+      aria-label="대화 내역"
+      tabindex="0"
+    >
       <article v-for="message in messages" :key="message.id" class="chat-turn">
         <h2 class="sr-only">질문과 답변</h2>
         <div class="user-message">{{ message.question }}</div>
         <div class="assistant-message">
-          <span class="assistant-label"
-            ><BrandMark :size="26" />ImHear
-            <span class="badge">조회 도구</span></span
-          >
-          <div
-            v-for="tool in message.tools"
-            :key="tool.title"
-            class="tool-card"
-          >
-            <component
-              :is="preferences.mode === 'voice' ? 'div' : 'details'"
-              :open="preferences.mode !== 'voice' ? true : undefined"
-            >
-              <component
-                :is="preferences.mode === 'voice' ? 'div' : 'summary'"
-                class="tool-heading"
-              >
-                <AppIcon
-                  :name="
-                    tool.state === 'running'
-                      ? 'LoaderCircle'
-                      : tool.state === 'linked'
-                        ? 'Newspaper'
-                        : tool.state === 'done'
-                          ? 'Check'
-                          : tool.state === 'stopped'
-                            ? 'Square'
-                            : 'CircleAlert'
-                  "
-                  :class="{ spinning: tool.state === 'running' }"
-                  :size="18"
-                /><strong>{{ tool.title }}</strong
-                ><span class="tool-status">{{ toolStatus[tool.state] }}</span>
-              </component>
-              <p>{{ tool.detail }}</p>
-              <span class="section-caption">{{
-                tool.sample ? '검증용 재생 데이터 · 실제 시세 아님' : ''
-              }}</span>
-            </component>
-          </div>
-          <p v-if="message.answer" class="answer-text">{{ message.answer }}</p>
-          <RouterLink
-            v-for="link in [message.link, message.disclosureLink].filter(
-              (link) => link !== undefined,
-            )"
-            :key="link.to"
-            :to="link.to"
-            class="result-link"
-            >{{ link.label }}<AppIcon name="ArrowUpRight" :size="18"
-          /></RouterLink>
+          <span class="assistant-label"><BrandMark :size="26" /></span>
+          <AgentResult :message="message" />
           <div v-if="message.answer" class="answer-controls">
             <button
               class="text-button"
@@ -206,23 +141,20 @@ onBeforeUnmount(() => {
             >
               <AppIcon name="Volume2" :size="18" />답변 듣기</button
             ><button class="text-button" @click="stopAudioWithFeedback">
-              <AppIcon name="Square" />음성 중지</button
+              <AppIcon name="Square" :size="16" />음성 중지</button
             ><button
               class="text-button"
               @click="editQuestion(message.question)"
             >
-              <AppIcon name="SlidersHorizontal" />질문 수정
+              <PencilLine :size="17" aria-hidden="true" />질문 수정
             </button>
           </div>
         </div>
       </article>
-      <div ref="end" />
     </div>
     <div class="chat-composer">
-      <p v-if="pending" role="status" class="composer-status">
-        현재가를 조회하고 있어요.<button class="text-button" @click="stop">
-          요청 중지
-        </button>
+      <p v-if="pending" role="status" class="composer-status loading-status">
+        현재가를 조회하고 있어요.
       </p>
       <form @submit.prevent="submit()">
         <label for="agent-input" class="sr-only"
@@ -231,9 +163,9 @@ onBeforeUnmount(() => {
           id="agent-input"
           ref="input"
           v-model="question"
-          rows="2"
+          :rows="messages.length ? 1 : 2"
           maxlength="2000"
-          placeholder="궁금한 내용을 물어보세요"
+          placeholder="종목명이나 6자리 코드로 질문해 보세요"
           @keydown="handleComposerKeydown"
         />
         <div class="composer-actions">
@@ -259,18 +191,45 @@ onBeforeUnmount(() => {
             aria-label="질문 보내기"
             :disabled="!question.trim()"
           >
-            <AppIcon name="ArrowUpRight" />
+            <ArrowUp :size="23" aria-hidden="true" />
           </button>
         </div>
       </form>
-      <p class="fine-print">
-        <template v-if="preferences.tripleTap"
-          >화면의 글자나 빈 곳을 빠르게 세 번 터치하면 음성으로
-          질문해요.</template
-        >
-        인식이 끝나면 바로 검색해요. 주문은 내용을 확인하고 직접 승인해야 해요.
-      </p>
     </div>
+    <section v-if="!messages.length" class="suggestions" aria-label="추천 질문">
+      <div class="suggestion-heading">
+        <h3>추천 질문</h3>
+        <label class="company">
+          <StockLogo :stock="selected" :size="23" />
+          <span>{{ selected.name }}</span>
+          <AppIcon name="ChevronDown" :size="16" />
+          <select v-model="selected" aria-label="추천 질문 종목">
+            <option v-for="stock in stocks" :key="stock.symbol" :value="stock">
+              {{ stock.name }}
+            </option>
+          </select>
+        </label>
+      </div>
+      <div class="suggested-prompts">
+        <button
+          v-for="item in suggested"
+          :key="item.kind"
+          @click="submit(selected.name + ' ' + item.prompt)"
+        >
+          <ThreeDIcon :kind="item.kind" :size="46" />
+          <span
+            ><strong aria-hidden="true">{{ item.title }}</strong
+            ><span class="example"
+              >{{ selected.name }} {{ item.prompt }}</span
+            ></span
+          >
+          <AppIcon name="ArrowUpRight" :size="16" />
+        </button>
+      </div>
+    </section>
+    <p class="chat-note">
+      모의주문은 초안을 확인하고 패스키로 승인해야 실행돼요.
+    </p>
     <VoiceDialog
       v-if="voiceOpen"
       :auto-start="voiceAutoStart"
@@ -279,3 +238,316 @@ onBeforeUnmount(() => {
     />
   </div>
 </template>
+<style scoped>
+.agent-page {
+  max-width: 780px;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--header-height) - var(--nav-height) - 32px);
+  min-height: max(440px, 29rem);
+  overflow-wrap: anywhere;
+}
+.agent-page.empty {
+  height: auto;
+  min-height: calc(100dvh - var(--header-height) - var(--nav-height) - 32px);
+}
+.agent-page-header,
+.new-chat,
+.assistant-label,
+.answer-controls,
+.composer-actions,
+.suggestion-heading,
+.company,
+.suggested-prompts button,
+.composer-actions button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.agent-page-header,
+.suggestion-heading,
+.composer-actions {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.agent-page-header h1 {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+.new-chat,
+.company {
+  font-weight: 600;
+  font-size: 0.9rem;
+  min-height: 44px;
+  padding-inline: 10px;
+  border-radius: 12px;
+}
+.new-chat:hover,
+.company:hover,
+.answer-controls button:hover,
+.composer-actions .text-button:hover {
+  background: var(--blue-soft);
+  color: var(--focus);
+}
+.chat-welcome {
+  margin: auto 0 24px;
+  text-align: center;
+  padding-top: clamp(18px, 5vh, 70px);
+}
+.chat-welcome :deep(.three-d) {
+  display: block;
+  margin: 0 auto 10px;
+}
+.chat-welcome h2 {
+  margin: 0;
+  letter-spacing: -0.045em;
+  font-size: clamp(1.65rem, 3vw, 2.15rem);
+  line-height: 1.3;
+}
+.chat-composer {
+  padding-top: 8px;
+}
+.chat-composer form {
+  border: 1px solid var(--control-line);
+  border-radius: 24px;
+  background: var(--surface);
+  padding: 16px 14px 12px;
+  box-shadow: 0 6px 26px rgb(20 50 100 / 7%);
+}
+.chat-composer form:focus-within {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 2px var(--focus);
+}
+.chat-composer textarea {
+  display: block;
+  resize: none;
+  padding: 2px 6px;
+  margin: 0 0 8px;
+  width: 100%;
+  line-height: 1.5;
+  font-size: 1.0625rem;
+  background: transparent;
+  border: 0;
+  outline: none;
+  field-sizing: content;
+  min-height: 3.3em;
+  max-height: 9em;
+}
+.chat-composer textarea::placeholder {
+  color: var(--muted);
+}
+.composer-actions .text-button,
+.answer-controls .text-button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+  padding: 6px 8px;
+  min-height: 44px;
+  border-radius: 12px;
+  text-decoration: none;
+}
+.composer-actions .text-button {
+  background: var(--soft);
+  color: var(--ink);
+  padding-inline: 14px;
+  border-radius: 24px;
+}
+.send-button {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  justify-content: center;
+  background: var(--brand);
+  color: white;
+}
+.send-button:disabled {
+  background: var(--soft);
+  color: var(--muted);
+  border: 0;
+}
+.send-button:hover:enabled {
+  background: var(--brand-hover);
+}
+.composer-status,
+.chat-note {
+  font-size: 0.875rem;
+  color: var(--muted);
+  margin: 8px 0;
+  line-height: 1.5;
+}
+.chat-note {
+  text-align: center;
+  text-wrap: balance;
+  word-break: keep-all;
+}
+.suggestions {
+  margin: 20px 0 auto;
+}
+.suggestion-heading {
+  margin-bottom: 10px;
+}
+.suggestion-heading h3 {
+  font-size: 0.95rem;
+  margin: 0;
+  color: var(--muted);
+}
+.company {
+  position: relative;
+  cursor: pointer;
+}
+.company:focus-within {
+  outline: 3px solid var(--focus);
+}
+.company select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.suggested-prompts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.suggested-prompts button {
+  padding: 17px 16px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  gap: 14px;
+  text-align: left;
+  font-size: 0.9rem;
+  color: var(--muted);
+  line-height: 1.5;
+  word-break: keep-all;
+}
+.suggested-prompts button:hover {
+  border-color: var(--focus);
+  background: var(--blue-soft);
+}
+.suggested-prompts button > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.suggested-prompts strong {
+  display: block;
+  color: var(--ink);
+  font-size: 1rem;
+  margin-bottom: 3px;
+}
+.conversation {
+  overflow-y: auto;
+  flex: 1;
+  min-height: 10rem;
+  padding: 14px 8px 4px;
+  scroll-padding-block: 12px;
+}
+.chat-turn + .chat-turn {
+  margin-top: 28px;
+}
+.user-message {
+  border-radius: 20px 20px 5px 20px;
+  padding: 12px 18px;
+  background: var(--blue-soft);
+  margin: 0 0 22px auto;
+  width: fit-content;
+  max-width: 86%;
+  white-space: pre-wrap;
+  line-height: 1.55;
+}
+.assistant-label {
+  font-weight: 700;
+  margin: 0 0 10px;
+}
+.answer-controls {
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-top: 6px;
+}
+@media (width < 768px) {
+  .agent-page {
+    height: calc(100dvh - var(--header-height) - var(--nav-height) - 20px);
+  }
+  .agent-page.empty {
+    min-height: calc(100dvh - var(--header-height) - var(--nav-height) - 20px);
+  }
+  .chat-welcome {
+    margin-top: 0;
+    padding-top: clamp(12px, 4dvh, 42px);
+    margin-bottom: 12px;
+  }
+  .chat-welcome :deep(.three-d) {
+    width: 62px !important;
+    height: 62px !important;
+    margin-bottom: 6px;
+  }
+  .chat-welcome h2 {
+    font-size: 1.45rem;
+  }
+  .agent-page:not(.empty) .chat-composer textarea {
+    min-height: 1.8em;
+  }
+  .agent-page:not(.empty) .chat-composer form {
+    padding: 10px;
+  }
+  .chat-composer form {
+    padding: 12px;
+  }
+  .suggestions {
+    margin-top: 10px;
+  }
+  .suggested-prompts {
+    gap: 8px;
+  }
+  .suggested-prompts button {
+    padding: 12px;
+    gap: 8px;
+  }
+  .suggested-prompts button > svg {
+    display: none;
+  }
+  .conversation {
+    padding-inline: 4px;
+  }
+}
+@container (width < 34rem) {
+  .suggested-prompts button {
+    padding: 10px;
+    gap: 6px;
+  }
+  .suggested-prompts :deep(.three-d) {
+    width: 34px !important;
+    height: 34px !important;
+  }
+  .suggested-prompts strong {
+    margin: 0;
+    font-size: 0.95rem;
+  }
+  .suggested-prompts .example {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@container (width < 20rem) {
+  .suggested-prompts {
+    grid-template-columns: 1fr;
+  }
+}
+.suggestions {
+  container-type: inline-size;
+}
+@media (forced-colors: active) {
+  .chat-composer textarea:focus-visible {
+    outline: 2px solid Highlight;
+  }
+}
+</style>

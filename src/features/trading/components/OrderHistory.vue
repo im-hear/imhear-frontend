@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import RefreshIcon from '@/components/ui/RefreshIcon.vue'
+import AccountLoading from '@/features/portfolio/components/AccountLoading.vue'
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import OrderInvestments from './OrderInvestments.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
@@ -150,17 +152,19 @@ function readSummary() {
         </button>
         <button
           v-if="!accessLost"
-          class="icon"
+          class="refresh-action"
           aria-label="새로고침"
           title="새로고침"
           :disabled="loading"
           @click="refresh"
         >
-          <AppIcon name="RefreshCw" :size="17" />
+          <RefreshIcon :spinning="loading" />
         </button>
       </div>
       <div v-show="open">
-        <p v-if="loading" role="status">주문 내역을 확인하고 있어요.</p>
+        <AccountLoading v-if="loading && !history"
+          >주문 내역을 확인하고 있어요.</AccountLoading
+        >
         <template v-else-if="accessLost">
           <p role="alert">연결된 모의계좌를 다시 확인해 주세요.</p>
           <button class="button button-secondary" @click="emit('accessLost')">

@@ -99,7 +99,9 @@ async function regenerate() {
       :message="error"
     />
     <RecoveryCodes v-if="codes.length" :codes="codes" @done="codes = []" />
-    <p v-else-if="loading" role="status">로그인 정보를 확인하고 있어요.</p>
+    <p v-else-if="loading" class="loading-status" role="status">
+      로그인 정보를 확인하고 있어요.
+    </p>
     <template v-else-if="auth.state.status === 'authenticated'">
       <section
         v-if="auth.state.security"
@@ -116,14 +118,14 @@ async function regenerate() {
             간편인증
           </h2>
           <span class="badge">{{
-            auth.state.security.passkeyRegistered ? '등록됨' : '선택 설정'
+            auth.state.security.passkeyRegistered ? '등록 완료' : '미등록'
           }}</span>
         </div>
         <p>기기에서 지원하는 얼굴·지문·PIN·패턴으로 인증해요.</p>
         <AuthNotice
           v-if="auth.state.security.passkeyRegistered"
           kind="success"
-          message="간편인증을 사용할 준비가 됐어요."
+          message="이 계정에 간편인증이 등록됐어요."
         />
         <form v-else novalidate :aria-busy="busy" @submit.prevent="enroll">
           <p id="security-hint">

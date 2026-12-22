@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RefreshIcon from '@/components/ui/RefreshIcon.vue'
 import { computed, toRef } from 'vue'
 import ThreeDIcon from '@/components/common/ThreeDIcon.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
@@ -49,21 +50,20 @@ const time = new Intl.DateTimeFormat('ko-KR', {
       </h3>
       <DocumentReader :items="items" :heading="heading" />
       <button
+        class="refresh-action"
+        :title="heading + ' 새로고침'"
         :disabled="loading || !online"
         :aria-label="heading + ' 새로고침'"
         @click="refresh"
       >
-        <AppIcon name="RefreshCw" :size="18" />
+        <RefreshIcon :spinning="loading" />
       </button>
     </div>
-    <p class="criteria">
-      {{
-        kind === 'news'
-          ? '최근 검색 결과 100건 중 제목에 기업명·약칭이 있는 기사'
-          : '금융감독원 전자공시 · 접수일 기준'
-      }}
-    </p>
-    <p v-if="!online || loading || error || !items.length" role="status">
+    <p
+      v-if="!online || loading || error || !items.length"
+      :class="{ 'loading-status': online && loading }"
+      role="status"
+    >
       {{
         !online
           ? '오프라인이에요.'
@@ -118,8 +118,7 @@ section {
   flex-wrap: wrap;
 }
 .heading,
-.more,
-button {
+.more {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -130,13 +129,6 @@ h3 {
   gap: 6px;
   margin: 0 auto 0 0;
   font-size: 1.2rem;
-}
-button {
-  min-height: 44px;
-  min-width: 44px;
-  justify-content: center;
-  border: 0;
-  background: none;
 }
 ul {
   list-style: none;
@@ -158,11 +150,6 @@ li a:hover .headline {
   font-size: 0.9rem;
   color: var(--muted);
   margin-bottom: 4px;
-}
-.criteria {
-  margin: 0 0 12px;
-  color: var(--muted);
-  font-size: 0.9rem;
 }
 .headline {
   display: flex;

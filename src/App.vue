@@ -29,6 +29,7 @@ import PageReaderButton from '@/features/accessibility/components/PageReaderButt
 import AppToast from '@/components/common/AppToast.vue'
 import PwaStatus from '@/components/layout/PwaStatus.vue'
 import { useToastStore } from '@/stores/toast'
+import { useNotificationsStore } from '@/features/notifications/stores/notifications'
 import { openAccessibilityHelpKey } from '@/features/accessibility/constants/help'
 import { useFocusNarration } from '@/features/accessibility/composables/useFocusNarration'
 import { useVoiceNavigation } from '@/features/accessibility/composables/useVoiceNavigation'
@@ -38,6 +39,17 @@ import {
 } from '@/features/agent/composables/useAgentShortcut'
 const { preferences, updatePreferences } = usePreferencesStore()
 const toastStore = useToastStore()
+const inbox = useNotificationsStore()
+function refreshInbox() {
+  if (document.visibilityState === 'visible' && inbox.authenticated)
+    void inbox.refresh()
+}
+const inboxTimer = window.setInterval(refreshInbox, 15000)
+document.addEventListener('visibilitychange', refreshInbox)
+onScopeDispose(() => {
+  window.clearInterval(inboxTimer)
+  document.removeEventListener('visibilitychange', refreshInbox)
+})
 const { notice: toast } = storeToRefs(toastStore)
 const { showToast, clearToast, getTrigger } = toastStore
 onScopeDispose(bindAudioNotifications(showToast))
@@ -203,26 +215,38 @@ watch(
       /></RouterLink>
     </div>
     <nav class="header-actions" aria-label="상단 메뉴">
-      <RouterLink
-        to="/profile"
-        class="icon-button header-action header-profile"
-        aria-label="내 프로필"
-        ><AppIcon name="UserRound" :size="23" /><span aria-hidden="true"
-          >프로필</span
-        ></RouterLink
-      ><RouterLink
-        to="/search"
-        class="icon-button header-action"
-        aria-label="종목 검색"
-        ><AppIcon name="Search" /><span aria-hidden="true"
-          >검색</span
-        ></RouterLink
-      ><RouterLink
-        to="/notifications"
-        class="icon-button header-action"
-        aria-label="알림"
-        ><AppIcon name="Bell" /><span aria-hidden="true">알림</span></RouterLink
-      >
+      <div class="header-links">
+        <RouterLink
+          to="/profile"
+          class="icon-button header-action"
+          aria-label="내 프로필"
+          ><AppIcon name="UserRound" :size="23" /><span aria-hidden="true"
+            >프로필</span
+          ></RouterLink
+        ><RouterLink
+          to="/search"
+          class="icon-button header-action"
+          aria-label="종목 검색"
+          ><AppIcon name="Search" /><span aria-hidden="true"
+            >검색</span
+          ></RouterLink
+        ><RouterLink
+          to="/notifications"
+          class="icon-button header-action notification-link"
+          :aria-label="
+            inbox.unreadCount
+              ? '알림, 읽지 않은 알림 ' + inbox.unreadCount + '개'
+              : '알림'
+          "
+          ><AppIcon name="Bell" /><span aria-hidden="true">알림</span
+          ><b
+            v-if="inbox.unreadCount"
+            class="notification-count"
+            aria-hidden="true"
+            >{{ inbox.unreadCount > 99 ? '99+' : inbox.unreadCount }}</b
+          ></RouterLink
+        >
+      </div>
       <PageReaderButton />
       <AudioStopButton icon-only caption="소리 중지" />
     </nav>
@@ -238,9 +262,7 @@ watch(
           ><AppIcon :name="item.icon" />{{ item.label }}</RouterLink
         ><RouterLink to="/news"
           ><AppIcon name="Newspaper" />뉴스·공시</RouterLink
-        ><RouterLink to="/agent"
-          ><AppIcon name="Bot" />투자 에이전트</RouterLink
-        >
+        ><RouterLink to="/agent"><AppIcon name="Bot" />에이전트</RouterLink>
       </nav>
     </aside>
     <main
@@ -268,11 +290,8 @@ watch(
         class="agent-fab"
         aria-label="투자 에이전트"
         :aria-keyshortcuts="canUseAgentKey ? 'A' : undefined"
-        ><span class="fab-icon"><ThreeDIcon kind="agent" :size="48" /></span
-        ><span class="fab-full-label" aria-hidden="true"
-          >투자 에이전트</span
-        ></RouterLink
-      >
+        ><ThreeDIcon kind="agent" :size="48"
+      /></RouterLink>
     </main>
     <nav
       v-if="!route.meta.onboarding"
@@ -297,3 +316,22 @@ watch(
     </Teleport>
   </div>
 </template>
+<style scoped>
+.notification-link {
+  position: relative;
+}
+.notification-count {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: 18px;
+  padding: 2px 4px;
+  border-radius: 1rem;
+  background: #b7193e;
+  color: white;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 14px;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+</style>

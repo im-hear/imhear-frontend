@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import GuideNote from '@/components/ui/GuideNote.vue'
 import ModeSwitch from '@/features/accessibility/components/ModeSwitch.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import FontSizeControl from '@/features/accessibility/components/FontSizeControl.vue'
@@ -237,9 +236,6 @@ const themes = [
         >시작 화면 보기 <AppIcon name="ChevronRight"
       /></RouterLink>
     </section>
-    <GuideNote title="설정 저장 위치" icon="SlidersHorizontal"
-      >보기 설정은 이 기기에 저장돼요.</GuideNote
-    >
   </div>
 </template>
 <style scoped>

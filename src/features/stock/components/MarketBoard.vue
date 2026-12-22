@@ -102,11 +102,11 @@ const times = computed(() => [
       <p v-if="failed" class="meta" role="status">
         {{ rows ? '갱신 실패 · 마지막 조회 값' : '시세를 확인하지 못했어요.' }}
       </p>
-      <p v-else-if="!rows" class="meta">시세 조회 중…</p>
-      <p v-if="rows" class="meta">
-        <template v-if="!favorites"
-          >국내 {{ items.length }}종목 · 5초마다 조회 · </template
-        >{{ times.length === 1 ? times[0] + ' 기준' : '종목별 기준 시각' }} ·
+      <p v-else-if="!rows" role="status" class="meta loading-status">
+        시세 조회 중…
+      </p>
+      <p v-if="rows && favorites" class="meta">
+        {{ times.length === 1 ? times[0] + ' 기준' : '종목별 기준 시각' }} ·
         네이버 증권
       </p>
       <div v-if="!favorites" class="cols labels" aria-hidden="true">

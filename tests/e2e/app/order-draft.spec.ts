@@ -98,6 +98,18 @@ async function openOrder(
           orderKey: null,
         },
       })
+    if (operation === 'GET /api/v1/notifications')
+      return route.fulfill({
+        json: {
+          items: [],
+          rules: [],
+          unreadCount: 0,
+          watched: [],
+          tradeAlerts: false,
+          newsAlerts: false,
+          disclosureAlerts: false,
+        },
+      })
     if (operation === 'GET /api/v1/auth/csrf')
       return route.fulfill({
         json: { headerName: 'X-CSRF-TOKEN', token: 'test-csrf' },
@@ -729,6 +741,18 @@ async function historyFixture(page: Page, invested = true) {
     const req = route.request(),
       path = new URL(req.url()).pathname
     const operation = req.method() + ' ' + path
+    if (operation === 'GET /api/v1/notifications')
+      return route.fulfill({
+        json: {
+          items: [],
+          rules: [],
+          unreadCount: 0,
+          watched: [],
+          tradeAlerts: false,
+          newsAlerts: false,
+          disclosureAlerts: false,
+        },
+      })
     if (operation === 'GET /api/v1/auth/csrf')
       return route.fulfill({
         json: { headerName: 'X-CSRF-TOKEN', token: 'test-csrf' },

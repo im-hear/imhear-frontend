@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import RefreshIcon from '@/components/ui/RefreshIcon.vue'
+import AccountLoading from '@/features/portfolio/components/AccountLoading.vue'
 import { computed, ref, watch } from 'vue'
 import { findStock } from '@/features/stock/utils/stockCatalog'
 import OrderQuote from '@/features/stock/components/OrderQuote.vue'
@@ -63,9 +65,9 @@ const clock = new Intl.DateTimeFormat('ko-KR', {
       @price="livePrice = $event"
     />
     <section v-if="state !== 'ready'" class="panel order-info">
-      <p v-if="state === 'loading'" role="status">
+      <AccountLoading v-if="state === 'loading'">
         계좌와 처리 중인 주문을 확인하고 있어요.
-      </p>
+      </AccountLoading>
       <template v-else-if="state === 'login'">
         <h2>로그인이 필요해요</h2>
         <p>이미 제출했다면 로그인 후 주문·체결 내역에서 먼저 확인해 주세요.</p>
@@ -149,8 +151,8 @@ const clock = new Intl.DateTimeFormat('ko-KR', {
         </div>
       </dl>
       <p v-if="error" class="error-text" role="alert">{{ error }}</p>
-      <button :disabled="busy" class="button button-primary" @click="recheck">
-        <AppIcon name="RefreshCw" />제출 기록 다시 확인
+      <button :disabled="busy" class="refresh-action" @click="recheck">
+        <RefreshIcon :spinning="busy" />제출 기록 다시 확인
       </button>
       <RouterLink class="button button-secondary" to="/assets"
         >내 자산 보기</RouterLink

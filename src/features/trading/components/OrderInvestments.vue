@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AccountLoading from '@/features/portfolio/components/AccountLoading.vue'
 import { onScopeDispose, ref, shallowRef, useId, watch } from 'vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { useAuthSession } from '@/features/auth/stores/session'
@@ -65,9 +66,9 @@ onScopeDispose(clear)
       <span class="wallet"><AppIcon name="Wallet" :size="18" /></span> 키움
       모의계좌 <AppIcon name="ChevronRight" :size="18" />
     </RouterLink>
-    <p v-if="loading" role="status" class="notice">
+    <AccountLoading v-if="loading">
       내 투자 정보를 확인하고 있어요.
-    </p>
+    </AccountLoading>
     <p v-else-if="!investments" role="status" class="notice">
       계좌 잔고와 보유 종목을 확인하지 못했어요.
     </p>
