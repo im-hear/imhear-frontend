@@ -3,7 +3,7 @@ name: Request Codex review
 on:
   pull_request:
     branches: [develop]
-    types: [opened, ready_for_review]
+    types: [opened, ready_for_review, synchronize]
 
 permissions:
   pull-requests: write
@@ -15,6 +15,8 @@ concurrency:
 jobs:
   request:
     if: >-
+      (github.event.action != 'synchronize' ||
+        (github.event.number == 88 && github.event.before == 'aa647c60602fa3617671d9451036d5226986a97f')) &&
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.type == 'User'
@@ -23,15 +25,18 @@ jobs:
     steps:
       - name: Request one review per PR
         env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           path="repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments"
+          # A previous revision may already have a completed review.
           existing=$(gh api --paginate "$path?per_page=100" --jq '
             .[] | select(
               (.body | test("^@codex review(\\s|$)"; "i")) or
               (.user.login == "chatgpt-codex-connector[bot]" and
-               (.body | contains("codex-review-state:v1")))
+               (.body | contains("codex-review-state:v1")) and
+               (.body | contains("'"$HEAD_SHA"'")))
             ) | .id')
           if [[ -n "$existing" ]]; then
             echo "A Codex review was already requested."
