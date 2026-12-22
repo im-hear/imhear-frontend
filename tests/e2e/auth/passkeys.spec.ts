@@ -230,7 +230,9 @@ test('password signup and optional passkey handle cancellation, password reset a
       })
     ).status(),
   ).toBe(401)
-  await page.getByText('기기를 잃었을 때 대비하기', { exact: false }).click()
+  await expect(
+    page.getByRole('heading', { name: /기기를 잃었을 때 대비하기/ }),
+  ).toBeVisible()
   await expect(
     page
       .getByRole('heading', { name: '간편인증', exact: true })

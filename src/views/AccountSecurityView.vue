@@ -164,9 +164,9 @@ async function regenerate() {
         v-if="auth.state.security?.passkeyRegistered"
         class="auth-security-card"
       >
-        <details>
-          <summary>기기를 잃었을 때 대비하기 <span>(선택)</span></summary>
-          <p>
+        <div class="recovery-info">
+          <h2>기기를 잃었을 때 대비하기 <span>(선택)</span></h2>
+          <p tabindex="0" data-narration>
             복구 코드는 기기 분실 때 간편인증을 다시 등록하는 예비 수단이에요.
             일반 로그인에는 필요 없어요.
           </p>
@@ -184,7 +184,7 @@ async function regenerate() {
           >
             <ThreeDIcon kind="passkey" :size="28" />복구 코드 새로 발급
           </button>
-        </details>
+        </div>
       </section>
       <RouterLink to="/recover" class="setting-link"
         >비밀번호 변경<AppIcon name="ChevronRight" :size="20"
@@ -207,14 +207,11 @@ async function regenerate() {
   align-items: center;
   gap: 8px;
 }
-.auth-security-card summary {
-  cursor: pointer;
-  min-height: 48px;
-  padding: 12px 0;
+.recovery-info h2 {
   font-weight: 700;
   font-size: 1.125rem;
 }
-.auth-security-card details > * + * {
+.recovery-info > * + * {
   margin-top: 16px;
 }
 </style>
