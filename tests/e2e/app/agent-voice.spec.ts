@@ -92,6 +92,25 @@ async function speech(
   )
 }
 
+test('recommended keywords fill the composer accessibly without sending a question', async ({
+  page,
+}) => {
+  await mockRecognition(page)
+  await page.goto('/agent')
+  const input = page.getByRole('textbox', {
+    name: '투자 에이전트에게 질문하기',
+  })
+  await input.fill('삼성전자 현재가')
+  await page.getByRole('button', { name: '질문 보내기' }).click()
+  const suggestions = page.getByRole('group', { name: '추천 키워드' })
+  const chip = suggestions.getByRole('button', { name: '뉴스·공시' })
+  await chip.focus()
+  await page.keyboard.press('Enter')
+  await expect(input).toBeFocused()
+  await expect(input).toHaveValue('삼성전자 뉴스와 공시 알려줘')
+  await expect(page.locator('.user-message')).toHaveCount(1)
+})
+
 test('spoken words appear live and a final result populates the composer and searches without an end event', async ({
   page,
 }) => {

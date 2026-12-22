@@ -8,8 +8,11 @@ import { findStock } from '@/features/stock/utils/stockCatalog'
 import { describeChange } from '@/features/stock/utils/quote'
 import { isRestQuote, providerName } from '@/features/stock/api/market.api'
 import { formatWon } from '@/utils/format'
+import { followUpSuggestions } from '../utils/suggestions'
 
 const props = defineProps<{ message: Message }>()
+const emit = defineEmits<{ suggest: [question: string] }>()
+const suggestions = computed(() => followUpSuggestions(props.message))
 const stock = computed(() => findStock(props.message.symbol ?? ''))
 const quote = computed(() => props.message.quote)
 const change = computed(() => quote.value && describeChange(quote.value))
@@ -162,6 +165,22 @@ const time = new Intl.DateTimeFormat('ko-KR', {
       </RouterLink>
     </div>
   </section>
+  <div
+    v-if="suggestions.length"
+    class="follow-ups"
+    role="group"
+    aria-label="추천 키워드"
+  >
+    <span class="follow-up-title">추천 키워드</span>
+    <button
+      v-for="suggestion in suggestions"
+      :key="suggestion.question"
+      type="button"
+      @click="emit('suggest', suggestion.question)"
+    >
+      {{ suggestion.label }}
+    </button>
+  </div>
 </template>
 <style scoped>
 .settings-icon {
@@ -260,5 +279,32 @@ small {
 }
 .result-link svg {
   flex: none;
+}
+.follow-ups {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: 34rem;
+}
+.follow-up-title {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+.follow-ups button {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 8px 13px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  color: var(--ink);
+  background: var(--surface);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.follow-ups button:hover {
+  background: var(--blue-soft);
 }
 </style>

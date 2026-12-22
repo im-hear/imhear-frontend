@@ -170,7 +170,7 @@ onBeforeUnmount(() => {
         <div class="user-message">{{ message.question }}</div>
         <div class="assistant-message">
           <span class="assistant-label"><BrandMark :size="26" /></span>
-          <AgentResult :message="message" />
+          <AgentResult :message="message" @suggest="editQuestion" />
           <div v-if="message.answer" class="answer-controls">
             <button
               class="text-button"
