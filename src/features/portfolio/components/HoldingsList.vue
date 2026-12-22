@@ -3,6 +3,7 @@ import type { Holding } from '@/features/portfolio/api/accounts'
 import { formatDecimal } from '@/features/portfolio/utils/formatDecimal'
 
 defineProps<{ holdings: Holding[] }>()
+const emptyMessage = '보유한 종목이 없어요'
 
 function direction(value: string) {
   if (!/[1-9]/.test(value)) return 'flat'
@@ -17,13 +18,8 @@ function signed(value: string) {
 </script>
 
 <template>
-  <p
-    v-if="!holdings.length"
-    class="empty-holdings"
-    tabindex="0"
-    data-narration="보유한 종목이 없어요."
-  >
-    보유한 종목이 없어요
+  <p v-if="!holdings.length" class="empty-holdings" tabindex="0" data-narration>
+    {{ emptyMessage }}
   </p>
   <ul v-else class="holdings" role="list">
     <li v-for="item in holdings" :key="item.symbol">
