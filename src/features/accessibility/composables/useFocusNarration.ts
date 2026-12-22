@@ -108,7 +108,11 @@ export function useFocusNarration(
     } else if (
       dialog &&
       dialog.getAttribute('aria-labelledby') !== 'accessibility-help-title' &&
-      !(iconName && node.matches(':focus-visible'))
+      !(
+        iconName &&
+        node.matches(':focus-visible') &&
+        !document.querySelector('dialog[open][data-voice-panel]')
+      )
     )
       return
     if (summary !== null) {
