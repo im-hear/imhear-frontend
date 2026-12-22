@@ -138,6 +138,7 @@ const candles = computed(
   () =>
     chart.value?.bars.map((b) => ({
       time: b.start,
+      gapBefore: 'gapBefore' in b ? b.gapBefore : undefined,
       status: b.status,
       open: Number(b.open),
       high: Number(b.high),

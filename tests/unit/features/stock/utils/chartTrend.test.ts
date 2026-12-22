@@ -7,12 +7,25 @@ it('summarizes only observed prices with dates and incomplete coverage disclosur
     intervalMinutes: 1,
     sample: false,
     bars: [
-      { start: '2026-12-04T06:00:00Z', open: '100', close: '101' },
-      { start: '2026-12-04T06:02:00Z', open: '101', close: '105' },
+      {
+        start: '2026-12-04T06:00:00Z',
+        open: '100',
+        close: '101',
+        low: '99',
+        high: '103',
+      },
+      {
+        start: '2026-12-04T06:02:00Z',
+        open: '101',
+        close: '105',
+        low: '100',
+        high: '108',
+      },
     ],
   } as MarketBars
   const text = chartTrend(data, '삼성전자', '1주')
-  expect(text).toContain('상승 5원')
+  expect(text).toContain('상승 5원 (+5.00%)')
+  expect(text).toContain('최고 108원, 최저 99원')
   expect(text).toContain('12월 4일')
   expect(text).toContain('시가 100원')
   expect(text).toContain('종가 105원')
