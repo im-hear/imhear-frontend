@@ -220,7 +220,7 @@ test('password signup and optional passkey handle cancellation, password reset a
   await page.getByRole('button', { name: '간편인증 등록', exact: true }).click()
   expect((await attached).status()).toBe(200)
   await expect(
-    page.getByText('간편인증을 사용할 준비가 됐어요.', { exact: true }),
+    page.getByText('이 계정에 간편인증이 등록됐어요.', { exact: true }),
   ).toBeVisible()
   await expect(page.getByLabel('복구 코드 8개')).toHaveCount(0)
   expect(
@@ -230,7 +230,9 @@ test('password signup and optional passkey handle cancellation, password reset a
       })
     ).status(),
   ).toBe(401)
-  await page.getByText('기기를 잃었을 때 대비하기', { exact: false }).click()
+  await expect(
+    page.getByRole('heading', { name: /기기를 잃었을 때 대비하기/ }),
+  ).toBeVisible()
   await expect(
     page
       .getByRole('heading', { name: '간편인증', exact: true })
@@ -294,7 +296,7 @@ test('password signup and optional passkey handle cancellation, password reset a
   await expect(page).toHaveURL(/\/home$/)
   await page.goto('/security')
   await expect(
-    page.getByText('간편인증을 사용할 준비가 됐어요.', { exact: true }),
+    page.getByText('이 계정에 간편인증이 등록됐어요.', { exact: true }),
   ).toBeVisible()
   await page.goto('/recover/passkey')
   await page.getByLabel('이메일', { exact: true }).fill(email)

@@ -26,6 +26,12 @@ test('news shows source passage, safe original links, and date-only disclosures'
     r.fulfill({ json: documentPage([disclosureFixture()]) }),
   )
   await page.goto('/news?symbol=005930&type=news')
+  const input = page.getByRole('searchbox', {
+    name: '회사명 또는 종목 코드',
+    exact: true,
+  })
+  await expect(input).toHaveValue('')
+  await expect(input).not.toHaveAttribute('placeholder')
   const story = page.getByRole('link', { name: /반도체 업황/ })
   await expect(story).toBeVisible({ timeout: 3000 })
   await expect(story).toHaveAttribute('href', 'https://example.test/news/a')
@@ -113,7 +119,7 @@ test('changing a symbol clears stale articles and preserves keyboard form action
   await page.goBack()
   await expect(
     page.getByRole('searchbox', { name: '회사명 또는 종목 코드', exact: true }),
-  ).toHaveValue('005930')
+  ).toHaveValue('')
 })
 for (const mode of ['large', 'voice'])
   for (const theme of ['default', 'light', 'dark']) {
@@ -173,7 +179,8 @@ test('tab and same-symbol Enter lookup keep focus and perform a new request', as
     name: '회사명 또는 종목 코드',
     exact: true,
   })
-  await input.focus()
+  await expect(input).toHaveValue('')
+  await input.fill('005930')
   await input.press('Enter')
   await expect.poll(() => calls).toBe(2)
   await expect(input).toBeFocused()

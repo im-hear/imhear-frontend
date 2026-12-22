@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import RefreshIcon from '@/components/ui/RefreshIcon.vue'
+import AccountLoading from '@/features/portfolio/components/AccountLoading.vue'
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import OrderInvestments from './OrderInvestments.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
@@ -18,7 +20,6 @@ const failed = ref(false)
 const accessLost = ref(false)
 const filters = ['전체', '미체결', '체결'] as const
 const filter = ref<(typeof filters)[number]>('전체')
-const open = ref(true)
 const refreshKey = ref(0)
 const expanded = ref<number>()
 const labels = {
@@ -53,7 +54,6 @@ function clear() {
   stopSummary()
 }
 async function refresh() {
-  open.value = true
   clear()
   const id = props.accountId
   if (!id || !auth.state.member) return
@@ -96,7 +96,7 @@ watch(
 )
 watch(() => auth.state.member?.id, clear, { flush: 'sync' })
 onScopeDispose(clear)
-watch([filter, open], () => {
+watch(filter, () => {
   expanded.value = undefined
   stopSummary()
 })
@@ -133,11 +133,7 @@ function readSummary() {
     />
     <section class="history" aria-label="오늘의 주문 내역" :aria-busy="loading">
       <div class="heading">
-        <h2>
-          <button class="toggle" :aria-expanded="open" @click="open = !open">
-            주문내역 <AppIcon name="ChevronDown" :size="18" />
-          </button>
-        </h2>
+        <h2>주문내역</h2>
         <button
           v-if="history?.orders.length"
           class="icon"
@@ -150,17 +146,19 @@ function readSummary() {
         </button>
         <button
           v-if="!accessLost"
-          class="icon"
+          class="refresh-action"
           aria-label="새로고침"
           title="새로고침"
           :disabled="loading"
           @click="refresh"
         >
-          <AppIcon name="RefreshCw" :size="17" />
+          <RefreshIcon :spinning="loading" />
         </button>
       </div>
-      <div v-show="open">
-        <p v-if="loading" role="status">주문 내역을 확인하고 있어요.</p>
+      <div>
+        <AccountLoading v-if="loading && !history"
+          >주문 내역을 확인하고 있어요.</AccountLoading
+        >
         <template v-else-if="accessLost">
           <p role="alert">연결된 모의계좌를 다시 확인해 주세요.</p>
           <button class="button button-secondary" @click="emit('accessLost')">
@@ -235,7 +233,12 @@ function readSummary() {
                 <p v-if="row.status === 'UNCONFIRMED'" class="note">
                   체결 여부가 불분명해요. 키움 모의투자에서 확인해 주세요.
                 </p>
-                <dl v-if="expanded === index" class="detail-list">
+                <dl
+                  v-if="expanded === index"
+                  class="detail-list"
+                  tabindex="0"
+                  :data-narration="`${findStock(row.symbol)?.name ?? row.symbol} 주문 수량 ${number(row.quantity)}주, 체결 수량 ${number(row.filledQuantity)}주, 잔량 ${number(row.remainingQuantity)}주. 주문 단가 ${row.price === 0 ? '시장가' : number(row.price) + '원'}.`"
+                >
                   <div>
                     <dt>주문 수량</dt>
                     <dd>{{ number(row.quantity) }}주</dd>
@@ -292,7 +295,6 @@ function readSummary() {
 .toolbar,
 .filters,
 .caption,
-.toggle,
 .icon {
   display: flex;
   align-items: center;
@@ -313,21 +315,12 @@ function readSummary() {
   padding: 8px 12px;
   color: var(--brand);
 }
-.toggle {
-  width: 100%;
-  justify-content: space-between;
-  font-weight: 650;
-}
-.toggle :deep(svg),
 .icon,
 .filters,
 .note,
 .caption span,
 .empty {
   color: var(--muted);
-}
-.toggle[aria-expanded='false'] :deep(svg) {
-  transform: rotate(-90deg);
 }
 .icon {
   width: 40px;

@@ -48,6 +48,12 @@ test('home ranks exact raw amounts, shares watchlist and hides unavailable indic
         ),
     )
     .toBe(6)
+  const breadth = page.locator('.breadth')
+  await expect(breadth).toBeHidden()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(breadth).toBeVisible()
+  await expect(breadth.locator('dd')).toHaveText(['3개', '1개', '2개'])
+  await page.setViewportSize({ width: 360, height: 820 })
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

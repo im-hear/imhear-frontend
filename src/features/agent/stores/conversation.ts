@@ -1,3 +1,4 @@
+import type { MarketQuote } from '@/features/stock/api/market.api'
 import { isRestQuote, providerName } from '@/features/stock/api/market.api'
 import { ref } from 'vue'
 import { stocks } from '@/features/stock/utils/stockCatalog'
@@ -10,6 +11,9 @@ export type Tool = {
   sample: boolean
 }
 export type Message = {
+  symbol?: string
+  quote?: MarketQuote
+  orderSide?: 'buy' | 'sell'
   id: number
   question: string
   answer: string
@@ -74,6 +78,7 @@ export function createConversation() {
     const trade = /매수|매도|구매|주문/.test(question)
     messages.value.push({
       id: current,
+      symbol,
       question,
       answer: '',
       tools: [
@@ -117,12 +122,13 @@ export function createConversation() {
     }
     target.link = { label: `${name} 상세 보기`, to: `/stocks/${symbol}` }
     if (trade) {
+      target.orderSide = /매도/.test(question) ? 'sell' : 'buy'
       tool.state = 'unavailable'
       tool.detail = '주문 실행 없음 · 패스키 승인 필요'
       target.answer = `${name} 주문을 실행하지 않았어요. 초안 화면에서 모의계좌의 주문 가능 금액과 수량을 직접 확인해 주세요.`
       target.link = {
         label: '주문 초안 살펴보기',
-        to: `/order/${symbol}?side=${/매도/.test(question) ? 'sell' : 'buy'}`,
+        to: `/order/${symbol}?side=${target.orderSide}`,
       }
       return
     }
@@ -135,6 +141,7 @@ export function createConversation() {
     try {
       const quote = await getQuote(symbol, signal)
       if (current !== generation) return
+      target.quote = quote
       tool.state = 'done'
       tool.sample = quote.sample
       tool.detail = `${symbol} · ${`${providerName(quote.source)} ${isRestQuote(quote) ? 'REST' : '체결'}`} · ${quote.dataset}`

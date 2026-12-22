@@ -38,6 +38,67 @@ async function speechFixture(page: Page) {
   })
 }
 
+test('Tab reads the market summary once and arrow navigation reaches the indices', async ({
+  page,
+}) => {
+  await speechFixture(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const asOf = '2026-12-21T06:30:00Z'
+  const rows = ['005930', '000660', '035420', '005380', '035720', '373220'].map(
+    (symbol, i) => ({
+      symbol,
+      asOf,
+      price: '72400',
+      changeRate: String(3 - i),
+      turnover: '10000',
+      volume: '10',
+      marketCap: '2000000',
+    }),
+  )
+  await page.route('**/api/v1/market/ranking', (r) =>
+    r.fulfill({ json: { rows } }),
+  )
+  await page.route('**/api/v1/market/indices', (r) =>
+    r.fulfill({
+      json: {
+        indices: ['KOSPI', 'KOSDAQ'].map((code) => ({
+          code,
+          value: '1234.56',
+          asOf,
+          changeRate: '1',
+        })),
+      },
+    }),
+  )
+  await page.goto('/home')
+  const card = page.locator('.breadth')
+  const spoken = () =>
+    page.evaluate(
+      () =>
+        (window as Window & { __pageSpeech: { spoken: string[] } }).__pageSpeech
+          .spoken,
+    )
+  await expect(card).toBeVisible()
+  await expect(page.locator('.market-overview')).toContainText('코스피')
+  await page.locator('.agent-promo').focus()
+  await page.keyboard.press('Tab')
+  await expect(card).toBeFocused()
+  await expect
+    .poll(async () =>
+      (await spoken()).filter((s) => s.includes('종목 등락 현황')),
+    )
+    .toEqual([
+      '종목 등락 현황입니다. 실시간 차트 6종목 중 상승 3개, 보합 1개, 하락 2개입니다.',
+    ])
+  await page.keyboard.press('ArrowDown')
+  await expect(page.locator('.market-overview')).toBeFocused()
+  await expect
+    .poll(async () => (await spoken()).at(-1))
+    .toMatch(/코스피.*코스닥/)
+  await page.keyboard.press('Shift+Tab')
+  await expect(card).toBeFocused()
+})
+
 test('page reading uses a floating toast that disappears without stopping narration or moving content', async ({
   page,
 }) => {
@@ -90,7 +151,7 @@ test('mode changes announce a toast and only the first voice switch opens help',
   await expect(help).toHaveCount(0)
 })
 
-test('header captions stay on one row and equal mode buttons share a row with help, with agent still floating', async ({
+test('header controls align within each responsive row and equal mode buttons share a row with help', async ({
   page,
 }) => {
   await speechFixture(page)
@@ -149,7 +210,14 @@ test('header captions stay on one row and equal mode buttons share a row with he
         return bounds.top + bounds.height / 2
       }),
     )
-    expect(Math.max(...centers) - Math.min(...centers)).toBeLessThan(2)
+    const rows =
+      width < 768 ? [centers.slice(0, -2), centers.slice(-2)] : [centers]
+    for (const row of rows)
+      expect(Math.max(...row) - Math.min(...row)).toBeLessThan(2)
+    if (width < 768)
+      expect(
+        Math.min(...rows[1]!) - Math.max(...rows[0]!),
+      ).toBeGreaterThanOrEqual(48)
     if (width === 390)
       expect(
         await header.evaluate(

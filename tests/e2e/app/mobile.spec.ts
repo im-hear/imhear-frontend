@@ -1,42 +1,41 @@
 import { expect, test, quoteFixture } from './fixtures'
 import AxeBuilder from '@axe-core/playwright'
 
-test('mobile agent uses a dedicated space between footer links without covering content', async ({
+test('agent floats above five links and orders opens the history', async ({
   page,
 }) => {
   await page.goto('/home')
+  const footer = page.getByRole('navigation', { name: '하단 메뉴' })
+  const agent = page.getByRole('button', { name: '투자 에이전트', exact: true })
+  const history = footer.getByRole('link', { name: '주문·체결 내역' })
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 })
-    const footer = page.getByRole('navigation', { name: '하단 메뉴' })
-    const agent = page.locator('.agent-fab')
-    await expect(footer.getByRole('link')).toHaveCount(4)
-    await expect(footer).not.toContainText('에이전트')
-    await expect(agent).toHaveAccessibleName('투자 에이전트')
-    await expect(agent).toHaveJSProperty('innerText', '')
-    const navBox = await footer.boundingBox()
-    const fabBox = await agent.boundingBox()
-    expect(fabBox!.y).toBeGreaterThanOrEqual(navBox!.y)
-    expect(fabBox!.y + fabBox!.height).toBeLessThanOrEqual(
-      navBox!.y + navBox!.height,
-    )
-    expect(fabBox!.width).toBeGreaterThanOrEqual(48)
-    expect(fabBox!.height).toBeGreaterThanOrEqual(48)
-    expect(fabBox!.x + fabBox!.width / 2).toBeCloseTo(width / 2, 0)
-    const links = footer.getByRole('link')
-    const left = await links.nth(1).boundingBox()
-    const right = await links.nth(2).boundingBox()
-    expect(left!.x + left!.width).toBeLessThanOrEqual(fabBox!.x)
-    expect(right!.x).toBeGreaterThanOrEqual(fabBox!.x + fabBox!.width)
+    await expect(footer.getByRole('link')).toHaveCount(5)
+    await expect(history).toHaveAttribute('href', '/orders')
+    await expect(agent).toHaveCSS('position', 'fixed')
+    const fab = await agent.boundingBox()
+    const nav = await footer.boundingBox()
+    expect(fab!.y + fab!.height).toBeLessThan(nav!.y)
+    expect(fab!.x).toBeGreaterThan(width / 2)
+    expect(fab!.width).toBeGreaterThanOrEqual(48)
   }
-  await page.locator('.agent-fab').click()
-  await expect(page.getByRole('dialog')).toBeVisible()
+  await agent.click()
+  await expect(
+    page.getByRole('dialog', { name: '투자 에이전트' }),
+  ).toBeVisible()
+  await expect(page).toHaveURL(/\/home$/)
   await page.keyboard.press('Escape')
+  await expect(agent).toBeFocused()
+  await history.click()
+  await expect(page).toHaveURL(/\/orders$/)
   await expect(
-    page.getByRole('navigation', { name: '하단 메뉴' }).getByRole('link'),
-  ).toHaveCount(4)
-  await expect(
-    page.getByRole('navigation', { name: '하단 메뉴' }),
-  ).not.toContainText('에이전트')
+    page.getByRole('heading', { name: '주문·체결 내역' }),
+  ).toBeVisible()
+  await page.setViewportSize({ width: 1280, height: 880 })
+  await agent.click()
+  await expect(page.locator('.agent-panel')).toBeVisible()
+  await page.getByRole('button', { name: '에이전트 닫기' }).click()
+  await expect(page).toHaveURL(/\/orders$/)
 })
 
 test('viewing settings stay independent after the simplified landing flow', async ({
@@ -101,11 +100,7 @@ test('search, chart keyboard controls and order preview never submit a trade', a
 test('microphone is centered, closes with Escape and tool cancellation stays stopped', async ({
   page,
 }) => {
-  await page.goto('/home')
-  await page
-    .getByRole('link', { name: '투자 에이전트', exact: true })
-    .last()
-    .click()
+  await page.goto('/agent?voice=1')
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
   const mic = await dialog.locator('.three-d--mic').boundingBox()

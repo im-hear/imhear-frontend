@@ -116,3 +116,16 @@ onBeforeUnmount(stopAudio)
     </template>
   </BaseDialog>
 </template>
+
+<style>
+#accessibility-help-title::before {
+  content: '';
+  display: inline-block;
+  width: 1.3em;
+  height: 1.3em;
+  margin-inline-end: 0.35em;
+  vertical-align: -0.28em;
+  background: url('/assets/illustrations/help-3d.svg') center / contain
+    no-repeat;
+}
+</style>
