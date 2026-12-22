@@ -4,6 +4,7 @@ import AppIcon from '@/components/ui/AppIcon.vue'
 import FontSizeControl from '@/features/accessibility/components/FontSizeControl.vue'
 import SettingChoice from '@/components/ui/SettingChoice.vue'
 import PwaInstall from '@/components/common/PwaInstall.vue'
+import ThreeDIcon from '@/components/common/ThreeDIcon.vue'
 import { usePreferencesStore } from '@/features/accessibility/stores/preferences'
 import { stopAudio } from '@/features/accessibility/stores/audio'
 import { useToastStore } from '@/stores/toast'
@@ -45,7 +46,8 @@ const themes = [
 </script>
 <template>
   <div class="page settings-page page-enter">
-    <div class="page-heading">
+    <div class="page-heading settings-heading">
+      <ThreeDIcon kind="settings" :size="56" />
       <h1>보기 설정</h1>
     </div>
     <section class="panel">
@@ -239,6 +241,15 @@ const themes = [
   </div>
 </template>
 <style scoped>
+.settings-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.settings-heading h1 {
+  margin: 0;
+}
 .setting-row {
   flex-wrap: wrap;
   gap: 12px;
