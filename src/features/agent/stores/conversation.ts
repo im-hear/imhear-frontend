@@ -115,7 +115,7 @@ export function createConversation(
     const compact = normalized.replace(/\s+/g, '')
     const fallback = messages.value.at(-1)?.symbol ?? selected
     const trend =
-      /분석|거래량|추세|흐름|차트|고점|고가|저점|저가|수익률|변화|개월|달|분기|년|주간|[0-9]+[일주]|어제|작년|전망|예측/.test(
+      /분석|거래량|추세|흐름|차트|고점|고가|저점|저가|수익률|변화|개월|(?:[0-9]+|한|두|세|네|지난|이번|저번|다음)달|분기|[0-9]+년|연간|올해|주간|[0-9]+[일주]|어제|작년|전망|예측/.test(
         compact,
       )
     if (!document && !explicitTrade) {
@@ -185,8 +185,13 @@ export function createConversation(
     const chartNavigation = /차트(?:화면)?(?:를|을)?(?:열|보여|이동)/.test(
       compact,
     )
+    const orderConcept =
+      /시장가|지정가|호가|패스키/.test(compact) &&
+      /뭐|무엇|차이|뜻|의미|설명|왜/.test(compact)
     const ask =
-      document || trade || !trend || chartNavigation ? gateway() : undefined
+      document || trade || !trend || chartNavigation || orderConcept
+        ? gateway()
+        : undefined
     const accountLink = !ask && publicAccountLink(question)
     if (accountLink) {
       target.answer = accountLink.answer ?? '계정 화면을 열 수 있어요.'

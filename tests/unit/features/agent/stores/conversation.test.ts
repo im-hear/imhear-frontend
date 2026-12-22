@@ -118,7 +118,22 @@ describe('agent financial query', () => {
     expect(links[4]).toBe(
       '/order/005930?side=buy&handoff=1&quantity=3&orderType=MARKET',
     )
-    expect(links[6]).not.toContain('/order/')
+    expect(links[6] ?? '').not.toContain('/order/')
+  })
+
+  it('routes comparison wording through the question gateway instead of detecting a month', async () => {
+    const ask = vi.fn(async () => ({
+      symbol: undefined,
+      intent: 'GUIDE',
+      answer: '배당은 분배금이고 지분은 기업 소유 비율이에요.',
+    }))
+    const chat = createConversation(() => ask)
+    await chat.send('배당과 지분은 어떻게 달라?')
+    expect(ask).toHaveBeenCalledWith(
+      '배당과 지분은 어떻게 달라?',
+      expect.any(AbortSignal),
+    )
+    expect(chat.messages.value[0]?.tools[0]?.state).toBe('answered')
   })
 
   it('renders a GUIDE reply as a normal 3D agent answer without a status badge or order action', async () => {
