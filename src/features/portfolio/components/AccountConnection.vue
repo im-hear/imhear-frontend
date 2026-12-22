@@ -39,7 +39,11 @@ const labels = {
       <span class="badge">키움 모의계좌</span>
     </div>
     <template v-if="balance">
-      <dl class="summary">
+      <dl
+        class="summary"
+        tabindex="0"
+        :data-narration="`모의계좌 자산평가금액 ${formatDecimal(balance.balance.totalEvaluation)}원, 예수금 ${formatDecimal(balance.balance.cashBalance)}원입니다.`"
+      >
         <div>
           <dt>자산평가금액</dt>
           <dd>{{ formatDecimal(balance.balance.totalEvaluation) }}원</dd>
@@ -53,7 +57,13 @@ const labels = {
     <AccountLoading v-else-if="state === 'loading'">{{
       labels.loading
     }}</AccountLoading>
-    <p v-else class="account-card-description" role="status">
+    <p
+      v-else
+      class="account-card-description"
+      role="status"
+      tabindex="0"
+      :data-narration="labels[state] || error"
+    >
       {{ labels[state] || error }}
     </p>
     <RouterLink

@@ -308,7 +308,11 @@ function readOrder() {
       </button>
       <div aria-live="polite">
         <div v-if="capacity" class="limits">
-          <dl class="detail-list">
+          <dl
+            class="detail-list"
+            tabindex="0"
+            :data-narration="`${side === 'BUY' ? '매수 가능 금액' : '매도 가능 환산액'} ${number(capacity.availableAmount)}원, 가능 수량 ${number(capacity.availableQuantity)}주, 기준가 ${number(capacity.referencePrice)}원입니다.`"
+          >
             <div>
               <dt>
                 {{ side === 'BUY' ? '매수 가능 금액' : '매도 가능 환산액' }}

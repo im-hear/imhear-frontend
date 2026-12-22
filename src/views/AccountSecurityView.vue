@@ -107,6 +107,12 @@ async function regenerate() {
         v-if="auth.state.security"
         class="auth-security-card"
         aria-labelledby="device-auth-title"
+        tabindex="0"
+        :data-narration="
+          auth.state.security.passkeyRegistered
+            ? '간편인증 등록 완료. 기기에서 지원하는 얼굴, 지문, PIN, 패턴으로 인증할 수 있어요.'
+            : '간편인증 미등록. 계좌와 주문을 이용하기 전에 등록하세요.'
+        "
       >
         <div class="section-heading">
           <h2 id="device-auth-title">

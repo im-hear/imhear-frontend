@@ -1,10 +1,30 @@
 <script setup lang="ts">
 import { useMarketBoard } from '../composables/useMarketBoard'
-import { getIndices, stamp, percent } from '../api/board'
+import { computed } from 'vue'
+import { getIndices, stamp, percent, spokenRate } from '../api/board'
+import { speechDateTime } from '@/utils/spoken'
 const { data, failed } = useMarketBoard(getIndices, 30000)
+const narration = computed(() => {
+  if (!data.value)
+    return failed.value ? '지수를 불러오지 못했어요.' : '지수 조회 중입니다.'
+  const summary = data.value.map((entry) => {
+    const { day, time } = speechDateTime(entry.asOf)
+    return `${entry.name} ${entry.value}포인트, ${spokenRate(entry.rate)}. ${day} ${time} 기준.`
+  })
+  return [
+    '시장 한눈에.',
+    failed.value ? '지수 갱신 실패. 마지막 조회 값입니다.' : '',
+    ...summary,
+  ].join(' ')
+})
 </script>
 <template>
-  <section class="panel market-overview" aria-labelledby="overview-title">
+  <section
+    class="panel market-overview"
+    aria-labelledby="overview-title"
+    tabindex="0"
+    :data-narration="narration"
+  >
     <div class="section-heading"><h2 id="overview-title">시장 한눈에</h2></div>
     <p v-if="failed" role="status">
       {{

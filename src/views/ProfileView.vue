@@ -76,7 +76,16 @@ const investmentLinks = [
       class="panel profile-overview"
       aria-labelledby="profile-account-title"
     >
-      <div class="profile-identity" :class="{ 'signed-in': member }">
+      <div
+        class="profile-identity"
+        :class="{ 'signed-in': member }"
+        tabindex="0"
+        :data-narration="
+          member
+            ? member.displayName + '님, 로그인 중입니다.'
+            : '아직 로그인하지 않았어요. 로그인하고 내 계좌를 확인하세요.'
+        "
+      >
         <ThreeDIcon kind="profile" :size="112" />
         <div>
           <p class="section-caption" role="status">
@@ -101,6 +110,13 @@ const investmentLinks = [
           >회원가입</RouterLink
         >
       </div>
+      <RouterLink v-if="member" to="/security" class="profile-row">
+        <span class="profile-row-icon"
+          ><ThreeDIcon kind="passkey" :size="32"
+        /></span>
+        <strong>로그인·복구 관리</strong>
+        <AppIcon name="ChevronRight" :size="20" />
+      </RouterLink>
       <button
         v-if="member || logoutFailed"
         class="button button-secondary full-width"
@@ -117,12 +133,6 @@ const investmentLinks = [
         }}
       </button>
     </section>
-    <RouterLink
-      v-if="member"
-      to="/security"
-      class="button button-secondary full-width"
-      >로그인·복구 관리</RouterLink
-    >
     <section
       class="panel profile-links"
       aria-labelledby="profile-investment-title"

@@ -37,10 +37,16 @@ const { data, failed } = useMarketBoard(getRanking, 5000)
     <MarketBoard :rows="data" :failed="failed" />
     <div>
       <HomeDocuments />
-      <section class="practice-note" aria-labelledby="practice-title">
+      <section
+        class="practice-note"
+        tabindex="0"
+        data-narration
+        aria-labelledby="practice-title"
+        aria-describedby="practice-description"
+      >
         <div>
           <h2 id="practice-title">모의투자 안내</h2>
-          <p>실제 자금이나 계좌를 연결하지 않아요.</p>
+          <p id="practice-description">실제 자금이나 계좌를 연결하지 않아요.</p>
         </div>
         <ThreeDIcon kind="wallet" :size="88" />
       </section>

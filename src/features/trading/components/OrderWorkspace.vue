@@ -118,7 +118,15 @@ const clock = new Intl.DateTimeFormat('ko-KR', {
         제출 기록을 다시 확인해 주세요. 결과가 계속 불분명하면 키움 모의투자
         주문 내역과 대조해 주세요.
       </GuideNote>
-      <dl class="detail-list">
+      <dl
+        class="detail-list"
+        :tabindex="draft ? 0 : undefined"
+        :data-narration="
+          draft
+            ? `${receipt ? labels[receipt.status] : busy ? '제출 기록 확인 중' : '결과 미확정'}. ${findStock(draft.symbol)?.name ?? draft.symbol}, ${draft.orderType === 'LIMIT' ? '지정가 ' + (draft.limitPrice ? formatDecimal(draft.limitPrice) + '원' : '미확인') : '시장가'} ${draft.side === 'BUY' ? '매수' : '매도'} ${formatDecimal(draft.quantity)}주.`
+            : undefined
+        "
+      >
         <div>
           <dt>모의계좌</dt>
           <dd>연결 ID · {{ accountId.slice(-6) }}</dd>

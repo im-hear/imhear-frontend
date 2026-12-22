@@ -9,7 +9,7 @@ const companies = computed(() =>
 )
 </script>
 <template>
-  <div class="targets">
+  <div class="targets" tabindex="0" data-narration>
     <h3>
       {{ label }} <span>{{ codes.length }}개</span>
     </h3>

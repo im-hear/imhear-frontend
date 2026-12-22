@@ -73,7 +73,11 @@ onScopeDispose(clear)
       계좌 잔고와 보유 종목을 확인하지 못했어요.
     </p>
     <template v-else>
-      <dl class="balance">
+      <dl
+        class="balance"
+        tabindex="0"
+        :data-narration="`원화 예수금 ${formatDecimal(investments.cashBalance)}원, 총 평가금액 ${formatDecimal(investments.totalEvaluation)}원입니다.`"
+      >
         <div>
           <dt>원화 예수금</dt>
           <dd>{{ formatDecimal(investments.cashBalance) }}원</dd>
@@ -95,7 +99,12 @@ onScopeDispose(clear)
       </h2>
       <div v-show="expanded" :id="listId">
         <ul v-if="investments.holdings.length">
-          <li v-for="item in investments.holdings" :key="item.symbol">
+          <li
+            v-for="item in investments.holdings"
+            :key="item.symbol"
+            tabindex="0"
+            :data-narration="`${item.name} ${formatDecimal(item.quantity)}주, 평가금액 ${formatDecimal(item.evaluationAmount)}원입니다.`"
+          >
             <div>
               <strong>{{ item.name }}</strong>
               <span
@@ -108,7 +117,12 @@ onScopeDispose(clear)
             </div>
           </li>
         </ul>
-        <div v-else class="empty">
+        <div
+          v-else
+          class="empty"
+          tabindex="0"
+          data-narration="보유 중인 종목이 없어요."
+        >
           <div class="empty-icon">
             <AppIcon name="ChartNoAxesCombined" :size="26" />
           </div>

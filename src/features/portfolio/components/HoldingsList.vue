@@ -17,13 +17,23 @@ function signed(value: string) {
 </script>
 
 <template>
-  <p v-if="!holdings.length" class="empty-holdings">보유한 종목이 없어요</p>
+  <p
+    v-if="!holdings.length"
+    class="empty-holdings"
+    tabindex="0"
+    data-narration="보유한 종목이 없어요."
+  >
+    보유한 종목이 없어요
+  </p>
   <ul v-else class="holdings" role="list">
     <li v-for="item in holdings" :key="item.symbol">
       <h3>
         {{ item.name }} <span>{{ item.symbol }}</span>
       </h3>
-      <dl>
+      <dl
+        tabindex="0"
+        :data-narration="`${item.name} ${formatDecimal(item.quantity)}주 보유, 매매 가능 ${formatDecimal(item.orderableQuantity)}주. 평가금액 ${formatDecimal(item.evaluationAmount)}원, 평가손익 ${signed(item.profitLoss)}원, 수익률 ${signed(item.profitLossRate)}퍼센트. 평균 매입가 ${formatDecimal(item.averagePurchasePrice)}원, 현재가 ${formatDecimal(item.currentPrice)}원.`"
+      >
         <div class="valuation">
           <dt>평가금액</dt>
           <dd>{{ formatDecimal(item.evaluationAmount) }}원</dd>

@@ -23,7 +23,12 @@ const descriptions = {
 <template>
   <section class="panel" aria-labelledby="push-title">
     <h2 id="push-title">이 기기 푸시 알림</h2>
-    <p role="status" :class="{ 'loading-status': busy || state === 'loading' }">
+    <p
+      role="status"
+      tabindex="0"
+      data-narration
+      :class="{ 'loading-status': busy || state === 'loading' }"
+    >
       {{ busy ? '푸시 알림을 설정하고 있어요.' : descriptions[state] }}
     </p>
     <button

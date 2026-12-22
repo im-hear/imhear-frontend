@@ -228,7 +228,15 @@ function refreshQuote() {
         </button>
       </div>
       <template v-if="quote">
-        <p class="stock-price numeric">{{ formatWon(quote.price) }}</p>
+        <p
+          class="stock-price numeric"
+          tabindex="0"
+          :data-narration="
+            compactMarketQuoteNarration(quote, stock.name, error)
+          "
+        >
+          {{ formatWon(quote.price) }}
+        </p>
         <template v-if="change?.direction">
           <p
             class="stock-change numeric"
@@ -476,7 +484,12 @@ function refreshQuote() {
           </button>
         </div>
       </template>
-      <dl v-else-if="tab === '종목 정보'" class="detail-list">
+      <dl
+        v-else-if="tab === '종목 정보'"
+        class="detail-list"
+        tabindex="0"
+        data-narration
+      >
         <div>
           <dt>종목 코드</dt>
           <dd>{{ symbol }}</dd>

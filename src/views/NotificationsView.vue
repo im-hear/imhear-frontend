@@ -241,7 +241,7 @@ async function addRule() {
       <template v-else-if="tab === '알림 내역'">
         <section v-if="inbox.items.length" class="panel inbox">
           <div class="row inbox-summary">
-            <h2>
+            <h2 tabindex="0" data-narration>
               안 읽은 알림 <span>{{ inbox.unreadCount }}개</span>
             </h2>
             <button
@@ -272,10 +272,20 @@ async function addRule() {
                   >{{ compactDate(item.createdAt) }}</time
                 >
               </div>
-              <p>
+              <p
+                :tabindex="item.originalUrl ? undefined : 0"
+                :data-narration="
+                  item.originalUrl
+                    ? undefined
+                    : kinds[item.kind].title + ', ' + item.message
+                "
+              >
                 <a
                   v-if="item.originalUrl"
                   class="headline"
+                  :data-narration="
+                    kinds[item.kind].title + ', ' + item.message + ', 새 창'
+                  "
                   :href="item.originalUrl"
                   target="_blank"
                   rel="noopener noreferrer"
@@ -451,7 +461,7 @@ async function addRule() {
           </p>
           <ul v-else>
             <li v-for="rule in inbox.rules" :key="rule.id" class="row">
-              <div :id="'rule-' + rule.id">
+              <div :id="'rule-' + rule.id" tabindex="0" data-narration>
                 <strong>{{
                   findStock(rule.symbol)?.name ?? rule.symbol
                 }}</strong>

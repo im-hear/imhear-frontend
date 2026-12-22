@@ -55,6 +55,14 @@ export async function getRanking(signal: AbortSignal) {
   }))
 }
 export type RankingRow = Awaited<ReturnType<typeof getRanking>>[number]
+export function spokenRate(rate: number) {
+  if (!rate) return '보합'
+  return (
+    Math.abs(rate).toLocaleString('ko-KR', { maximumFractionDigits: 6 }) +
+    '퍼센트 ' +
+    (rate > 0 ? '상승' : '하락')
+  )
+}
 export const stamp = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul',
   month: 'numeric',

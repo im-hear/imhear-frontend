@@ -20,13 +20,25 @@ const groups = computed(() => [
     count: props.rows.filter((r) => r.rate < 0).length,
   },
 ])
+const narration = computed(
+  () =>
+    `종목 등락 현황입니다. 실시간 차트 ${props.rows.length}종목 중 ${groups.value.map((group) => group.label + ' ' + group.count + '개').join(', ')}입니다.`,
+)
 </script>
 
 <template>
-  <section class="panel breadth" aria-labelledby="breadth-title">
+  <section
+    class="panel breadth"
+    tabindex="0"
+    :data-narration="narration"
+    aria-labelledby="breadth-title"
+    aria-describedby="breadth-scope breadth-counts"
+  >
     <div class="section-heading">
       <h2 id="breadth-title">종목 등락 현황</h2>
-      <span class="scope">실시간 차트 {{ rows.length }}종목</span>
+      <span id="breadth-scope" class="scope"
+        >실시간 차트 {{ rows.length }}종목</span
+      >
     </div>
     <div class="distribution" aria-hidden="true">
       <span
@@ -37,7 +49,7 @@ const groups = computed(() => [
         :style="{ flex: group.count }"
       />
     </div>
-    <dl>
+    <dl id="breadth-counts">
       <div v-for="group in groups" :key="group.tone" :class="group.tone">
         <dt>{{ group.label }}</dt>
         <dd>{{ group.count }}개</dd>

@@ -4,7 +4,8 @@ import { Heart } from '@lucide/vue'
 import { stocks } from '../utils/stockCatalog'
 import { useWatchlistStore } from '@/features/watchlist/stores/watchlist'
 import { formatWon } from '@/utils/format'
-import { percent, stamp, type RankingRow } from '../api/board'
+import { percent, stamp, spokenRate, type RankingRow } from '../api/board'
+import { speechDateTime } from '@/utils/spoken'
 import StockLogo from './StockLogo.vue'
 
 const props = defineProps<{
@@ -59,6 +60,29 @@ function compact(value: bigint) {
       )
   }
   return formatWon(String(value))
+}
+function rowNarration(
+  name: string,
+  row: RankingRow | undefined,
+  index: number,
+) {
+  if (!row) return name + (props.failed ? ' 시세 조회 실패' : ' 시세 조회 중')
+  const { day, time } = speechDateTime(row.asOf)
+  const metricText =
+    sort.value === '거래량'
+      ? '거래량 ' + row.volume + '주'
+      : '거래대금 ' + compact(row.turnover)
+  return [
+    props.favorites ? name : `${sort.value} ${index + 1}위 ${name}`,
+    props.failed ? '갱신 실패, 마지막 조회 값' : '',
+    formatWon(row.price),
+    spokenRate(row.rate),
+    `${day} ${time} 기준`,
+    props.favorites ? '' : metricText + ', 시가총액 ' + compact(row.marketCap),
+    '종목 상세 보기',
+  ]
+    .filter(Boolean)
+    .join('. ')
 }
 const times = computed(() => [
   ...new Set(
@@ -134,7 +158,11 @@ const times = computed(() => [
               aria-hidden="true"
             />
           </button>
-          <RouterLink :to="'/stocks/' + stock.symbol" class="cols">
+          <RouterLink
+            :to="'/stocks/' + stock.symbol"
+            class="cols"
+            :data-narration="rowNarration(stock.name, row, index)"
+          >
             <span class="company">
               <span v-if="!favorites && row" class="rank"
                 >{{ index + 1 }}<span class="sr-only">위</span></span
@@ -188,7 +216,7 @@ const times = computed(() => [
   overflow-wrap: anywhere;
 }
 .section-heading a {
-  color: var(--focus);
+  color: var(--brand);
   font-size: 1rem;
   font-weight: 600;
 }
@@ -282,7 +310,7 @@ button:hover {
 }
 .rank {
   min-width: 1em;
-  color: var(--focus);
+  color: var(--brand);
 }
 .more span {
   position: absolute;

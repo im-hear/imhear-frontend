@@ -156,7 +156,13 @@ const status = computed(() =>
             <span class="document-summary-label section-caption"
               >검색 설명</span
             >
-            <p class="document-summary">{{ item.summary }}</p>
+            <p
+              class="document-summary"
+              tabindex="0"
+              :data-narration="'검색 설명. ' + item.summary"
+            >
+              {{ item.summary }}
+            </p>
           </template>
           <span class="sr-only"
             >마지막 수집 {{ timestamp(item.collectedAt) }}</span

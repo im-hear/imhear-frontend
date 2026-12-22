@@ -233,7 +233,12 @@ function readSummary() {
                 <p v-if="row.status === 'UNCONFIRMED'" class="note">
                   체결 여부가 불분명해요. 키움 모의투자에서 확인해 주세요.
                 </p>
-                <dl v-if="expanded === index" class="detail-list">
+                <dl
+                  v-if="expanded === index"
+                  class="detail-list"
+                  tabindex="0"
+                  :data-narration="`${findStock(row.symbol)?.name ?? row.symbol} 주문 수량 ${number(row.quantity)}주, 체결 수량 ${number(row.filledQuantity)}주, 잔량 ${number(row.remainingQuantity)}주. 주문 단가 ${row.price === 0 ? '시장가' : number(row.price) + '원'}.`"
+                >
                   <div>
                     <dt>주문 수량</dt>
                     <dd>{{ number(row.quantity) }}주</dd>
