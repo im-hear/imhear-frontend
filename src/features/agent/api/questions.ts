@@ -1,5 +1,6 @@
 import type { AuthSession } from '@/features/auth/stores/session'
 import { AppError, record, request } from '@/lib/http'
+import { currentQuoteAnswer } from '../utils/currentQuoteAnswer'
 
 export async function askAgent(
   auth: AuthSession,
@@ -28,7 +29,8 @@ export async function askAgent(
     ? (record(decision.result)?.reasonSummary ??
       decision.message ??
       record(decision.error)?.detail)
-    : (record(market?.result)?.interpretation ??
+    : (currentQuoteAnswer(route, market) ??
+      record(market?.result)?.interpretation ??
       market?.message ??
       record(market?.error)?.detail)
   return {
