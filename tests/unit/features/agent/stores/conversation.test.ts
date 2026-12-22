@@ -43,6 +43,43 @@ it('links account recovery without a signed-in gateway session', async () => {
   expect(getQuote).not.toHaveBeenCalled()
 })
 describe('agent financial query', () => {
+  it('renders a GUIDE reply as a normal 3D agent answer without a status badge or order action', async () => {
+    const ask = vi.fn(async () => ({
+      intent: 'GUIDE',
+      symbol: undefined,
+      answer: '패스키는 등록한 기기의 화면 잠금으로 본인 여부를 확인해요.',
+    }))
+    const chat = createConversation(() => ask)
+    await chat.send('패스키가 뭐야?')
+    const message = chat.messages.value[0]!
+    expect(message.tools[0]?.state).toBe('answered')
+    expect(message.link).toBeUndefined()
+    expect(message.orderSide).toBeUndefined()
+    const host = document.createElement('div')
+    const app = createApp(() => h(AgentResult, { message }))
+    app.mount(host)
+    try {
+      expect(host.querySelector('.three-d--agent')).not.toBeNull()
+      expect(host.querySelector('.tool-status')).toBeNull()
+      expect(host.querySelector('.answer-text')?.textContent).toContain(
+        '패스키',
+      )
+    } finally {
+      app.unmount()
+    }
+  })
+
+  it('keeps an unclassified request as a question that needs clarification', async () => {
+    const chat = createConversation(() => async () => ({
+      intent: undefined,
+      symbol: undefined,
+      answer: '어느 기능을 찾으세요?',
+    }))
+    await chat.send('알려줘')
+    expect(chat.messages.value[0]?.tools[0]?.state).toBe('clarify')
+    expect(chat.messages.value[0]?.answer).toBe('어느 기능을 찾으세요?')
+  })
+
   it.each([
     ['삼성전자 뉴스 살펴보기', '005930', 'news'],
     ['카카오의 공시 알려줘', '035720', 'disclosures'],

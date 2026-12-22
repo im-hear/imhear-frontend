@@ -27,9 +27,10 @@ const links = computed(() =>
 const labels = {
   running: '조회 중',
   done: '조회 완료',
+  answered: '',
   linked: '바로가기',
   unavailable: '확인 필요',
-  clarify: '입력 필요',
+  clarify: '질문 확인',
   stopped: '중지됨',
 }
 const time = new Intl.DateTimeFormat('ko-KR', {
@@ -59,10 +60,11 @@ const time = new Intl.DateTimeFormat('ko-KR', {
       />
       <StockLogo v-else-if="stock" :stock="stock" :size="36" />
       <AppIcon
-        v-else
-        :name="message.symbol ? 'ChartNoAxesCombined' : 'Bot'"
+        v-else-if="message.symbol"
+        name="ChartNoAxesCombined"
         :size="22"
       />
+      <ThreeDIcon v-else kind="agent" :size="36" />
       <div class="identity">
         <strong>{{
           destination?.title ??
@@ -77,6 +79,7 @@ const time = new Intl.DateTimeFormat('ko-KR', {
         >
       </div>
       <span
+        v-if="tool.state !== 'answered'"
         class="tool-status"
         :role="tool.state === 'running' ? 'status' : undefined"
       >

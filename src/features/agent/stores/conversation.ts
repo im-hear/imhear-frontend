@@ -17,7 +17,14 @@ import {
 } from '../utils/navigation'
 export type Tool = {
   title: string
-  state: 'running' | 'done' | 'unavailable' | 'stopped' | 'linked' | 'clarify'
+  state:
+    | 'running'
+    | 'done'
+    | 'answered'
+    | 'unavailable'
+    | 'stopped'
+    | 'linked'
+    | 'clarify'
   detail: string
   sample: boolean
 }
@@ -179,7 +186,12 @@ export function createConversation(
         target.answer = result.answer || '추가로 확인할 내용을 알려주세요.'
         tool.state = result.intent ? 'done' : 'clarify'
         tool.detail = 'Spring 에이전트 응답'
-        if (result.intent === 'NAVIGATE') {
+        if (result.intent === 'GUIDE') {
+          target.symbol = undefined
+          tool.title = '에이전트 안내'
+          tool.state = result.answer.trim() ? 'answered' : 'clarify'
+          tool.detail = ''
+        } else if (result.intent === 'NAVIGATE') {
           target.link = navigationLink(result.destination, result.symbol)
           tool.title = target.link?.title ?? '화면 이동 안내'
           tool.state = target.link ? 'linked' : 'clarify'
