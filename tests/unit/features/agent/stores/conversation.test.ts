@@ -153,6 +153,20 @@ describe('agent financial query', () => {
     )
     expect(getQuote).not.toHaveBeenCalled()
   })
+  it('routes a spoken share quantity as an order rather than a time interval', async () => {
+    const ask = vi.fn(async () => ({
+      symbol: '005930',
+      intent: 'ORDER_DRAFT',
+      answer: '주문 조건을 확인해 주세요.',
+    }))
+    const chat = createConversation(() => ask)
+    const question = '삼전 모의로 2주 담고 싶어'
+    await chat.send(question)
+    expect(ask).toHaveBeenCalledWith(question, expect.any(AbortSignal))
+    expect(chat.messages.value[0]?.link?.to).toBe(
+      '/order/005930?side=buy&handoff=1&quantity=2',
+    )
+  })
   it.each([
     ['홈 열어줘', 'HOME', undefined, '/home'],
     ['종목 검색', 'SEARCH', undefined, '/search'],
@@ -238,7 +252,7 @@ describe('agent financial query', () => {
     app.component(
       'RouterLink',
       defineComponent({
-        props: { to: String },
+        props: { to: { type: String, required: true } },
         setup:
           (props, { slots }) =>
           () =>

@@ -103,6 +103,7 @@ test('recommended keywords fill the composer accessibly without sending a questi
   await input.fill('삼성전자 현재가')
   await page.getByRole('button', { name: '질문 보내기' }).click()
   const suggestions = page.getByRole('group', { name: '추천 키워드' })
+  await expect(suggestions).not.toContainText('추천 키워드')
   const chip = suggestions.getByRole('button', { name: '뉴스·공시' })
   await chip.focus()
   await page.keyboard.press('Enter')
@@ -115,6 +116,12 @@ test('recommended keywords retain spacing and touch targets in a narrow enlarged
   page,
 }) => {
   await mockRecognition(page)
+  await page.route('**/api/v1/auth/csrf', (route) =>
+    route.fulfill({ json: { headerName: 'X-CSRF-TOKEN', token: 'test-csrf' } }),
+  )
+  await page.route('**/api/v1/auth/refresh', (route) =>
+    route.fulfill({ status: 401, json: { code: 'UNAUTHORIZED' } }),
+  )
   await page.setViewportSize({ width: 320, height: 760 })
   await page.addInitScript(() =>
     localStorage.setItem(

@@ -89,7 +89,8 @@ export function createConversation(
         ...question.matchAll(/(?<!\d)\d{6}(?!\d)/g),
       ].map((item) => (typeof item === 'string' ? item : item[0])),
     )
-    const trade = /매수|매도|구매|주문/.test(question)
+    const spokenOrder = orderHandoff(question)
+    const trade = !!spokenOrder || /매수|매도|구매|주문/.test(question)
     const compact = normalized.replace(/\s+/g, '')
     const fallback = messages.value.at(-1)?.symbol ?? selected
     const trend =
@@ -147,8 +148,11 @@ export function createConversation(
     })
     const target = messages.value.at(-1)!
     const tool = target.tools[0]!
-    const chartNavigation = /차트(?:화면)?(?:를|을)?(?:열|보여|이동)/.test(compact)
-    const ask = document || trade || !trend || chartNavigation ? gateway() : undefined
+    const chartNavigation = /차트(?:화면)?(?:를|을)?(?:열|보여|이동)/.test(
+      compact,
+    )
+    const ask =
+      document || trade || !trend || chartNavigation ? gateway() : undefined
     const accountLink = !ask && publicAccountLink(question)
     if (accountLink) {
       target.answer = accountLink.answer ?? '계정 화면을 열 수 있어요.'
@@ -192,8 +196,7 @@ export function createConversation(
             target.answer = target.link.answer ?? target.answer
           tool.state = 'linked'
         } else if (result.symbol && result.intent) {
-          const handoff =
-            result.intent === 'ORDER_DRAFT' && orderHandoff(question)
+          const handoff = result.intent === 'ORDER_DRAFT' && spokenOrder
           if (handoff) {
             target.orderSide = handoff.side
             target.link = {
@@ -249,7 +252,8 @@ export function createConversation(
     }
     target.link = { label: `${name} 상세 보기`, to: `/stocks/${symbol}` }
     if (trade) {
-      target.orderSide = /매도/.test(question) ? 'sell' : 'buy'
+      target.orderSide =
+        spokenOrder?.side ?? (/매도/.test(question) ? 'sell' : 'buy')
       tool.state = 'unavailable'
       tool.detail = '주문 실행 없음 · 패스키 승인 필요'
       target.answer = `${name} 주문을 실행하지 않았어요. 초안 화면에서 모의계좌의 주문 가능 금액과 수량을 직접 확인해 주세요.`

@@ -69,9 +69,7 @@ const time = new Intl.DateTimeFormat('ko-KR', {
           (tool.title === '화면 이동 안내'
             ? tool.title
             : (stock?.name ??
-              (message.symbol
-                ? '종목 ' + message.symbol
-                : '에이전트 안내')))
+              (message.symbol ? '종목 ' + message.symbol : '에이전트 안내')))
         }}</strong>
         <small v-if="stock"
           >{{ destination ? stock.name + ' · ' : '' }}{{ stock.symbol }} ·
@@ -171,25 +169,14 @@ const time = new Intl.DateTimeFormat('ko-KR', {
     role="group"
     aria-label="추천 키워드"
   >
-    <div class="follow-up-heading">
-      <span class="follow-up-mark" aria-hidden="true">
-        <AppIcon name="CircleHelp" :size="17" />
-      </span>
-      <div>
-        <strong>추천 키워드</strong>
-        <p>키워드를 선택하면 질문을 이어서 쓸 수 있어요.</p>
-      </div>
-    </div>
-    <div class="follow-up-chips">
-      <button
-        v-for="suggestion in suggestions"
-        :key="suggestion.question"
-        type="button"
-        @click="emit('suggest', suggestion.question)"
-      >
-        {{ suggestion.label }}
-      </button>
-    </div>
+    <button
+      v-for="suggestion in suggestions"
+      :key="suggestion.question"
+      type="button"
+      @click="emit('suggest', suggestion.question)"
+    >
+      {{ suggestion.label }}
+    </button>
   </div>
 </template>
 <style scoped>
@@ -291,45 +278,11 @@ small {
   flex: none;
 }
 .follow-ups {
-  display: grid;
-  gap: 12px;
-  max-width: 34rem;
-  margin: 18px 0 10px;
-  padding: clamp(12px, 4vw, 18px);
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  background: var(--blue-soft);
-  overflow-wrap: anywhere;
-}
-.follow-up-heading {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-}
-.follow-up-mark {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  color: var(--focus);
-  background: var(--surface);
-}
-.follow-up-heading strong {
-  color: var(--ink);
-  line-height: 1.4;
-}
-.follow-up-heading p {
-  margin: 3px 0 0;
-  color: var(--muted);
-  font-size: 0.9rem;
-  line-height: 1.5;
-}
-.follow-up-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  max-width: 34rem;
+  margin: 18px 0 10px;
 }
 .follow-ups button {
   min-height: 48px;
