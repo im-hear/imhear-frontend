@@ -31,7 +31,7 @@ export function followUpSuggestions(message: Message) {
         ]
       : [
           { label: '관심종목', question: '관심종목 화면 열어줘' },
-          { label: '보기 설정', question: '보기 설정 화면 열어줘' },
+          { label: '설정', question: '보기 설정 화면 열어줘' },
         ]
   if (path === '/assets')
     return [
@@ -43,22 +43,22 @@ export function followUpSuggestions(message: Message) {
     ['/login', '/signup', '/profile', '/security', '/recover'].includes(path)
   )
     return [
-      { label: '보기 설정', question: '보기 설정 화면 열어줘' },
+      { label: '설정', question: '보기 설정 화면 열어줘' },
       { label: '비밀번호 찾기', question: '비밀번호를 잊었어요' },
     ]
   if (stock)
     return path === '/news'
       ? [
           { label: '현재가', question: `${stock} 현재가 알려줘` },
-          { label: '차트', question: `${stock} 차트 화면을 열어줘` },
+          { label: '한 달 흐름', question: `${stock} 최근 한 달 흐름 알려줘` },
         ]
       : [
           { label: '뉴스·공시', question: `${stock} 뉴스와 공시 알려줘` },
-          { label: '차트', question: `${stock} 차트 화면을 열어줘` },
+          { label: '한 달 흐름', question: `${stock} 최근 한 달 흐름 알려줘` },
         ]
   return [
     { label: '종목 검색', question: '종목 검색 화면 열어줘' },
     { label: '관심종목', question: '관심종목 화면 열어줘' },
-    { label: '보기 설정', question: '보기 설정 화면 열어줘' },
+    { label: '설정', question: '보기 설정 화면 열어줘' },
   ]
 }

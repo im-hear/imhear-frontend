@@ -26,6 +26,16 @@ describe('agent follow-up keyword suggestions', () => {
       label: '뉴스·공시',
       question: '삼성전자 뉴스와 공시 알려줘',
     })
+    expect(followUpSuggestions(answer)).toContainEqual({
+      label: '한 달 흐름',
+      question: '삼성전자 최근 한 달 흐름 알려줘',
+    })
+    expect(
+      followUpSuggestions({ ...answer, symbol: undefined }),
+    ).toContainEqual({
+      label: '설정',
+      question: '보기 설정 화면 열어줘',
+    })
     const suggestions = followUpSuggestions({ ...answer, orderSide: 'buy' })
     expect(suggestions.map(({ label }) => label)).toEqual([
       '내 자산',
