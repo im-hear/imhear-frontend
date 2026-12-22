@@ -2,7 +2,32 @@ import { spokenNumber, speechDateTime } from '@/utils/spoken'
 import { isRestQuote, providerName } from '@/features/stock/api/market.api'
 import type { QuoteState, Stock } from '@/features/stock/types/stock.types'
 import { formatTime, formatWon } from '@/utils/format'
-import type { QuoteView } from '@/features/stock/api/market.api'
+import type { MarketQuote, QuoteView } from '@/features/stock/api/market.api'
+
+const priceDate = new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'Asia/Seoul',
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+})
+export function stockListNotice(
+  quote: Pick<MarketQuote, 'asOf' | 'receivedAt' | 'sample' | 'status'> | null,
+  error = '',
+) {
+  if (!quote) return error ? '시세 확인 불가' : '시세 확인 중'
+  const flags = []
+  if (error) flags.push('갱신 실패')
+  if (quote.sample || quote.status === 'sample') flags.push('예시 시세')
+  if (quote.status === 'stale') flags.push('시세 지연')
+  if (quote.status === 'future') flags.push('시각 확인 필요')
+  if (!quote.asOf) flags.push('체결 시각 미제공')
+  if (!flags.length) return ''
+  const time = quote.asOf ?? quote.receivedAt
+  flags.push(
+    `${quote.asOf ? '기준' : '조회'} ${priceDate.format(Date.parse(time))} ${formatTime(time)}`,
+  )
+  return flags.join(' · ')
+}
 export function compactMarketQuoteNarration(
   quote: QuoteView | null,
   name: string,

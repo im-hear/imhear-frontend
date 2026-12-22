@@ -15,6 +15,11 @@ type RefreshFlight = {
   generation: number
   promise: Promise<number | undefined>
 }
+export type LogoutCleanup = (context: {
+  token: string
+  csrf: Promise<string | undefined>
+  isCurrent: () => boolean
+}) => Promise<void>
 const unauthorized = (error: unknown) =>
   error instanceof AppError &&
   error.status === 401 &&
@@ -244,9 +249,20 @@ function createSessionController(state: AuthState) {
       accept(result.tokens)
       return result.recoveryCodes
     },
-    async logout() {
+    async logout(cleanup?: LogoutCleanup) {
+      const token = accessToken
       clearLocal()
-      await api.logout()
+      const current = generation
+      const logout = api.logout()
+      if (token && cleanup) {
+        // 로그아웃과 진행 중인 CSRF 조회만 공유한다. 이전 세션의 정리는 재인증하지 않는다.
+        const csrf = api.csrfToken().catch(() => undefined)
+        const isCurrent = () => generation === current
+        void Promise.resolve()
+          .then(() => cleanup({ token, csrf, isCurrent }))
+          .catch(() => undefined)
+      }
+      await logout
     },
     dispose() {
       clearLocal()

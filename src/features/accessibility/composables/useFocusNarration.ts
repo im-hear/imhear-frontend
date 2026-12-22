@@ -11,11 +11,18 @@ export function useFocusNarration(
     if (!(event.target instanceof HTMLElement)) return
     const node = event.target
     const summary = node.getAttribute('data-narration')
-    if (summary === null && !node.matches(spokenTargets)) return
+    if (
+      summary === null &&
+      !node.matches(spokenTargets) &&
+      !node.matches('dialog[open][data-voice-panel]')
+    )
+      return
     if (summary !== null && node.closest('[data-read-exclude]')) return
     if (!focusEnabled()) return
     const dialog = node.closest('dialog[open]')
-    if (
+    if (dialog?.hasAttribute('data-voice-panel')) {
+      if (document.querySelectorAll('dialog[open]').length !== 1) return
+    } else if (
       dialog &&
       dialog.getAttribute('aria-labelledby') !== 'accessibility-help-title'
     )

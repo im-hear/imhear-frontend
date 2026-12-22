@@ -222,6 +222,25 @@ it('does not let an old restore failure clear a newer login', async () => {
   expect(session.state.member).toEqual(nextMember)
   expect(session.state.status).toBe('authenticated')
 })
+it('does not wait for push cleanup and invalidates it on the next login', async () => {
+  const session = createAuthSession()
+  session.accept(tokens())
+  const pending = deferred<void>()
+  const logout = vi.spyOn(session.api, 'logout').mockResolvedValue(undefined)
+  vi.spyOn(session.api, 'csrfToken').mockResolvedValue('csrf')
+  const cleanup = vi.fn<
+    (context: { isCurrent: () => boolean }) => Promise<void>
+  >(() => pending.promise)
+  const done = session.logout(cleanup)
+  expect(session.state.member).toBeNull()
+  expect(logout).toHaveBeenCalledOnce()
+  await done
+  const context = cleanup.mock.calls[0]![0]
+  expect(context.isCurrent()).toBe(true)
+  session.accept(tokens())
+  expect(context.isCurrent()).toBe(false)
+  pending.resolve()
+})
 it('hides member information immediately while logout is still pending', async () => {
   const session = createAuthSession()
   session.accept(tokens())

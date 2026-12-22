@@ -93,10 +93,7 @@ const agentShortcut = useAgentShortcut(
     route.name !== 'agent',
 )
 useVoiceNavigation(
-  () =>
-    preferences.mode === 'voice' &&
-    !preferences.screenReader &&
-    !document.querySelector('dialog[open]'),
+  () => preferences.mode === 'voice' && !preferences.screenReader,
   () => {
     const previous = router.options.history.state.back
     if (
