@@ -2,6 +2,7 @@
 import { useMarketBoard } from '@/features/stock/composables/useMarketBoard'
 import { getRanking } from '@/features/stock/api/board'
 import MarketOverview from '@/features/stock/components/MarketOverview.vue'
+import MarketBreadth from '@/features/stock/components/MarketBreadth.vue'
 import HomeDocuments from '@/features/news/components/HomeDocuments.vue'
 import AccountConnection from '@/features/portfolio/components/AccountConnection.vue'
 import ModeSwitch from '@/features/accessibility/components/ModeSwitch.vue'
@@ -26,6 +27,7 @@ const { data, failed } = useMarketBoard(getRanking, 5000)
           </div>
           <ThreeDIcon kind="agent" :size="128"
         /></RouterLink>
+        <MarketBreadth v-if="data?.length && !failed" :rows="data" />
       </div>
       <div class="home-secondary">
         <MarketOverview />
