@@ -13,7 +13,11 @@ import GuideNote from '@/components/ui/GuideNote.vue'
 import OrderTicket from './OrderTicket.vue'
 import OrderHistory from './OrderHistory.vue'
 
-defineProps<{ symbol?: string; initialSide?: 'BUY' | 'SELL' }>()
+defineProps<{
+  symbol?: string
+  initialSide?: 'BUY' | 'SELL'
+  resumeDraftId?: string
+}>()
 const { accountId, state, pending, load } = useOrderAccount()
 const livePrice = ref<string>()
 const { submission, busy, error, submit, recheck, reset } = useOrderExecution(
@@ -175,6 +179,7 @@ const clock = new Intl.DateTimeFormat('ko-KR', {
         :account-id="accountId"
         :symbol="symbol"
         :initial-side="initialSide"
+        :resume-draft-id="resumeDraftId"
         :approving="busy"
         :approval-error="error"
         @submit="submit"

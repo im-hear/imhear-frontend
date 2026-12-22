@@ -94,7 +94,10 @@ export function useOrderDraft(
         expired.value = true
       }, remaining)
   }
-  async function run(action: 'capacity' | 'create' | 'check') {
+  async function run(
+    action: 'capacity' | 'create' | 'check' | 'resume',
+    draftId?: string,
+  ) {
     if (busy.value) return
     const controller = new AbortController()
     const { signal } = controller
@@ -102,7 +105,13 @@ export function useOrderDraft(
     busy.value = true
     error.value = ''
     try {
-      if (action === 'capacity') {
+      if (action === 'resume' && draftId) {
+        const result = await getDraft(auth, accountId, draftId, signal)
+        if (signal.aborted) return
+        if (result.symbol !== symbol || result.side !== initialSide)
+          throw new AppError('INVALID_RESPONSE')
+        showDraft(result)
+      } else if (action === 'capacity') {
         capacity.value = undefined
         const result = await getCapacity(auth, accountId, terms.value, signal)
         if (!signal.aborted) capacity.value = result
@@ -195,5 +204,6 @@ export function useOrderDraft(
     lookup: () => validPrice.value && run('capacity'),
     create: () => canCreate.value && run('create'),
     check: () => run('check'),
+    resume: (draftId: string) => run('resume', draftId),
   }
 }
