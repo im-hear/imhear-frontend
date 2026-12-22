@@ -2,6 +2,8 @@
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { createConversation } from '@/features/agent/stores/conversation'
+import { askAgent } from '@/features/agent/api/questions'
+import { useAuthSession } from '@/features/auth/stores/session'
 import {
   speak,
   stopAudio,
@@ -22,8 +24,14 @@ const { preferences } = usePreferencesStore()
 const props = defineProps<{ floating?: boolean; startVoice?: boolean }>()
 const emit = defineEmits<{ dismiss: [] }>()
 const route = useRoute()
-const { messages, pending, send, stop, reset } = createConversation()
+const auth = useAuthSession()
+const { messages, pending, send, stop, reset } = createConversation(() =>
+  auth.state.status === 'authenticated'
+    ? (query, signal) => askAgent(auth, query, signal)
+    : undefined,
+)
 const question = ref('')
+const preparingQuestion = ref(false)
 const voiceOpen = ref(
   props.floating ? props.startVoice === true : route.query.voice === '1',
 )
@@ -59,8 +67,17 @@ async function editQuestion(value: string) {
   input.value?.focus()
 }
 async function submit(text = question.value) {
-  if (!text.trim() || pending.value) return
-  send(text)
+  if (!text.trim() || pending.value || preparingQuestion.value) return
+  preparingQuestion.value = true
+  try {
+    // Direct navigation can mount the composer before the stored session is restored.
+    await auth.restore()
+  } catch {
+    // The conversation retains its public read-only flow if restoration is unavailable.
+  } finally {
+    preparingQuestion.value = false
+  }
+  void send(text)
   question.value = ''
   await nextTick()
   thread.value?.lastElementChild?.scrollIntoView({
