@@ -42,7 +42,6 @@ import AppIcon from '@/components/ui/AppIcon.vue'
 <style scoped>
 @media (width < 768px) {
   .history-link {
-    max-width: calc(100% - 68px - env(safe-area-inset-right, 0px));
     white-space: normal;
     word-break: keep-all;
   }

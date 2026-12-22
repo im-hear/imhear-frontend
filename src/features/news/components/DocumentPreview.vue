@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import RefreshIcon from '@/components/ui/RefreshIcon.vue'
-import { computed, toRef } from 'vue'
+import { computed, ref, toRef, watch } from 'vue'
 import ThreeDIcon from '@/components/common/ThreeDIcon.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { findStock } from '@/features/stock/utils/stockCatalog'
@@ -8,7 +8,7 @@ import { useDocuments } from '../composables/useDocuments'
 import type { DocumentKind } from '../api/documents.api'
 import { companyHeadlines } from '../utils/companyHeadlines'
 import DocumentReader from './DocumentReader.vue'
-const props = defineProps<{ symbol: string; kind: DocumentKind }>()
+const props = defineProps<{ symbol: string | string[]; kind: DocumentKind }>()
 const {
   items: results,
   online,
@@ -20,14 +20,25 @@ const {
   toRef(props, 'kind'),
   props.kind === 'news' ? 100 : 3,
 )
+const visible = ref(3)
+watch(results, () => {
+  visible.value = 3
+})
 const items = computed(() =>
-  props.kind === 'news'
-    ? companyHeadlines(results.value, props.symbol).slice(0, 3)
-    : results.value,
+  Array.isArray(props.symbol)
+    ? results.value.slice(0, visible.value)
+    : props.kind === 'news'
+      ? companyHeadlines(results.value, props.symbol).slice(0, 3)
+      : results.value,
 )
 const label = computed(() => (props.kind === 'news' ? '뉴스' : '공시'))
 const heading = computed(
-  () => (findStock(props.symbol)?.name ?? props.symbol) + ' ' + label.value,
+  () =>
+    (Array.isArray(props.symbol)
+      ? '최신'
+      : (findStock(props.symbol)?.name ?? props.symbol)) +
+    ' ' +
+    label.value,
 )
 const time = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul',
@@ -46,7 +57,7 @@ const time = new Intl.DateTimeFormat('ko-KR', {
         <ThreeDIcon
           :kind="kind === 'news' ? 'news' : 'disclosure'"
           :size="52"
-        />{{ label }}
+        />{{ Array.isArray(symbol) ? heading : label }}
       </h3>
       <DocumentReader :items="items" :heading="heading" />
       <button
@@ -78,6 +89,9 @@ const time = new Intl.DateTimeFormat('ko-KR', {
     <ul v-if="items.length">
       <li v-for="item in items" :key="item.id">
         <a :href="item.originalUrl" target="_blank" rel="noopener noreferrer">
+          <strong v-if="Array.isArray(symbol)" class="company">{{
+            findStock(item.symbol)?.name ?? item.companyName ?? item.symbol
+          }}</strong>
           <span v-if="item.kind === 'news'" class="byline"
             >네이버 검색 ·
             <time :datetime="item.publishedAt"
@@ -101,10 +115,19 @@ const time = new Intl.DateTimeFormat('ko-KR', {
       </li>
     </ul>
     <RouterLink
+      v-if="typeof symbol === 'string'"
       class="more"
       :to="{ path: '/news', query: { symbol, type: kind } }"
       >{{ label }} 더 보기<AppIcon name="ChevronRight" :size="16"
     /></RouterLink>
+    <button
+      v-else-if="items.length < results.length"
+      type="button"
+      class="more"
+      @click="visible += 3"
+    >
+      {{ label }} 더 보기<AppIcon name="ChevronDown" :size="16" />
+    </button>
   </section>
 </template>
 <style scoped>
@@ -144,6 +167,10 @@ li a {
 }
 li a:hover .headline {
   text-decoration: underline;
+}
+.company {
+  color: var(--focus);
+  font-size: 0.95rem;
 }
 .byline {
   display: block;

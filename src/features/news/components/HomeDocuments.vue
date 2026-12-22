@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useWatchlistStore } from '@/features/watchlist/stores/watchlist'
 import { stocks } from '@/features/stock/utils/stockCatalog'
 import StockLogo from '@/features/stock/components/StockLogo.vue'
+import { Clock3 } from '@lucide/vue'
 import DocumentPreview from './DocumentPreview.vue'
 
 const watchlist = useWatchlistStore()
@@ -13,8 +14,11 @@ const companies = computed(() =>
   favorites.value.length ? favorites.value : stocks,
 )
 const symbol = ref(companies.value[0]!.symbol)
+const selection = computed(
+  () => symbol.value || companies.value.map((s) => s.symbol),
+)
 watch(companies, (list) => {
-  if (!list.some((stock) => stock.symbol === symbol.value))
+  if (symbol.value && !list.some((stock) => stock.symbol === symbol.value))
     symbol.value = list[0]!.symbol
 })
 </script>
@@ -25,13 +29,11 @@ watch(companies, (list) => {
       <h2 id="news-title">
         {{ favorites.length ? '관심종목' : '종목별' }} 뉴스·공시
       </h2>
-      <RouterLink
-        :to="{ path: '/news', query: { symbol, type: 'news' } }"
-        class="text-button"
-        >다른 기업 검색</RouterLink
-      >
     </div>
     <div role="group" aria-label="소식 볼 종목" class="companies">
+      <button type="button" :aria-pressed="!symbol" @click="symbol = ''">
+        <Clock3 :size="20" aria-hidden="true" />최신
+      </button>
       <button
         v-for="stock in companies"
         :key="stock.symbol"
@@ -43,8 +45,8 @@ watch(companies, (list) => {
       </button>
     </div>
     <div class="previews">
-      <DocumentPreview :symbol="symbol" kind="news" />
-      <DocumentPreview :symbol="symbol" kind="disclosures" />
+      <DocumentPreview :symbol="selection" kind="news" />
+      <DocumentPreview :symbol="selection" kind="disclosures" />
     </div>
   </section>
 </template>
@@ -80,11 +82,5 @@ button[aria-pressed='true'] {
 }
 .news-panel {
   overflow-wrap: anywhere;
-}
-.text-button {
-  color: var(--focus);
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
 }
 </style>

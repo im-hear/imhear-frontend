@@ -2618,10 +2618,11 @@ html[data-large-text='true'] .agent-promo .three-d {
   }
   .bottom-nav a {
     display: grid;
-    grid-template-rows: 23px 1fr;
+    grid-template-rows: 23px auto;
+    align-content: center;
     place-items: center;
     min-height: 58px;
-    gap: 3px;
+    gap: 5px;
     color: var(--muted);
     padding: 2px;
     border-radius: 12px;
@@ -2631,7 +2632,12 @@ html[data-large-text='true'] .agent-promo .three-d {
     text-align: center;
     line-height: 1.2;
   }
-  @container (width < 4.25em) {
+  @media (width < 370px) {
+    .bottom-nav a {
+      font-size: 0.84375rem;
+    }
+  }
+  @container (width < 4em) {
     .bottom-nav a > span > span {
       display: block;
       font-size: 0;
