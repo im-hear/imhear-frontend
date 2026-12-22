@@ -23,11 +23,15 @@ export function conversationHistory(
       return (
         !message.historyExcluded &&
         message.question.trim() &&
+        message.question.length <= 500 &&
         message.answer.trim() &&
         message.tools.length &&
         message.tools.every(
           ({ state }) =>
-            state === 'answered' || state === 'done' || state === 'linked',
+            state === 'answered' ||
+            state === 'done' ||
+            state === 'linked' ||
+            state === 'clarify',
         ) &&
         !privateDetails.test(text) &&
         !technicalError.test(text)

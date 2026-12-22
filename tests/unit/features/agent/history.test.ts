@@ -20,6 +20,18 @@ const thread = (
   ],
 })
 
+it('keeps a clarification so the next reply can supply the missing field', () => {
+  expect(
+    conversationHistory([
+      thread('현재가 알려줘', '어떤 종목인지 알려 주세요.', 'clarify'),
+      thread('가'.repeat(501), '질문을 500자 이내로 줄여 주세요.', 'clarify'),
+    ]),
+  ).toEqual([
+    { role: 'user', content: '현재가 알려줘' },
+    { role: 'assistant', content: '어떤 종목인지 알려 주세요.' },
+  ])
+})
+
 it('keeps completed dialogue and excludes account identifiers, technical errors and unfinished turns', () => {
   expect(
     conversationHistory([
