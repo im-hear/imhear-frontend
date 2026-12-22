@@ -4,7 +4,6 @@ import AppIcon from '@/components/ui/AppIcon.vue'
 import FontSizeControl from '@/features/accessibility/components/FontSizeControl.vue'
 import SettingChoice from '@/components/ui/SettingChoice.vue'
 import PwaInstall from '@/components/common/PwaInstall.vue'
-import ThreeDIcon from '@/components/common/ThreeDIcon.vue'
 import { usePreferencesStore } from '@/features/accessibility/stores/preferences'
 import { stopAudio } from '@/features/accessibility/stores/audio'
 import { useToastStore } from '@/stores/toast'
@@ -23,7 +22,7 @@ function changeTheme(theme: (typeof themes)[number]) {
   if (preferences.theme === theme.value) return
   updatePreferences({ theme: theme.value })
   showToast(`${theme.label} 화면으로 변경했어요.`, {
-    title: '보기 설정',
+    title: '설정',
     icon: 'Settings',
   })
 }
@@ -47,8 +46,8 @@ const themes = [
 <template>
   <div class="page settings-page page-enter">
     <div class="page-heading settings-heading">
-      <ThreeDIcon kind="settings" :size="56" />
-      <h1>보기 설정</h1>
+      <AppIcon name="Settings" :size="28" class="settings-icon" />
+      <h1>설정</h1>
     </div>
     <section class="panel">
       <h2>이용 모드</h2>
@@ -246,6 +245,10 @@ const themes = [
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
+}
+.settings-icon {
+  color: var(--muted);
+  flex-shrink: 0;
 }
 .settings-heading h1 {
   margin: 0;

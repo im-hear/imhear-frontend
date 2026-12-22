@@ -12,7 +12,6 @@ withDefaults(
       | 'profile'
       | 'bell'
       | 'chart'
-      | 'settings'
     size?: number
   }>(),
   { size: 88 },

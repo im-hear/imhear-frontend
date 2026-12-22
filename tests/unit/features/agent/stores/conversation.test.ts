@@ -161,7 +161,7 @@ describe('agent financial query', () => {
     ['주문 내역 보기', 'ORDERS', undefined, '/orders'],
     ['뉴스 보기', 'NEWS', undefined, '/news?type=news'],
     ['내 프로필', 'PROFILE', undefined, '/profile'],
-    ['보기 설정', 'SETTINGS', undefined, '/settings'],
+    ['설정', 'SETTINGS', undefined, '/settings'],
     ['계정 보안', 'SECURITY', undefined, '/security'],
     ['로그인 화면', 'LOGIN', undefined, '/login'],
     ['회원가입 화면', 'SIGNUP', undefined, '/signup'],
@@ -222,14 +222,14 @@ describe('agent financial query', () => {
     await chat.send('글자 크게 보고 싶어')
     const message = chat.messages.value[0]
     expect(message?.tools[0]).toMatchObject({
-      title: '보기 설정',
+      title: '설정',
       state: 'linked',
     })
     expect(message?.answer).toContain('글자 크기')
     expect(message?.link).toMatchObject({
-      title: '보기 설정',
-      label: '보기 설정 열기',
-      icon: { kind: 'settings' },
+      title: '설정',
+      label: '설정 열기',
+      icon: { name: 'Settings' },
       to: '/settings',
     })
     expect(message?.symbol).toBeUndefined()
@@ -247,12 +247,10 @@ describe('agent financial query', () => {
     )
     app.mount(host)
     try {
-      expect(host.querySelector('.identity')?.textContent).toContain(
-        '보기 설정',
-      )
+      expect(host.querySelector('.identity')?.textContent).toContain('설정')
       expect(host.textContent).not.toContain('종목을 확인해 주세요')
       expect(
-        host.querySelector('a[href="/settings"] .three-d--settings'),
+        host.querySelector('a[href="/settings"] .settings-icon'),
       ).not.toBeNull()
       expect(host.querySelector('.answer-text')?.textContent).toContain(
         '글자 크기',

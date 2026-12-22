@@ -74,7 +74,7 @@ export const routes = [
     path: '/settings',
     name: 'settings',
     component: () => import('@/views/SettingsView.vue'),
-    meta: { title: '보기 설정' },
+    meta: { title: '설정' },
   },
   {
     path: '/setup',

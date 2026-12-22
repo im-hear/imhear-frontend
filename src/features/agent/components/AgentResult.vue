@@ -51,6 +51,7 @@ const time = new Intl.DateTimeFormat('ko-KR', {
       <AppIcon
         v-else-if="destination?.icon && 'name' in destination.icon"
         :name="destination.icon.name"
+        :class="{ 'settings-icon': destination.icon.name === 'Settings' }"
         :size="22"
       />
       <StockLogo v-else-if="stock" :stock="stock" :size="36" />
@@ -151,6 +152,10 @@ const time = new Intl.DateTimeFormat('ko-KR', {
                 : 'ChartNoAxesCombined'
           "
           :size="18"
+          :class="{
+            'settings-icon':
+              link.icon && 'name' in link.icon && link.icon.name === 'Settings',
+          }"
         />
         <span class="result-label">{{ link.label }}</span>
         <AppIcon name="ArrowUpRight" :size="17" />
@@ -159,6 +164,10 @@ const time = new Intl.DateTimeFormat('ko-KR', {
   </section>
 </template>
 <style scoped>
+.settings-icon {
+  color: var(--muted);
+  flex-shrink: 0;
+}
 .tool-card {
   display: grid;
   gap: 14px;

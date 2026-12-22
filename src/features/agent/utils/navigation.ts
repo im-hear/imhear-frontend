@@ -64,11 +64,11 @@ const destinations = {
     icon: { kind: 'profile' },
   },
   SETTINGS: {
-    title: '보기 설정',
-    label: '보기 설정 열기',
+    title: '설정',
+    label: '설정 열기',
     to: '/settings',
     answer: '글자 크기, 화면 테마, 음성 안내를 원하는 방식으로 바꿀 수 있어요.',
-    icon: { kind: 'settings' },
+    icon: { name: 'Settings' },
   },
   SECURITY: {
     title: '계정 보안',

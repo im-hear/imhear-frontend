@@ -668,7 +668,6 @@ body:has(
 .three-d--agent,
 .three-d--profile,
 .three-d--chart,
-.three-d--settings,
 .three-d--bell {
   background-size: contain;
   background-position: center;
@@ -684,9 +683,6 @@ body:has(
 }
 .three-d--chart {
   background-image: url('/assets/illustrations/imhear-stock-chart-3d.webp');
-}
-.three-d--settings {
-  background-image: url('/assets/illustrations/imhear-settings-3d.webp');
 }
 .profile-identity {
   display: flex;
