@@ -1,0 +1,40 @@
+name: Request Codex review
+
+on:
+  pull_request:
+    branches: [develop]
+    types: [opened, ready_for_review]
+
+permissions:
+  pull-requests: write
+
+concurrency:
+  group: codex-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  request:
+    if: >-
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.type == 'User'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Request one review per PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          path="repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments"
+          existing=$(gh api --paginate "$path?per_page=100" --jq '
+            .[] | select(
+              (.body | test("^@codex review(\\s|$)"; "i")) or
+              (.user.login == "chatgpt-codex-connector[bot]" and
+               (.body | contains("codex-review-state:v1")))
+            ) | .id')
+          if [[ -n "$existing" ]]; then
+            echo "A Codex review was already requested."
+            exit 0
+          fi
+          gh api "$path" -f body='@codex review' --jq .html_url
