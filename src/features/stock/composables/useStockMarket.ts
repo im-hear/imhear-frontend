@@ -305,6 +305,7 @@ export function useStockMarket(
     generation++
     recovery?.abort()
     seenStream = false
+    lastStreamQuote = null
     requestedBucket = undefined
     stopStream?.()
     stopStream = undefined
