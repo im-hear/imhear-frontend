@@ -92,6 +92,53 @@ export function useStockMarket(
       if (recovery === controller) recovery = undefined
     }
   }
+  let requestedBucket: number | undefined
+
+  function applyTrade(next: QuoteView) {
+    if (
+      quoteOnly ||
+      period.value === '3개월' ||
+      holdChart.value ||
+      document.visibilityState !== 'visible' ||
+      next.source !== 'kiwoom-ticks' ||
+      next.sample ||
+      !next.asOf ||
+      ageQuote(next, Date.now())?.status !== 'fresh'
+    )
+      return
+    const step = period.value === '1주' ? 3600000 : 60000
+    const bucket = Math.floor(Date.parse(next.asOf) / step) * step
+    const current = chart.value
+    if (
+      current?.source === 'kiwoom-ticks' &&
+      current.intervalMinutes * 60000 === step
+    ) {
+      const bar = current.bars.at(-1)
+      if (bar && Date.parse(bar.start) > bucket) return
+      if (bar && Date.parse(bar.start) === bucket) {
+        // SSE has no volume. Keep server volume and opening price until reconciliation.
+        if (bar.close === next.price) return
+        const bars = current.bars.slice()
+        bars[bars.length - 1] = {
+          ...bar,
+          close: next.price,
+          high: Number(next.price) > Number(bar.high) ? next.price : bar.high,
+          low: Number(next.price) < Number(bar.low) ? next.price : bar.low,
+        }
+        chart.value = { ...current, bars }
+        return
+      }
+    }
+    // Only the server can establish the first trade and volume of a new candle.
+    if (
+      current?.bars.length &&
+      requestedBucket !== bucket &&
+      !chartLoading.value
+    ) {
+      requestedBucket = bucket
+      void refreshBars()
+    }
+  }
   function reconnect() {
     stopStream?.()
     stopStream = undefined
@@ -112,6 +159,7 @@ export function useStockMarket(
         if (advanced) {
           if (changedDay) recovery?.abort()
           publish(withReference(next, latest))
+          applyTrade(next)
         }
         seenStream = true
         if (resumed || (changedDay && tradingDay(next))) void recoverReference()
@@ -179,8 +227,10 @@ export function useStockMarket(
         result.sample !== snapshot.sample
       )
         throw new MarketApiError('INVALID_MARKET_RESPONSE')
-      if (!holdChart.value || !chart.value) chart.value = result
-      else pendingChart = result
+      if (!holdChart.value || !chart.value) {
+        chart.value = result
+        if (latest && latest.orderKey !== snapshot.orderKey) applyTrade(latest)
+      } else pendingChart = result
     } catch {
       if (active())
         chartError.value = '차트를 불러오지 못했어요. 다시 확인해주세요.'
@@ -248,6 +298,7 @@ export function useStockMarket(
     generation++
     recovery?.abort()
     seenStream = false
+    requestedBucket = undefined
     stopStream?.()
     stopStream = undefined
     quoteAbort?.abort()
@@ -271,6 +322,7 @@ export function useStockMarket(
   }
   watch(symbol, reset, { immediate: true, flush: 'sync' })
   watch(period, () => {
+    requestedBucket = undefined
     chart.value = null
     pendingChart = undefined
     void refreshBars(true)
@@ -282,6 +334,7 @@ export function useStockMarket(
       chart.value = pendingChart
       pendingChart = undefined
     }
+    if (!holdChart.value && latest) applyTrade(latest)
   })
   const clock = setInterval(() => {
     now.value = Date.now()

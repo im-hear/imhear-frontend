@@ -8,6 +8,7 @@ import {
 import { tick, restQuote } from '../../../../fixtures/stock/fixtures'
 import { FakeEventSource } from '../../../../fixtures/stock/eventSource'
 const scopes: ReturnType<typeof effectScope>[] = []
+let seedBar = false
 let requests: string[]
 beforeEach(() => {
   vi.useFakeTimers()
@@ -16,6 +17,7 @@ beforeEach(() => {
   speechMode.value = 'idle'
   FakeEventSource.instances = []
   requests = []
+  seedBar = false
   vi.stubGlobal('EventSource', FakeEventSource)
   vi.stubGlobal(
     'fetch',
@@ -32,7 +34,24 @@ beforeEach(() => {
             source: 'kiwoom-ticks',
             coverage: 'unknown',
             sample: false,
-            bars: [],
+            bars: seedBar
+              ? [
+                  {
+                    start: tick.asOf,
+                    intervalSeconds: 60,
+                    open: '70000',
+                    high: '70000',
+                    low: '70000',
+                    close: '70000',
+                    volume: 28,
+                    observedMinutes: 1,
+                    revision: 'a'.repeat(64),
+                    source: tick.source,
+                    status: 'provisional',
+                    coverage: 'unknown',
+                  },
+                ]
+              : [],
             start: u.searchParams.get('start'),
             end: u.searchParams.get('end'),
             intervalMinutes: Number(u.searchParams.get('intervalMinutes')),
@@ -401,4 +420,52 @@ it('ignores late day data after the weekly request completes', async () => {
   await vi.advanceTimersByTimeAsync(0)
   expect(state.history.value?.interval).toBe('WEEK')
   expect(state.chartError.value).toBe('')
+})
+
+it('updates the open candle synchronously without inventing volume or fetching on every trade', async () => {
+  seedBar = true
+  const { state } = await start()
+  const before = requests.length
+  last().message('snapshot', update(101))
+  last().message('quote.updated', update(103, '74000'))
+  last().message('quote.updated', update(104, '69000'))
+  last().message('quote.updated', update(102, '90000'))
+  expect(state.chart.value?.bars.at(-1)).toMatchObject({
+    open: '70000',
+    high: '74000',
+    low: '69000',
+    close: '69000',
+    volume: 28,
+  })
+  expect(requests).toHaveLength(before)
+  speechMode.value = 'brief'
+  await nextTick()
+  last().message('quote.updated', update(105, '72500'))
+  expect(state.chart.value?.bars.at(-1)?.close).toBe('69000')
+  speechMode.value = 'idle'
+  await nextTick()
+  expect(state.chart.value?.bars.at(-1)?.close).toBe('72500')
+})
+it('requests a new candle only once per bucket and never invents a bar from a price', async () => {
+  seedBar = true
+  const { state } = await start()
+  const before = requests.length
+  vi.setSystemTime(new Date('2026-12-10T00:01:01Z'))
+  const nextMinute = {
+    ...tick,
+    asOf: '2026-12-10T00:01:00Z',
+    receivedAt: '2026-12-10T00:01:01Z',
+    orderKey: '202612100001000000000000000000000101',
+  }
+  last().message('snapshot', tick)
+  last().message('quote.updated', nextMinute)
+  await vi.advanceTimersByTimeAsync(0)
+  last().message('quote.updated', {
+    ...nextMinute,
+    orderKey: '202612100001000000000000000000000102',
+    price: '75000',
+  })
+  expect(requests).toHaveLength(before + 1)
+  expect(state.chart.value?.bars).toHaveLength(1)
+  expect(state.chart.value?.bars[0]?.close).toBe('70000')
 })
