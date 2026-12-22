@@ -124,4 +124,22 @@ describe('agent financial query', () => {
     expect(chat.messages.value[0]?.tools[0]?.state).toBe('unavailable')
     expect(chat.messages.value[0]?.answer).toContain('주문을 실행하지 않았어요')
   })
+  it('routes authenticated questions to Spring and opens a draft form without submitting', async () => {
+    const ask = vi.fn(async () => ({
+      symbol: '005930',
+      intent: 'ORDER_DRAFT',
+      answer: '주문 조건을 확인해 주세요.',
+    }))
+    const chat = createConversation(() => ask)
+    await chat.send('삼성전자 매수 초안')
+    expect(ask).toHaveBeenCalledWith(
+      '삼성전자 매수 초안',
+      expect.any(AbortSignal),
+    )
+    expect(chat.messages.value[0]?.link?.to).toBe('/order/005930?side=buy')
+    expect(getQuote).not.toHaveBeenCalled()
+    await chat.send('삼성전자 공시')
+    expect(ask).toHaveBeenCalledTimes(1)
+    expect(chat.messages.value[1]?.link?.to).toContain('/news')
+  })
 })
