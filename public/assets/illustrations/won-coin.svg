@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="edge" x2="0" y2="1">
+      <stop stop-color="#ffb12e"/>
+      <stop offset=".36" stop-color="#ffdf68"/>
+      <stop offset=".56" stop-color="#f39a11"/>
+      <stop offset=".84" stop-color="#cd6909"/>
+      <stop offset="1" stop-color="#ffa52c"/>
+    </linearGradient>
+    <linearGradient id="rim" x2=".6" y2="1">
+      <stop stop-color="#fffbd0"/>
+      <stop offset=".55" stop-color="#ffdf55"/>
+      <stop offset="1" stop-color="#ffb321"/>
+    </linearGradient>
+    <linearGradient id="face" x1=".2" y1="0" x2=".7" y2="1">
+      <stop stop-color="#ffb116"/>
+      <stop offset=".38" stop-color="#ffd342"/>
+      <stop offset="1" stop-color="#ff9710"/>
+    </linearGradient>
+    <path id="won" d="M17 24l6 17 6-17 6 17 6-17M16 31h26"/>
+  </defs>
+  <g transform="rotate(-14 32 32)">
+    <rect x="5" y="5" width="55" height="55" rx="26" fill="url(#edge)"/>
+    <ellipse cx="29" cy="31" rx="25" ry="28" fill="url(#rim)"/>
+    <ellipse cx="29" cy="31" rx="21" ry="23.5" fill="url(#face)" stroke="#ffed88"/>
+    <path d="M9 30C10 9 31 1 44 16" fill="none" stroke="#e88b12" stroke-width="2" stroke-linecap="round"/>
+    <g fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+      <use href="#won" y="2" stroke="#d97a0b"/>
+      <use href="#won" stroke="#fffbea"/>
+    </g>
+  </g>
+</svg>

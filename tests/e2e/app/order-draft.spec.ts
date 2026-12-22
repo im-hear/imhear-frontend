@@ -98,6 +98,18 @@ async function openOrder(
           orderKey: null,
         },
       })
+    if (operation === 'GET /api/v1/notifications')
+      return route.fulfill({
+        json: {
+          items: [],
+          rules: [],
+          unreadCount: 0,
+          watched: [],
+          tradeAlerts: false,
+          newsAlerts: false,
+          disclosureAlerts: false,
+        },
+      })
     if (operation === 'GET /api/v1/auth/csrf')
       return route.fulfill({
         json: { headerName: 'X-CSRF-TOKEN', token: 'test-csrf' },
@@ -461,6 +473,11 @@ async function prepareSubmission(
   await create.click()
   const submit = page.getByRole('button', { name: '패스키로 모의주문 제출' })
   await expect(submit).toBeDisabled()
+  await expect(submit.locator('.three-d--passkey')).toHaveAttribute(
+    'aria-hidden',
+    'true',
+  )
+  await expect(page.locator('#send-warning .three-d--passkey')).toBeVisible()
   await page.getByRole('checkbox', { name: '주문 조건을 확인했어요' }).check()
   await expect(submit).toBeEnabled()
   expect(writes).toEqual([])
@@ -724,6 +741,18 @@ async function historyFixture(page: Page, invested = true) {
     const req = route.request(),
       path = new URL(req.url()).pathname
     const operation = req.method() + ' ' + path
+    if (operation === 'GET /api/v1/notifications')
+      return route.fulfill({
+        json: {
+          items: [],
+          rules: [],
+          unreadCount: 0,
+          watched: [],
+          tradeAlerts: false,
+          newsAlerts: false,
+          disclosureAlerts: false,
+        },
+      })
     if (operation === 'GET /api/v1/auth/csrf')
       return route.fulfill({
         json: { headerName: 'X-CSRF-TOKEN', token: 'test-csrf' },
@@ -777,10 +806,8 @@ test('history shows quantities, distinguishes missing quantity and filters parti
   await expect(holding).toBeHidden()
   await investment.click()
   await expect(holding).toBeVisible()
-  const toggle = summary.getByRole('button', { name: /주문내역/ })
-  await toggle.click()
-  await expect(panel.getByRole('listitem').first()).toBeHidden()
-  await toggle.click()
+  await expect(summary.getByRole('heading', { name: '주문내역' })).toBeVisible()
+  await expect(summary.getByRole('button', { name: /주문내역/ })).toHaveCount(0)
   const rows = panel.getByRole('listitem')
   await expect(rows.first()).toBeVisible()
   await expect(rows).toHaveCount(4)

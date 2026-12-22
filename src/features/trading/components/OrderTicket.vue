@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import RefreshIcon from '@/components/ui/RefreshIcon.vue'
 import GuideNote from '@/components/ui/GuideNote.vue'
 import { findStock } from '@/features/stock/utils/stockCatalog'
 import { speak, stopAudio } from '@/features/accessibility/stores/audio'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { formatDecimal as number } from '@/features/portfolio/utils/formatDecimal'
 import AppIcon from '@/components/ui/AppIcon.vue'
+import ThreeDIcon from '@/components/common/ThreeDIcon.vue'
 import { useOrderDraft } from '../composables/useOrderDraft'
 import type { OrderDraft } from '../api/orders'
 const props = defineProps<{
@@ -306,7 +308,11 @@ function readOrder() {
       </button>
       <div aria-live="polite">
         <div v-if="capacity" class="limits">
-          <dl class="detail-list">
+          <dl
+            class="detail-list"
+            tabindex="0"
+            :data-narration="`${side === 'BUY' ? '매수 가능 금액' : '매도 가능 환산액'} ${number(capacity.availableAmount)}원, 가능 수량 ${number(capacity.availableQuantity)}주, 기준가 ${number(capacity.referencePrice)}원입니다.`"
+          >
             <div>
               <dt>
                 {{ side === 'BUY' ? '매수 가능 금액' : '매도 가능 환산액' }}
@@ -325,7 +331,7 @@ function readOrder() {
           <p class="fine-print">{{ time(capacity.fetchedAt) }} KST 조회</p>
         </div>
       </div>
-      <GuideNote icon="ShieldCheck" title="초안만 만들면 주문되지 않아요"
+      <GuideNote icon="passkey" title="초안만 만들면 주문되지 않아요"
         >초안은 현금이나 주식을 묶어 두지 않아요. 다음 화면에서 조건을 확인하고
         패스키로 인증하면 모의주문이 전송돼요.</GuideNote
       >
@@ -397,7 +403,7 @@ function readOrder() {
         <div class="approval">
           <GuideNote
             id="send-warning"
-            icon="ShieldCheck"
+            icon="passkey"
             title="패스키 인증 즉시 전송"
           >
             키움 모의투자에
@@ -424,7 +430,7 @@ function readOrder() {
             :disabled="busy || approving || !confirmed"
             @click="submit"
           >
-            <AppIcon name="ShieldCheck" :size="26" />패스키로 모의주문 제출
+            <ThreeDIcon kind="passkey" :size="30" />패스키로 모의주문 제출
           </button>
         </div>
       </template>
@@ -436,11 +442,11 @@ function readOrder() {
       </p>
       <button
         v-if="!expired"
-        class="button button-secondary"
+        class="refresh-action"
         :disabled="busy || approving"
         @click="recheckDraft"
       >
-        <AppIcon name="RefreshCw" />초안 다시 확인
+        <RefreshIcon :spinning="busy" />초안 다시 확인
       </button>
       <button
         class="button button-secondary"
@@ -450,7 +456,9 @@ function readOrder() {
         <AppIcon name="SlidersHorizontal" />조건 수정하기
       </button>
     </template>
-    <p v-if="busy" role="status">서버에서 확인하고 있어요.</p>
+    <p v-if="busy" class="loading-status" role="status">
+      서버에서 확인하고 있어요.
+    </p>
     <p v-if="error" class="error-text" role="alert">{{ error }}</p>
   </section>
 </template>

@@ -10,14 +10,30 @@ export function useFocusNarration(
   function focus(event: Event) {
     if (!(event.target instanceof HTMLElement)) return
     const node = event.target
-    if (!node.matches(spokenTargets)) return
+    const summary = node.getAttribute('data-narration')
+    if (
+      summary === null &&
+      !node.matches(spokenTargets) &&
+      !node.matches('dialog[open][data-voice-panel]')
+    )
+      return
+    if (summary !== null && node.closest('[data-read-exclude]')) return
     if (!focusEnabled()) return
     const dialog = node.closest('dialog[open]')
-    if (
+    if (dialog?.hasAttribute('data-voice-panel')) {
+      if (document.querySelectorAll('dialog[open]').length !== 1) return
+    } else if (
       dialog &&
       dialog.getAttribute('aria-labelledby') !== 'accessibility-help-title'
     )
       return
+    if (summary !== null) {
+      const text =
+        summary.trim() ||
+        (node.querySelector('[data-read-exclude]') ? '' : node.innerText)
+      if (text.trim()) announce(text.trim().replace(/\s+/g, ' '), node)
+      return
+    }
     const labelled = (node.getAttribute('aria-labelledby') ?? '')
       .split(' ')
       .map((id) => document.getElementById(id)?.textContent ?? '')

@@ -5,8 +5,55 @@ import {
   type DocumentItem,
   type DocumentKind,
 } from '@/features/news/api/documents.api'
+import { companyHeadlines } from '../utils/companyHeadlines'
 
-export function useDocuments(symbol: Ref<string>, kind: Ref<DocumentKind>) {
+function published(item: DocumentItem) {
+  return Date.parse(
+    item.kind === 'news' ? item.publishedAt : item.publishedDate,
+  )
+}
+
+async function latestDocuments(
+  kind: DocumentKind,
+  symbols: string[],
+  signal: AbortSignal,
+) {
+  const pages = await Promise.allSettled(
+    symbols.map(async (symbol) => {
+      const { items } = await getDocuments(
+        kind,
+        symbol,
+        null,
+        signal,
+        kind === 'news' ? 100 : 3,
+      )
+      return kind === 'news' ? companyHeadlines(items, symbol) : items
+    }),
+  )
+  const failed = pages.filter((page) => page.status === 'rejected')
+  if (failed.length && failed.length === pages.length) throw failed[0]!.reason
+  const seen = new Set<string>()
+  const items = pages
+    .flatMap((page) => (page.status === 'fulfilled' ? page.value : []))
+    .sort(
+      (a, b) =>
+        published(b) - published(a) ||
+        Date.parse(b.collectedAt) - Date.parse(a.collectedAt),
+    )
+    .filter((item) => {
+      const key = item.kind === 'news' ? item.originalUrl : item.receiptNo
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+  return { items, partial: failed.length > 0 }
+}
+
+export function useDocuments(
+  symbol: Ref<string | string[]>,
+  kind: Ref<DocumentKind>,
+  limit: 3 | 20 | 100 = 20,
+) {
   const items = shallowRef<DocumentItem[]>([]),
     error = ref(''),
     loading = ref(false),
@@ -73,7 +120,21 @@ export function useDocuments(symbol: Ref<string>, kind: Ref<DocumentKind>) {
       error.value = '조회 시간이 초과됐어요. 다시 시도해주세요.'
     }, 10000)
     try {
-      const result = await getDocuments(type, code, cursor, request.signal)
+      if (Array.isArray(code)) {
+        const result = await latestDocuments(type, code, request.signal)
+        if (!active()) return
+        items.value = result.items
+        if (result.partial)
+          error.value = '일부 종목의 소식을 불러오지 못했어요.'
+        return
+      }
+      const result = await getDocuments(
+        type,
+        code,
+        cursor,
+        request.signal,
+        limit,
+      )
       if (!active()) return
       if (
         result.nextCursor &&

@@ -26,6 +26,12 @@ test('news shows source passage, safe original links, and date-only disclosures'
     r.fulfill({ json: documentPage([disclosureFixture()]) }),
   )
   await page.goto('/news?symbol=005930&type=news')
+  const input = page.getByRole('searchbox', {
+    name: '회사명 또는 종목 코드',
+    exact: true,
+  })
+  await expect(input).toHaveValue('')
+  await expect(input).not.toHaveAttribute('placeholder')
   const story = page.getByRole('link', { name: /반도체 업황/ })
   await expect(story).toBeVisible({ timeout: 3000 })
   await expect(story).toHaveAttribute('href', 'https://example.test/news/a')
@@ -113,7 +119,7 @@ test('changing a symbol clears stale articles and preserves keyboard form action
   await page.goBack()
   await expect(
     page.getByRole('searchbox', { name: '회사명 또는 종목 코드', exact: true }),
-  ).toHaveValue('005930')
+  ).toHaveValue('')
 })
 for (const mode of ['large', 'voice'])
   for (const theme of ['default', 'light', 'dark']) {
@@ -173,7 +179,8 @@ test('tab and same-symbol Enter lookup keep focus and perform a new request', as
     name: '회사명 또는 종목 코드',
     exact: true,
   })
-  await input.focus()
+  await expect(input).toHaveValue('')
+  await input.fill('005930')
   await input.press('Enter')
   await expect.poll(() => calls).toBe(2)
   await expect(input).toBeFocused()
@@ -217,4 +224,83 @@ test('pagination keeps the same focused action through failure, retry and comple
   await expect(top).toBeFocused()
   await top.press('Enter')
   await expect(page.locator('.document-list a').first()).toBeFocused()
+})
+
+test('home shows matched headlines, preserves symbol across links and separates provider errors', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 850 })
+  await page.route('**/api/v1/news?**', (route) => {
+    const url = new URL(route.request().url())
+    const symbol = url.searchParams.get('symbol')!
+    const article = {
+      ...newsFixture('a', symbol),
+      title:
+        symbol === '005930' ? '삼성전자 실적 발표' : 'SK 하이닉스 신규 투자',
+    }
+    const unrelated = {
+      ...newsFixture('b', symbol),
+      title: '해외 증시 동향',
+      summary: '삼성전자',
+    }
+    return route.fulfill({
+      json: documentPage([unrelated, article], null, symbol),
+    })
+  })
+  await page.route('**/api/v1/disclosures?**', (route) => {
+    const symbol = new URL(route.request().url()).searchParams.get('symbol')
+    return symbol === '005930'
+      ? route.fulfill({ status: 503, json: { code: 'DOCUMENTS_UNAVAILABLE' } })
+      : route.fulfill({
+          json: documentPage(
+            [{ ...disclosureFixture(), symbol, companyName: 'SK하이닉스' }],
+            null,
+            symbol!,
+          ),
+        })
+  })
+  await page.goto('/home')
+  const panel = page.locator('.news-panel')
+  await expect(
+    panel.getByText('삼성전자 실적 발표', { exact: false }),
+  ).toBeVisible()
+  await expect(panel).not.toContainText('해외 증시 동향')
+  await expect(panel.getByRole('status')).toContainText('불러오지 못했어요')
+  await panel.getByRole('button', { name: 'SK하이닉스', exact: true }).click()
+  await expect(panel).toContainText('SK 하이닉스 신규 투자')
+  await expect(panel).not.toContainText('삼성전자 실적 발표')
+  await expect(panel.getByRole('link', { name: /분기보고서/ })).toHaveAttribute(
+    'rel',
+    'noopener noreferrer',
+  )
+  await expect(
+    panel.getByRole('button', { name: 'SK하이닉스 뉴스 최신 제목 듣기' }),
+  ).toBeVisible()
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true)
+  await panel.getByRole('link', { name: '공시 더 보기' }).click()
+  await expect(page).toHaveURL(/news\?symbol=000660&type=disclosures$/)
+  await expect(page.locator('.document-feed')).toContainText('분기보고서')
+})
+
+test('retired story links lead to live company news and both document buttons use 3D icons', async ({
+  page,
+}) => {
+  await page.route('**/api/v1/news?**', (r) =>
+    r.fulfill({ json: documentPage([newsFixture()]) }),
+  )
+  await page.route('**/api/v1/disclosures?**', (r) =>
+    r.fulfill({ json: documentPage([disclosureFixture()]) }),
+  )
+  await page.goto('/news/retired')
+  await expect(page).toHaveURL(/\/news$/)
+  const tabs = page.getByRole('group', { name: '자료 종류' })
+  await expect(tabs.getByRole('button')).toHaveCount(2)
+  await expect(tabs.locator('.three-d--news')).toBeVisible()
+  await expect(tabs.locator('.three-d--disclosure')).toBeVisible()
+  await tabs.getByRole('button', { name: '공시' }).click()
+  await expect(page.locator('.document-feed')).toContainText('분기보고서')
 })

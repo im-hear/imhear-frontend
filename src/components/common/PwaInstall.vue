@@ -1,10 +1,8 @@
 <script setup lang="ts">
-import GuideNote from '@/components/ui/GuideNote.vue'
 import { storeToRefs } from 'pinia'
 import { usePwaStore } from '@/stores/pwa'
 const pwa = usePwaStore()
-const { installed, canInstall, installing, offlineReady, message } =
-  storeToRefs(pwa)
+const { installed, canInstall, installing, message } = storeToRefs(pwa)
 </script>
 <template>
   <section class="panel" aria-labelledby="pwa-install-title">
@@ -34,10 +32,6 @@ const { installed, canInstall, installing, offlineReady, message } =
         </p>
       </div>
     </template>
-    <GuideNote title="인터넷 연결이 필요한 기능">
-      {{ offlineReady ? '오프라인 기본 화면이 준비됐어요. ' : '' }}시세·잔고
-      조회와 음성 인식에는 인터넷 연결이 필요해요.
-    </GuideNote>
     <p v-if="message" role="status">{{ message }}</p>
   </section>
 </template>

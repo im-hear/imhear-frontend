@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onBeforeUnmount, ref } from 'vue'
 import GuideNote from '@/components/ui/GuideNote.vue'
+import ThreeDIcon from '@/components/common/ThreeDIcon.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import RecoveryCodes from '@/features/auth/components/RecoveryCodes.vue'
 import AuthNotice from '@/features/auth/components/AuthNotice.vue'
@@ -98,24 +99,39 @@ async function regenerate() {
       :message="error"
     />
     <RecoveryCodes v-if="codes.length" :codes="codes" @done="codes = []" />
-    <p v-else-if="loading" role="status">로그인 정보를 확인하고 있어요.</p>
+    <p v-else-if="loading" class="loading-status" role="status">
+      로그인 정보를 확인하고 있어요.
+    </p>
     <template v-else-if="auth.state.status === 'authenticated'">
       <section
         v-if="auth.state.security"
         class="auth-security-card"
         aria-labelledby="device-auth-title"
+        tabindex="0"
+        :data-narration="
+          auth.state.security.passkeyRegistered
+            ? '간편인증 등록 완료. 기기에서 지원하는 얼굴, 지문, PIN, 패턴으로 인증할 수 있어요.'
+            : '간편인증 미등록. 계좌와 주문을 이용하기 전에 등록하세요.'
+        "
       >
         <div class="section-heading">
-          <h2 id="device-auth-title">간편인증</h2>
+          <h2 id="device-auth-title">
+            <ThreeDIcon
+              v-if="auth.state.security.passkeyRegistered"
+              kind="passkey"
+              :size="32"
+            />
+            간편인증
+          </h2>
           <span class="badge">{{
-            auth.state.security.passkeyRegistered ? '등록됨' : '선택 설정'
+            auth.state.security.passkeyRegistered ? '등록 완료' : '미등록'
           }}</span>
         </div>
         <p>기기에서 지원하는 얼굴·지문·PIN·패턴으로 인증해요.</p>
         <AuthNotice
           v-if="auth.state.security.passkeyRegistered"
           kind="success"
-          message="간편인증을 사용할 준비가 됐어요."
+          message="이 계정에 간편인증이 등록됐어요."
         />
         <form v-else novalidate :aria-busy="busy" @submit.prevent="enroll">
           <p id="security-hint">
@@ -136,8 +152,8 @@ async function regenerate() {
             class="button button-primary full-width"
             :disabled="busy"
           >
-            {{ busy ? '기기 인증을 기다리고 있어요' : '간편인증 등록'
-            }}<AppIcon name="ShieldCheck" />
+            <ThreeDIcon kind="passkey" :size="30" />
+            {{ busy ? '기기 인증을 기다리고 있어요' : '간편인증 등록' }}
           </button>
         </form>
       </section>
@@ -148,9 +164,9 @@ async function regenerate() {
         v-if="auth.state.security?.passkeyRegistered"
         class="auth-security-card"
       >
-        <details>
-          <summary>기기를 잃었을 때 대비하기 <span>(선택)</span></summary>
-          <p>
+        <div class="recovery-info">
+          <h2>기기를 잃었을 때 대비하기 <span>(선택)</span></h2>
+          <p tabindex="0" data-narration>
             복구 코드는 기기 분실 때 간편인증을 다시 등록하는 예비 수단이에요.
             일반 로그인에는 필요 없어요.
           </p>
@@ -166,9 +182,9 @@ async function regenerate() {
             aria-describedby="regenerate-warning"
             @click="regenerate"
           >
-            복구 코드 새로 발급
+            <ThreeDIcon kind="passkey" :size="28" />복구 코드 새로 발급
           </button>
-        </details>
+        </div>
       </section>
       <RouterLink to="/recover" class="setting-link"
         >비밀번호 변경<AppIcon name="ChevronRight" :size="20"
@@ -186,14 +202,16 @@ async function regenerate() {
   </div>
 </template>
 <style scoped>
-.auth-security-card summary {
-  cursor: pointer;
-  min-height: 48px;
-  padding: 12px 0;
+#device-auth-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.recovery-info h2 {
   font-weight: 700;
   font-size: 1.125rem;
 }
-.auth-security-card details > * + * {
+.recovery-info > * + * {
   margin-top: 16px;
 }
 </style>

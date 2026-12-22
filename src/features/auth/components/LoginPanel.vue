@@ -14,6 +14,7 @@ const auth = useAuthSession(),
   email = ref(''),
   password = ref(''),
   busy = ref(false),
+  usingPasskey = ref(false),
   error = ref(''),
   missing = ref(false),
   emailField = ref<HTMLInputElement>()
@@ -36,6 +37,7 @@ async function login(device = false) {
     )?.focus()
     return
   }
+  usingPasskey.value = device
   busy.value = true
   try {
     if (device) await auth.login()
@@ -56,7 +58,7 @@ async function login(device = false) {
     <div class="page-heading login-heading">
       <div>
         <h1>로그인</h1>
-        <p>패스키가 없으면 이메일과 비밀번호로 로그인하세요.</p>
+        <p>다시 만나서 반가워요</p>
       </div>
       <ThreeDIcon kind="chart" :size="112" />
     </div>
@@ -71,21 +73,27 @@ async function login(device = false) {
       class="button button-primary full-width"
       :disabled="busy"
       type="button"
+      :aria-busy="busy && usingPasskey"
       aria-describedby="passkey-hint"
       @click="login(true)"
     >
-      <AppIcon name="ShieldCheck" />패스키로 로그인
+      <span v-if="busy && usingPasskey" class="loading-status"
+        >패스키 확인 중</span
+      >
+      <template v-else
+        ><ThreeDIcon kind="passkey" :size="32" />패스키로 로그인</template
+      >
     </button>
     <p id="passkey-hint" class="auth-device-hint">
-      등록한 기기의 얼굴·지문·PIN·패턴으로 인증해요.
+      얼굴·지문 또는 기기 잠금으로 인증해요.
     </p>
     <form
       aria-labelledby="login-by-email"
       novalidate
-      :aria-busy="busy"
+      :aria-busy="busy && !usingPasskey"
       @submit.prevent="login()"
     >
-      <h2 id="login-by-email"><AppIcon name="Mail" />이메일로 로그인</h2>
+      <h2 id="login-by-email">이메일로 로그인</h2>
       <label for="login-email" class="form-field"
         ><span>이메일</span
         ><input
@@ -111,48 +119,113 @@ async function login(device = false) {
         :invalid="missing && !password"
         :described-by="missing && !password ? 'login-error' : undefined"
       />
-      <div class="auth-forgot">
-        <RouterLink to="/recover" class="text-button"
-          ><AppIcon name="CircleHelp" />비밀번호 찾기</RouterLink
-        >
-      </div>
       <button
         class="button button-secondary full-width"
         :disabled="busy"
         type="submit"
       >
-        {{ busy ? '로그인하고 있어요' : '로그인'
+        {{ busy && !usingPasskey ? '로그인하고 있어요' : '로그인'
         }}<AppIcon name="ArrowRight" :size="20" />
       </button>
     </form>
-    <RouterLink to="/recover/passkey" class="text-button full-width"
-      ><AppIcon name="ShieldCheck" />복구 코드로 패스키 재설정</RouterLink
-    >
-    <RouterLink to="/signup" class="text-button full-width"
-      ><AppIcon name="Mail" />이메일로 회원가입</RouterLink
-    >
+    <div class="login-links">
+      <RouterLink to="/recover">비밀번호 찾기</RouterLink>
+      <RouterLink to="/signup">이메일로 회원가입</RouterLink>
+    </div>
   </div>
 </template>
 <style scoped>
-.auth-device-hint {
-  color: var(--ink);
-  font-size: 1.125rem;
-  line-height: 1.6;
+.auth-portal {
+  container-type: inline-size;
+  background:
+    radial-gradient(ellipse 70% 200px at 95% 0%, var(--blue-soft), transparent),
+    var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 26px;
+  padding: 14px clamp(14px, 4vw, 30px) 10px;
+  box-shadow: 0 12px 40px rgb(24 54 100 / 6%);
   overflow-wrap: anywhere;
+}
+.auth-portal .login-heading {
+  margin: 0 0 14px;
+}
+.login-heading p {
+  margin: 4px 0 0;
+  font-size: 1rem;
+  color: var(--muted);
+}
+.auth-device-hint {
+  margin: 12px auto 22px;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.5;
 }
 #login-by-email {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  margin: 1.5rem 0 0;
-  padding-top: 1.25rem;
-  border-top: 1px solid var(--control-line);
-  font-size: 1.25rem;
+  gap: 12px;
+  margin: 0 0 16px;
+  font-size: 1rem;
+  color: var(--muted);
 }
-.auth-forgot .text-button {
-  min-height: 48px;
+#login-by-email::before,
+#login-by-email::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
 }
-.auth-portal > .text-button {
-  margin-top: 12px;
+.auth-portal form > .button {
+  margin-top: 18px;
+}
+.login-links {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 12px 0 4px;
+}
+.login-links a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 4px clamp(10px, 4cqi, 20px);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-align: center;
+  word-break: keep-all;
+  text-decoration: none;
+}
+.login-links a + a {
+  position: relative;
+  color: var(--focus);
+}
+.login-links a + a::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  width: 1px;
+  height: 0.9em;
+  background: var(--control-line);
+  opacity: 0.45;
+}
+.login-links a:hover,
+.login-links a:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@container (width < 16rem) {
+  .login-links a {
+    padding-inline: 4px;
+  }
+}
+@container (width < 14rem) {
+  .login-links {
+    flex-direction: column;
+  }
+  .login-links a + a::before {
+    display: none;
+  }
 }
 </style>

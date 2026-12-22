@@ -97,13 +97,10 @@ test('new 3D assets load and agent naming stays consistent', async ({
     path: 'test-results/screenshots/profile-agent-home.png',
     fullPage: true,
   })
-  await page
-    .getByRole('link', { name: '투자 에이전트', exact: true })
-    .last()
-    .click()
-  await expect(page.getByRole('dialog')).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.getByRole('button', { name: '투자 에이전트', exact: true }).click()
+  await expect(
+    page.getByRole('dialog', { name: '투자 에이전트' }),
+  ).toBeVisible()
   await expect(page.locator('.chat-welcome .three-d--agent')).toBeVisible()
   await expect(
     page.getByRole('heading', { name: '투자 에이전트', exact: true }),

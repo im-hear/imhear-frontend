@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import RefreshIcon from '@/components/ui/RefreshIcon.vue'
 import { computed, toRef, ref, watch } from 'vue'
 import { useDocuments } from '@/features/news/composables/useDocuments'
 import type { DocumentKind } from '@/features/news/api/documents.api'
 import { findStock } from '@/features/stock/utils/stockCatalog'
+import DocumentReader from './DocumentReader.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 const props = defineProps<{ symbol: string; kind: DocumentKind }>()
 const {
@@ -97,18 +99,33 @@ const status = computed(() =>
   >
     <div class="section-heading document-heading">
       <h2>{{ company }} {{ typeLabel }}</h2>
+      <DocumentReader :items="items" :heading="company + ' ' + typeLabel" />
       <button
         type="button"
-        class="text-button"
+        class="refresh-action"
+        aria-label="새로고침"
+        title="새로고침"
         :aria-disabled="busy || !online"
         @click="!busy && online && refresh()"
       >
-        <AppIcon name="RefreshCw" />새로고침
+        <RefreshIcon :spinning="busy" />
       </button>
     </div>
-    <p class="section-caption document-status" role="status" aria-atomic="true">
-      <AppIcon :name="error || !online ? 'CircleAlert' : 'Newspaper'" />
+    <p
+      class="section-caption document-status"
+      :class="{ 'loading-status': online && busy }"
+      role="status"
+      aria-atomic="true"
+    >
+      <AppIcon
+        v-if="!online || !busy"
+        :name="error || !online ? 'CircleAlert' : 'Newspaper'"
+      />
       <span>{{ status }}</span>
+    </p>
+    <p v-if="kind === 'news' && items.length" class="section-caption">
+      네이버 검색 결과에는 기업명이 본문에만 나오거나 관련성이 낮은 기사도
+      포함될 수 있어요.
     </p>
     <ul v-if="items.length" class="document-list" :aria-busy="busy">
       <li v-for="item in items" :key="item.id" class="document-row">
@@ -139,7 +156,13 @@ const status = computed(() =>
             <span class="document-summary-label section-caption"
               >검색 설명</span
             >
-            <p class="document-summary">{{ item.summary }}</p>
+            <p
+              class="document-summary"
+              tabindex="0"
+              :data-narration="'검색 설명. ' + item.summary"
+            >
+              {{ item.summary }}
+            </p>
           </template>
           <span class="sr-only"
             >마지막 수집 {{ timestamp(item.collectedAt) }}</span

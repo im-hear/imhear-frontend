@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { toRef } from 'vue'
 import GuideNote from '@/components/ui/GuideNote.vue'
+import ThreeDIcon from '@/components/common/ThreeDIcon.vue'
 import RecoveryCodes from '@/features/auth/components/RecoveryCodes.vue'
 import AuthNotice from '@/features/auth/components/AuthNotice.vue'
 import PasswordField from '@/features/auth/components/PasswordField.vue'
@@ -358,7 +359,8 @@ const {
         >시작하기<AppIcon name="ArrowRight" :size="20"
       /></RouterLink>
       <RouterLink to="/security" class="button button-secondary full-width"
-        >간편인증 설정 <span>(선택)</span></RouterLink
+        ><ThreeDIcon kind="passkey" :size="28" />간편인증 설정
+        <span>(선택)</span></RouterLink
       >
       <button
         v-if="recoveryCodes.length"
@@ -402,6 +404,7 @@ const {
         :disabled="busy"
         type="submit"
       >
+        <ThreeDIcon kind="passkey" :size="30" />
         {{ busy ? '기기 인증을 기다리고 있어요' : '새 패스키 등록하기' }}
       </button>
       <details class="auth-policy">

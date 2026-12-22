@@ -1,3 +1,4 @@
+import type { MarketQuote } from '@/features/stock/api/market.api'
 import { isRestQuote, providerName } from '@/features/stock/api/market.api'
 import { ref } from 'vue'
 import { stocks } from '@/features/stock/utils/stockCatalog'
@@ -5,16 +6,30 @@ import { marketQuoteNarration } from '@/features/stock/utils/quote'
 import { getQuote, MarketApiError } from '@/features/stock/api/market.api'
 export type Tool = {
   title: string
-  state: 'running' | 'done' | 'unavailable' | 'stopped'
+  state: 'running' | 'done' | 'unavailable' | 'stopped' | 'linked' | 'clarify'
   detail: string
   sample: boolean
 }
 export type Message = {
+  symbol?: string
+  quote?: MarketQuote
+  orderSide?: 'buy' | 'sell'
   id: number
   question: string
   answer: string
   tools: Tool[]
   link?: { label: string; to: string }
+  disclosureLink?: { label: string; to: string }
+}
+
+// 카카오뱅크·삼성전자우처럼 다른 종목명의 일부인 경우는 제외한다.
+function mentionsCompany(question: string, name: string) {
+  const index = question.indexOf(name)
+  if (index < 0 || /[가-힣a-z]$/.test(question.slice(0, index))) return false
+  const rest = question.slice(index + name.length)
+  return /^(?:의|과|와|이랑|랑|에|은|는|을|를)?(?:뉴스|공시|관련|[^가-힣a-z]|$)/.test(
+    rest,
+  )
 }
 
 export function createConversation() {
@@ -41,11 +56,17 @@ export function createConversation() {
     const question = input.trim().slice(0, 2000)
     if (!question || pending.value) return
     const current = ++generation
+    const news = question.includes('뉴스')
+    const disclosures = question.includes('공시')
+    const document = news || disclosures
+    const normalized = question.toLowerCase()
     const candidates = new Set(
       [
         ...stocks
           .filter((item) =>
-            question.toLowerCase().includes(item.name.toLowerCase()),
+            document
+              ? mentionsCompany(normalized, item.name.toLowerCase())
+              : normalized.includes(item.name.toLowerCase()),
           )
           .map((item) => item.symbol),
         ...question.matchAll(/(?<!\d)\d{6}(?!\d)/g),
@@ -55,17 +76,17 @@ export function createConversation() {
     const name =
       stocks.find((item) => item.symbol === symbol)?.name ?? `종목 ${symbol}`
     const trade = /매수|매도|구매|주문/.test(question)
-    const document = /뉴스|공시/.test(question)
     messages.value.push({
       id: current,
+      symbol,
       question,
       answer: '',
       tools: [
         {
-          title: trade
-            ? '모의주문 초안 확인'
-            : document
-              ? '뉴스·공시 자료 확인'
+          title: document
+            ? '뉴스·공시 안내'
+            : trade
+              ? '모의주문 초안 확인'
               : '금융정보 · 현재가 조회',
           state: 'running',
           detail: '요청 내용을 확인하고 있어요.',
@@ -75,16 +96,8 @@ export function createConversation() {
     })
     const target = messages.value.at(-1)!
     const tool = target.tools[0]!
-    if (document) {
-      tool.state = 'unavailable'
-      tool.detail = '뉴스·공시 서버 연결 필요'
-      target.answer =
-        '아직 확인한 실제 뉴스·공시가 없어요. 출처가 없는 요약을 만들지 않아요. 교육용 투자 이야기를 먼저 살펴볼 수 있어요.'
-      target.link = { label: '투자 이야기 보기', to: '/news' }
-      return
-    }
     if (!symbol) {
-      tool.state = 'unavailable'
+      tool.state = document ? 'clarify' : 'unavailable'
       tool.detail = '조회할 종목 확인 필요'
       target.answer =
         candidates.size > 1
@@ -92,14 +105,30 @@ export function createConversation() {
           : '어떤 종목이 궁금한가요? 삼성전자처럼 종목 이름이나 6자리 코드를 입력해주세요.'
       return
     }
+    if (document) {
+      const kind = news && disclosures ? '뉴스와 공시' : news ? '뉴스' : '공시'
+      tool.state = 'linked'
+      tool.detail = `${name} · ${symbol}`
+      target.answer = `${name}의 ${kind} 목록에서 원문과 출처를 확인해 보세요.`
+      const disclosureLink = {
+        label: `${name} 공시 보기`,
+        to: `/news?symbol=${symbol}&type=disclosures`,
+      }
+      target.link = news
+        ? { label: `${name} 뉴스 보기`, to: `/news?symbol=${symbol}&type=news` }
+        : disclosureLink
+      if (news && disclosures) target.disclosureLink = disclosureLink
+      return
+    }
     target.link = { label: `${name} 상세 보기`, to: `/stocks/${symbol}` }
     if (trade) {
+      target.orderSide = /매도/.test(question) ? 'sell' : 'buy'
       tool.state = 'unavailable'
       tool.detail = '주문 실행 없음 · 패스키 승인 필요'
       target.answer = `${name} 주문을 실행하지 않았어요. 초안 화면에서 모의계좌의 주문 가능 금액과 수량을 직접 확인해 주세요.`
       target.link = {
         label: '주문 초안 살펴보기',
-        to: `/order/${symbol}?side=${/매도/.test(question) ? 'sell' : 'buy'}`,
+        to: `/order/${symbol}?side=${target.orderSide}`,
       }
       return
     }
@@ -112,6 +141,7 @@ export function createConversation() {
     try {
       const quote = await getQuote(symbol, signal)
       if (current !== generation) return
+      target.quote = quote
       tool.state = 'done'
       tool.sample = quote.sample
       tool.detail = `${symbol} · ${`${providerName(quote.source)} ${isRestQuote(quote) ? 'REST' : '체결'}`} · ${quote.dataset}`

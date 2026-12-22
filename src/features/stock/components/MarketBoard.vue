@@ -4,7 +4,8 @@ import { Heart } from '@lucide/vue'
 import { stocks } from '../utils/stockCatalog'
 import { useWatchlistStore } from '@/features/watchlist/stores/watchlist'
 import { formatWon } from '@/utils/format'
-import { percent, stamp, type RankingRow } from '../api/board'
+import { percent, stamp, spokenRate, type RankingRow } from '../api/board'
+import { speechDateTime } from '@/utils/spoken'
 import StockLogo from './StockLogo.vue'
 
 const props = defineProps<{
@@ -60,6 +61,38 @@ function compact(value: bigint) {
   }
   return formatWon(String(value))
 }
+const quoteLabels = {
+  fresh: '최신 시세',
+  stale: '시세 지연',
+  future: '미래 시각',
+  unknown: '상태 미확인',
+}
+function quoteLabel(row: RankingRow) {
+  return props.failed ? '마지막 조회 값' : quoteLabels[row.status]
+}
+function rowNarration(
+  name: string,
+  row: RankingRow | undefined,
+  index: number,
+) {
+  if (!row) return name + (props.failed ? ' 시세 조회 실패' : ' 시세 조회 중')
+  const { day, time } = speechDateTime(row.asOf)
+  const metricText =
+    sort.value === '거래량'
+      ? '거래량 ' + row.volume + '주'
+      : '거래대금 ' + compact(row.turnover)
+  return [
+    props.favorites ? name : `${sort.value} ${index + 1}위 ${name}`,
+    props.failed ? '갱신 실패, 마지막 조회 값' : quoteLabel(row),
+    formatWon(row.price),
+    spokenRate(row.rate),
+    `${day} ${time} 기준`,
+    props.favorites ? '' : metricText + ', 시가총액 ' + compact(row.marketCap),
+    '종목 상세 보기',
+  ]
+    .filter(Boolean)
+    .join('. ')
+}
 const times = computed(() => [
   ...new Set(
     items.value.flatMap(({ row }) =>
@@ -102,11 +135,11 @@ const times = computed(() => [
       <p v-if="failed" class="meta" role="status">
         {{ rows ? '갱신 실패 · 마지막 조회 값' : '시세를 확인하지 못했어요.' }}
       </p>
-      <p v-else-if="!rows" class="meta">시세 조회 중…</p>
+      <p v-else-if="!rows" role="status" class="meta loading-status">
+        시세 조회 중…
+      </p>
       <p v-if="rows" class="meta">
-        <template v-if="!favorites"
-          >국내 {{ items.length }}종목 · 5초마다 조회 · </template
-        >{{ times.length === 1 ? times[0] + ' 기준' : '종목별 기준 시각' }} ·
+        {{ times.length === 1 ? times[0] + ' 기준' : '종목별 기준 시각' }} ·
         네이버 증권
       </p>
       <div v-if="!favorites" class="cols labels" aria-hidden="true">
@@ -134,18 +167,35 @@ const times = computed(() => [
               aria-hidden="true"
             />
           </button>
-          <RouterLink :to="'/stocks/' + stock.symbol" class="cols">
+          <RouterLink
+            :to="'/stocks/' + stock.symbol"
+            class="cols"
+            :data-narration="rowNarration(stock.name, row, index)"
+          >
             <span class="company">
               <span v-if="!favorites && row" class="rank"
                 >{{ index + 1 }}<span class="sr-only">위</span></span
               >
               <StockLogo :stock="stock" :size="30" />
-              <span
-                >{{ stock.name
-                }}<small v-if="row && times.length > 1">{{
-                  stamp(Date.parse(row.asOf))
-                }}</small></span
-              >
+              <span>
+                {{ stock.name }}
+                <small
+                  v-if="row"
+                  class="quote-state"
+                  :class="{
+                    warning:
+                      !failed &&
+                      (row.status === 'stale' || row.status === 'future'),
+                  }"
+                  >{{ quoteLabel(row) }}</small
+                >
+                <small v-if="row && times.length > 1"
+                  >{{ stamp(Date.parse(row.asOf)) }} 기준</small
+                >
+                <span v-else-if="row" class="sr-only"
+                  >{{ stamp(Date.parse(row.asOf)) }} 기준</span
+                >
+              </span>
             </span>
             <strong
               ><span class="sr-only">현재가 </span
@@ -232,6 +282,20 @@ small {
 }
 small {
   display: block;
+}
+.quote-state {
+  margin-top: 2px;
+  font-weight: 500;
+  word-break: keep-all;
+}
+.quote-state.warning {
+  color: var(--ink);
+  background: var(--soft);
+  width: fit-content;
+  border: 1px solid var(--line);
+  padding: 0 5px;
+  border-radius: 5px;
+  font-weight: 700;
 }
 ol {
   padding: 0;

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RefreshIcon from '@/components/ui/RefreshIcon.vue'
 import GuideNote from '@/components/ui/GuideNote.vue'
 
 import { computed, ref, watch, onBeforeUnmount } from 'vue'
@@ -33,6 +34,7 @@ import {
 } from '@/features/stock/utils/quote'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import PriceChart from '@/features/stock/components/PriceChart.vue'
+import DocumentTabs from '@/features/news/components/DocumentTabs.vue'
 import DocumentFeed from '@/features/news/components/DocumentFeed.vue'
 import type { DocumentKind } from '@/features/news/api/documents.api'
 const { preferences, updatePreferences } = usePreferencesStore()
@@ -226,7 +228,15 @@ function refreshQuote() {
         </button>
       </div>
       <template v-if="quote">
-        <p class="stock-price numeric">{{ formatWon(quote.price) }}</p>
+        <p
+          class="stock-price numeric"
+          tabindex="0"
+          :data-narration="
+            compactMarketQuoteNarration(quote, stock.name, error)
+          "
+        >
+          {{ formatWon(quote.price) }}
+        </p>
         <template v-if="change?.direction">
           <p
             class="stock-change numeric"
@@ -261,7 +271,7 @@ function refreshQuote() {
           {{ formatTime(quote.asOf ?? quote.receivedAt) }}
         </p>
       </template>
-      <p v-else class="quote-loading">
+      <p v-else class="quote-loading" :class="{ 'loading-status': loading }">
         {{
           loading ? '시세를 확인하고 있어요…' : '확인할 수 있는 시세가 없어요'
         }}
@@ -282,11 +292,11 @@ function refreshQuote() {
           <AppIcon name="Square" />소리 중지
         </button>
         <button
-          class="button button-secondary"
+          class="refresh-action"
           :disabled="refreshing"
           @click="refreshQuote"
         >
-          <AppIcon name="RefreshCw" />{{
+          <RefreshIcon :spinning="refreshing" />{{
             refreshing ? '확인 중' : '시세 다시 확인'
           }}
         </button>
@@ -297,7 +307,7 @@ function refreshQuote() {
       class="status-notice"
       aria-label="시세 연결 상태"
     >
-      <AppIcon name="RefreshCw" />
+      <RefreshIcon />
       <div>
         <p role="status" data-testid="quote-connection">
           {{ connectionLabel }}
@@ -308,10 +318,10 @@ function refreshQuote() {
         </p>
         <button
           v-if="connection === 'failed'"
-          class="text-button"
+          class="refresh-action"
           @click="retryStream"
         >
-          <AppIcon name="RefreshCw" />실시간 다시 연결
+          <RefreshIcon />실시간 다시 연결
         </button>
       </div>
     </section>
@@ -383,7 +393,16 @@ function refreshQuote() {
               : '마지막 시세 기준 최근 24시간 · 1분 간격'
           }}
           · 수집된 구간만 표시해요.
-          <span v-if="chart?.source.endsWith('-rest-minute')"
+          <span
+            v-if="
+              chart?.source === 'kiwoom-ticks' &&
+              chart.bars.some(
+                (bar) => 'source' in bar && bar.source === 'kiwoom-rest-minute',
+              )
+            "
+            >누락된 구간은 키움에서 조회한 1분봉으로 채웠어요.</span
+          >
+          <span v-else-if="chart?.source.endsWith('-rest-minute')"
             >분봉과 현재가의 기준 시각이 다를 수 있어요.</span
           >
         </GuideNote>
@@ -433,8 +452,12 @@ function refreshQuote() {
           :interval-minutes="chart.intervalMinutes"
         />
         <div v-else class="empty-state" role="status">
-          <AppIcon name="ChartNoAxesCombined" :size="42" />
-          <h2>
+          <AppIcon
+            v-if="!chartLoading && !loading"
+            name="ChartNoAxesCombined"
+            :size="42"
+          />
+          <h2 :class="{ 'loading-status': chartLoading || loading }">
             {{
               chartLoading || loading
                 ? '차트를 준비하고 있어요'
@@ -453,15 +476,20 @@ function refreshQuote() {
           </p>
           <button
             v-if="chartError || (!quote && !loading)"
-            class="text-button"
+            class="refresh-action"
             :disabled="refreshing && !quote"
             @click="retryChart"
           >
-            <AppIcon name="RefreshCw" />차트 다시 확인
+            <RefreshIcon :spinning="refreshing" />차트 다시 확인
           </button>
         </div>
       </template>
-      <dl v-else-if="tab === '종목 정보'" class="detail-list">
+      <dl
+        v-else-if="tab === '종목 정보'"
+        class="detail-list"
+        tabindex="0"
+        data-narration
+      >
         <div>
           <dt>종목 코드</dt>
           <dd>{{ symbol }}</dd>
@@ -498,20 +526,7 @@ function refreshQuote() {
         </div>
       </dl>
       <div v-else>
-        <div class="filter-tabs" role="group" aria-label="자료 종류">
-          <button
-            :aria-pressed="documentKind === 'news'"
-            @click="documentKind = 'news'"
-          >
-            뉴스
-          </button>
-          <button
-            :aria-pressed="documentKind === 'disclosures'"
-            @click="documentKind = 'disclosures'"
-          >
-            공시
-          </button>
-        </div>
+        <DocumentTabs :kind="documentKind" @select="documentKind = $event" />
         <DocumentFeed :symbol="symbol" :kind="documentKind" />
       </div>
     </section>

@@ -43,3 +43,31 @@ test('financial tool renders the API result and its source without a sample badg
     '실제 서버 호출 없음',
   )
 })
+
+test('company suggestions, follow-up messages and draft review stay in the current chat', async ({
+  page,
+}) => {
+  await page.goto('/agent')
+  await page.getByLabel('추천 질문 종목').selectOption({ label: 'NAVER' })
+  await page.getByRole('button', { name: 'NAVER 뉴스 살펴보기' }).click()
+  await expect(
+    page.getByRole('link', { name: 'NAVER 뉴스 보기' }),
+  ).toHaveAttribute('href', '/news?symbol=035420&type=news')
+  const input = page.getByRole('textbox', {
+    name: '투자 에이전트에게 질문하기',
+  })
+  await input.fill('NAVER 공시')
+  await input.press('Enter')
+  await expect(
+    page.getByRole('link', { name: 'NAVER 공시 보기' }),
+  ).toHaveAttribute('href', '/news?symbol=035420&type=disclosures')
+  await input.fill('NAVER 모의 매수하기')
+  await input.press('Enter')
+  await expect(page.locator('.chat-turn')).toHaveCount(3)
+  await expect(
+    page.getByRole('link', { name: '주문 초안 살펴보기' }),
+  ).toHaveAttribute('href', '/order/035420?side=buy')
+  await page.getByRole('button', { name: '새 대화' }).click()
+  await expect(page.locator('.chat-turn')).toHaveCount(0)
+  await expect(input).toBeFocused()
+})

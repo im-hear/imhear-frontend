@@ -12,6 +12,24 @@ const tokens = {
   member,
 }
 test.beforeEach(async ({ page }) => {
+  // The session uses a synthetic access token, including for the header inbox.
+  await page.route('**/api/v1/notifications', (route) => {
+    expect(route.request().method()).toBe('GET')
+    expect(route.request().headers().authorization).toBe(
+      'Bearer ' + tokens.accessToken,
+    )
+    return route.fulfill({
+      json: {
+        items: [],
+        rules: [],
+        unreadCount: 0,
+        watched: [],
+        tradeAlerts: false,
+        newsAlerts: false,
+        disclosureAlerts: false,
+      },
+    })
+  })
   await page.route('**/api/v1/auth/csrf', (r) =>
     r.fulfill({ json: { token: 'csrf-fixture', headerName: 'X-CSRF-TOKEN' } }),
   )

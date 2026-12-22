@@ -56,9 +56,7 @@ export const routes = [
   },
   {
     path: '/news/:id',
-    name: 'article',
-    component: () => import('@/views/NewsView.vue'),
-    meta: { title: '투자 이야기' },
+    redirect: '/news',
   },
   {
     path: '/notifications',
@@ -116,7 +114,7 @@ export const routes = [
     path: '/security',
     name: 'account-security',
     component: () => import('@/views/AccountSecurityView.vue'),
-    meta: { title: '로그인·복구 관리' },
+    meta: { title: '간편인증 등록' },
   },
   {
     path: '/agent',

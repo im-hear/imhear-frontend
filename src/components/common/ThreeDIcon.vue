@@ -5,6 +5,8 @@ withDefaults(
       | 'mic'
       | 'wallet'
       | 'news'
+      | 'disclosure'
+      | 'passkey'
       | 'shield'
       | 'agent'
       | 'profile'

@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { isRestQuote, providerName } from '@/features/stock/api/market.api'
 import { computed } from 'vue'
 import { useMarketQuotes } from '@/features/stock/composables/useMarketQuotes'
-import { marketQuoteNarration } from '@/features/stock/utils/quote'
+import {
+  marketQuoteNarration,
+  stockListNotice,
+} from '@/features/stock/utils/quote'
 import type { Stock } from '@/features/stock/types/stock.types'
-import { formatTime, formatWon } from '@/utils/format'
+import { formatWon } from '@/utils/format'
 import { usePreferencesStore } from '@/features/accessibility/stores/preferences'
 import { useWatchlistStore } from '@/features/watchlist/stores/watchlist'
 import { storeToRefs } from 'pinia'
@@ -22,19 +24,20 @@ const props = defineProps<{
 const { quotes } = useMarketQuotes(
   computed(() => props.items.map((item) => item.symbol)),
 )
+const notices = computed(() =>
+  Object.fromEntries(
+    props.items.map(({ symbol }) => {
+      const entry = quotes.value[symbol]
+      return [symbol, stockListNotice(entry?.quote ?? null, entry?.error)]
+    }),
+  ),
+)
 function narration(stock: Stock) {
   const entry = quotes.value[stock.symbol]
   return (
     marketQuoteNarration(entry?.quote ?? null, stock.name, entry?.error) +
     ' 종목 상세 보기'
   )
-}
-function sourceLabel(stock: Stock) {
-  const entry = quotes.value[stock.symbol],
-    quote = entry?.quote
-  if (!quote) return entry?.error ? '시세 확인 불가' : '시세 확인 중'
-  const stamp = quote.asOf ?? quote.receivedAt
-  return `${entry?.error ? '갱신 실패 · ' : ''}${quote.sample ? '예시 · ' : isRestQuote(quote) ? `${providerName(quote.source)} 조회 · ` : quote.status === 'stale' ? `${providerName(quote.source)} 지연 · ` : quote.status === 'future' ? `${providerName(quote.source)} 시각 확인 · ` : `${providerName(quote.source)} 체결 · `}${new Date(stamp).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: 'numeric', day: 'numeric' })} ${formatTime(stamp)}`
 }
 </script>
 <template>
@@ -62,13 +65,15 @@ function sourceLabel(stock: Stock) {
               : '—'
           }}</strong>
         </span>
-        <span class="stock-source"
-          >{{ sourceLabel(stock) }}
-          <span
-            v-if="quotes[stock.symbol]?.quote?.source.endsWith('-rest-price')"
-          >
-            · 체결 시각 미제공</span
-          >
+        <span
+          v-if="notices[stock.symbol]"
+          class="stock-source"
+          :class="{
+            'loading-status':
+              !quotes[stock.symbol]?.quote && !quotes[stock.symbol]?.error,
+          }"
+        >
+          {{ notices[stock.symbol] }}
         </span>
       </RouterLink>
       <button

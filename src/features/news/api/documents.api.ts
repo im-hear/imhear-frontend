@@ -107,7 +107,7 @@ function time(value: unknown): string {
   date(result.slice(0, 10))
   return result
 }
-function url(value: unknown): string {
+export function parseDocumentUrl(value: unknown): string {
   const result = text(value, 2048)
   if (!/^https?:\/\/[^/?#]/i.test(result)) throw invalid()
   let parsed: URL
@@ -167,7 +167,7 @@ function common(
     companyName: nullableText(n.companyName, 300),
     title: text(n.title, titleLimit),
     collectedAt: time(n.collectedAt),
-    originalUrl: url(n.originalUrl),
+    originalUrl: parseDocumentUrl(n.originalUrl),
     revision: Number(n.revision),
   }
 }
@@ -186,7 +186,7 @@ function news(value: unknown, symbol: string): NewsDocument {
     kind: 'news',
     source: 'naver-api-hub',
     publishedAt: time(n.publishedAt),
-    providerUrl: url(n.providerUrl),
+    providerUrl: parseDocumentUrl(n.providerUrl),
     contentHash: hash(n.contentHash),
     summary,
     summaryType: summary === null ? null : 'provider-search-snippet',
@@ -254,19 +254,20 @@ export async function getDocuments(
   symbol: string,
   cursor: string | null = null,
   signal?: AbortSignal,
+  limit: 3 | 20 | 100 = 20,
 ): Promise<DocumentPage> {
   if (
     !/^[0-9A-Z]{6}$/.test(symbol) ||
     (cursor !== null && !/^[A-Za-z0-9_-]{1,512}$/.test(cursor))
   )
     throw new DocumentApiError('INVALID_DOCUMENT_QUERY')
-  const params = new URLSearchParams({ symbol, limit: '20' })
+  const params = new URLSearchParams({ symbol, limit: String(limit) })
   if (cursor !== null) params.set('cursor', cursor)
   return parseDocumentPage(
     await readDocumentJson('/api/v1/' + kind + '?' + params.toString(), signal),
     kind,
     symbol,
-    20,
+    limit,
   )
 }
 
