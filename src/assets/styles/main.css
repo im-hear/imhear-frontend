@@ -271,13 +271,16 @@ dd,
   border-color: #a6c3ff;
 }
 .button-secondary {
-  border-color: var(--control-line);
-  background: var(--soft);
-  color: var(--ink);
-  /* Keep text and background in the same theme throughout a theme switch. */
-  transition-property: transform;
+  background: var(--blue-soft);
+  color: var(--down);
+  border-radius: 16px;
 }
-.button-secondary:hover:not(:disabled),
+.button-secondary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--down) 8%, var(--blue-soft));
+}
+.button-secondary:active:not(:disabled) {
+  background: color-mix(in srgb, var(--down) 14%, var(--blue-soft));
+}
 :is(.text-button, .back-link, .subtle-link):hover:not(:disabled) {
   border-color: var(--focus);
   background: var(--blue-soft);

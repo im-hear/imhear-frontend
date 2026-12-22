@@ -129,15 +129,14 @@ async function login(device = false) {
       </button>
     </form>
     <div class="login-links">
-      <RouterLink to="/recover" class="text-button">비밀번호 찾기</RouterLink>
-      <RouterLink to="/signup" class="text-button"
-        >이메일로 회원가입</RouterLink
-      >
+      <RouterLink to="/recover">비밀번호 찾기</RouterLink>
+      <RouterLink to="/signup">이메일로 회원가입</RouterLink>
     </div>
   </div>
 </template>
 <style scoped>
 .auth-portal {
+  container-type: inline-size;
   background:
     radial-gradient(ellipse 70% 200px at 95% 0%, var(--blue-soft), transparent),
     var(--surface);
@@ -181,16 +180,52 @@ async function login(device = false) {
 }
 .login-links {
   display: flex;
-  justify-content: space-evenly;
-  flex-wrap: wrap;
-  margin-top: 8px;
+  justify-content: center;
+  align-items: center;
+  margin: 12px 0 4px;
 }
-.login-links .text-button {
-  min-height: 48px;
-  padding: 4px;
-  font-size: 1rem;
-}
-.login-links .text-button:first-child {
+.login-links a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 4px clamp(10px, 4cqi, 20px);
+  font-size: 0.9375rem;
+  font-weight: 600;
   color: var(--muted);
+  text-align: center;
+  word-break: keep-all;
+  text-decoration: none;
+}
+.login-links a + a {
+  position: relative;
+  color: var(--focus);
+}
+.login-links a + a::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  width: 1px;
+  height: 0.9em;
+  background: var(--control-line);
+  opacity: 0.45;
+}
+.login-links a:hover,
+.login-links a:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@container (width < 16rem) {
+  .login-links a {
+    padding-inline: 4px;
+  }
+}
+@container (width < 14rem) {
+  .login-links {
+    flex-direction: column;
+  }
+  .login-links a + a::before {
+    display: none;
+  }
 }
 </style>

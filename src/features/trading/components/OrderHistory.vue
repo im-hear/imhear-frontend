@@ -20,7 +20,6 @@ const failed = ref(false)
 const accessLost = ref(false)
 const filters = ['전체', '미체결', '체결'] as const
 const filter = ref<(typeof filters)[number]>('전체')
-const open = ref(true)
 const refreshKey = ref(0)
 const expanded = ref<number>()
 const labels = {
@@ -55,7 +54,6 @@ function clear() {
   stopSummary()
 }
 async function refresh() {
-  open.value = true
   clear()
   const id = props.accountId
   if (!id || !auth.state.member) return
@@ -98,7 +96,7 @@ watch(
 )
 watch(() => auth.state.member?.id, clear, { flush: 'sync' })
 onScopeDispose(clear)
-watch([filter, open], () => {
+watch(filter, () => {
   expanded.value = undefined
   stopSummary()
 })
@@ -135,11 +133,7 @@ function readSummary() {
     />
     <section class="history" aria-label="오늘의 주문 내역" :aria-busy="loading">
       <div class="heading">
-        <h2>
-          <button class="toggle" :aria-expanded="open" @click="open = !open">
-            주문내역 <AppIcon name="ChevronDown" :size="18" />
-          </button>
-        </h2>
+        <h2>주문내역</h2>
         <button
           v-if="history?.orders.length"
           class="icon"
@@ -161,7 +155,7 @@ function readSummary() {
           <RefreshIcon :spinning="loading" />
         </button>
       </div>
-      <div v-show="open">
+      <div>
         <AccountLoading v-if="loading && !history"
           >주문 내역을 확인하고 있어요.</AccountLoading
         >
@@ -296,7 +290,6 @@ function readSummary() {
 .toolbar,
 .filters,
 .caption,
-.toggle,
 .icon {
   display: flex;
   align-items: center;
@@ -317,21 +310,12 @@ function readSummary() {
   padding: 8px 12px;
   color: var(--brand);
 }
-.toggle {
-  width: 100%;
-  justify-content: space-between;
-  font-weight: 650;
-}
-.toggle :deep(svg),
 .icon,
 .filters,
 .note,
 .caption span,
 .empty {
   color: var(--muted);
-}
-.toggle[aria-expanded='false'] :deep(svg) {
-  transform: rotate(-90deg);
 }
 .icon {
   width: 40px;

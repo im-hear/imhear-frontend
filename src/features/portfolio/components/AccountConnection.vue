@@ -6,6 +6,7 @@ import AppIcon from '@/components/ui/AppIcon.vue'
 import ThreeDIcon from '@/components/common/ThreeDIcon.vue'
 import { usePortfolio } from '../composables/usePortfolio'
 import { formatDecimal } from '../utils/formatDecimal'
+const wonCoinUrl = `${import.meta.env.BASE_URL}assets/illustrations/won-coin.svg`
 defineProps<{ heading?: 'h1' | 'h2' }>()
 const slots = defineSlots<{
   default?(props: {
@@ -88,8 +89,11 @@ const labels = {
         v-if="balance && !slots.default"
         to="/assets"
         class="button button-secondary account-action"
-        >포트폴리오 보기<AppIcon name="ChevronRight" :size="18"
-      /></RouterLink>
+      >
+        <img :src="wonCoinUrl" width="32" height="32" alt="" />
+        내 자산 보기
+        <AppIcon name="ChevronRight" :size="18" />
+      </RouterLink>
     </div>
   </section>
   <slot v-if="balance" :positions="positions" :error="error" />

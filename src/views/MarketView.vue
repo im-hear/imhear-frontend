@@ -7,7 +7,6 @@ import { storeToRefs } from 'pinia'
 import StockList from '@/features/stock/components/StockList.vue'
 import ThreeDIcon from '@/components/common/ThreeDIcon.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
-import GuideNote from '@/components/ui/GuideNote.vue'
 const searchInput = ref<HTMLInputElement>()
 function clearQuery() {
   query.value = ''
@@ -75,10 +74,6 @@ const results = computed(() =>
           >{{ results.length }}개</span
         >
       </div>
-      <GuideNote v-if="results.length" title="가격과 함께 시각도 확인하세요">
-        종목마다 시세를 받은 시간이 달라요. 종목을 선택하면 현재가를 소리로 들을
-        수 있어요.
-      </GuideNote>
       <StockList :items="results" watchable />
       <div v-if="!results.length" class="empty-state">
         <ThreeDIcon kind="wallet" :size="112" />

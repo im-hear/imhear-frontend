@@ -174,7 +174,7 @@ test.describe('member portfolio', () => {
       '99,000,000,000,000,001.25원',
     )
     expect(calls).toBe(0)
-    await page.getByRole('link', { name: '포트폴리오 보기' }).click()
+    await page.getByRole('link', { name: '내 자산 보기' }).click()
     await expect(page).toHaveURL(/\/assets$/)
     await expect(page.getByText(/조회에 실패했어요/)).toBeVisible()
     await expect(page.getByText('보유한 종목이 없어요')).toHaveCount(0)
