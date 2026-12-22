@@ -6,6 +6,7 @@ import { formatDecimal } from '@/features/portfolio/utils/formatDecimal'
 import { useOrderAccount } from '../composables/useOrderAccount'
 import { useOrderExecution } from '../composables/useOrderExecution'
 import AppIcon from '@/components/ui/AppIcon.vue'
+import ThreeDIcon from '@/components/common/ThreeDIcon.vue'
 import GuideNote from '@/components/ui/GuideNote.vue'
 import OrderTicket from './OrderTicket.vue'
 import OrderHistory from './OrderHistory.vue'
@@ -75,7 +76,8 @@ const clock = new Intl.DateTimeFormat('ko-KR', {
       <template v-else-if="state === 'passkey'">
         <h2>패스키를 먼저 등록해 주세요</h2>
         <RouterLink to="/security" class="button button-primary"
-          >보안 설정으로 이동</RouterLink
+          ><ThreeDIcon kind="passkey" :size="28" />보안 설정으로
+          이동</RouterLink
         >
       </template>
       <template v-else>

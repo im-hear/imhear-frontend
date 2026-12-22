@@ -44,18 +44,18 @@ tests/                     # 아래 테스트 배치 기준 참조
 
 `app`·`App.vue`·`views`가 feature와 공통 모듈을 조합하고, feature는 공통 UI·`lib`·`utils`를 사용한다. 공통 UI·lib·utils는 feature·view·router를 역참조하지 않는다. `components/layout`은 앱 셸에서 기능을 조합하는 위치이며, `PwaStatus`처럼 접근성 오디오 중지와 PWA 상태를 함께 다루는 UI를 둔다. feature끼리 재사용할 때는 기존의 작은 타입·함수 계약을 명시적으로 import하고 상대의 내부 상태를 직접 변경하지 않는다. 순환 참조를 피하고 도메인 코드를 편의상 공통 utils로 옮기지 않는다.
 
-| 작업                                 | 찾을 위치                                                                                                                                                        |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 시세 REST/분봉 검증·SSE 연결         | `features/stock/api/market.api.ts`, `quoteStream.ts`                                                                                                             |
-| 종목 상세 수명·요청 경쟁·화면 스냅샷 | `features/stock/composables/useStockMarket.ts`                                                                                                                   |
-| 차트·순수 낭독/음향 규칙             | `features/stock/components`, `features/stock/utils`                                                                                                              |
-| 회원 API·세션·가입 단계              | `features/auth/api`, `stores/session.ts`, `composables/useEnrollment.ts`                                                                                         |
-| 회사 검색·뉴스/공시 요청과 목록      | `features/news/api/documents.api.ts`, `composables`, `components`                                                                                                |
-| 보기 설정·음성 소유권                | `features/accessibility/stores/preferences.ts`, `stores/audio.ts`                                                                                                |
-| 관심 목록·대화 상태                  | `features/watchlist/stores`, `features/agent/stores`                                                                                                             |
-| 앱 공통 알림·설치 상태               | `stores/toast.ts`, `stores/pwa.ts`                                                                                                                               |
-| 종목 타입·목록·예시 뉴스·주문 계산   | `features/stock/types/stock.types.ts`, `features/stock/utils/stockCatalog.ts`, `features/news/constants/sampleNews.ts`, `features/trading/utils/orderPreview.ts` |
-| 공통 HTTP 경계·표시 변환             | `lib/http.ts`, `utils/format.ts`                                                                                                                                 |
+| 작업                                 | 찾을 위치                                                                                                               |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| 시세 REST/분봉 검증·SSE 연결         | `features/stock/api/market.api.ts`, `quoteStream.ts`                                                                    |
+| 종목 상세 수명·요청 경쟁·화면 스냅샷 | `features/stock/composables/useStockMarket.ts`                                                                          |
+| 차트·순수 낭독/음향 규칙             | `features/stock/components`, `features/stock/utils`                                                                     |
+| 회원 API·세션·가입 단계              | `features/auth/api`, `stores/session.ts`, `composables/useEnrollment.ts`                                                |
+| 회사 검색·뉴스/공시 요청과 목록      | `features/news/api/documents.api.ts`, `composables`, `components`                                                       |
+| 보기 설정·음성 소유권                | `features/accessibility/stores/preferences.ts`, `stores/audio.ts`                                                       |
+| 관심 목록·대화 상태                  | `features/watchlist/stores`, `features/agent/stores`                                                                    |
+| 앱 공통 알림·설치 상태               | `stores/toast.ts`, `stores/pwa.ts`                                                                                      |
+| 종목 타입·목록·주문 계산             | `features/stock/types/stock.types.ts`, `features/stock/utils/stockCatalog.ts`, `features/trading/utils/orderPreview.ts` |
+| 공통 HTTP 경계·표시 변환             | `lib/http.ts`, `utils/format.ts`                                                                                        |
 
 예를 들어 차트 오류를 고칠 때 `views/StockView.vue`에서 사용 feature를 확인하고 API → composable → 컴포넌트의 소비 경로와 `tests/unit/features/stock` 및 `tests/e2e/app`의 회귀를 함께 찾는다. 새 기능 파일은 소유 도메인부터 정하고 같은 변경 이유와 테스트 경계로 분리한다.
 

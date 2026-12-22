@@ -5,6 +5,7 @@ import { speak, stopAudio } from '@/features/accessibility/stores/audio'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { formatDecimal as number } from '@/features/portfolio/utils/formatDecimal'
 import AppIcon from '@/components/ui/AppIcon.vue'
+import ThreeDIcon from '@/components/common/ThreeDIcon.vue'
 import { useOrderDraft } from '../composables/useOrderDraft'
 import type { OrderDraft } from '../api/orders'
 const props = defineProps<{
@@ -325,7 +326,7 @@ function readOrder() {
           <p class="fine-print">{{ time(capacity.fetchedAt) }} KST 조회</p>
         </div>
       </div>
-      <GuideNote icon="ShieldCheck" title="초안만 만들면 주문되지 않아요"
+      <GuideNote icon="passkey" title="초안만 만들면 주문되지 않아요"
         >초안은 현금이나 주식을 묶어 두지 않아요. 다음 화면에서 조건을 확인하고
         패스키로 인증하면 모의주문이 전송돼요.</GuideNote
       >
@@ -397,7 +398,7 @@ function readOrder() {
         <div class="approval">
           <GuideNote
             id="send-warning"
-            icon="ShieldCheck"
+            icon="passkey"
             title="패스키 인증 즉시 전송"
           >
             키움 모의투자에
@@ -424,7 +425,7 @@ function readOrder() {
             :disabled="busy || approving || !confirmed"
             @click="submit"
           >
-            <AppIcon name="ShieldCheck" :size="26" />패스키로 모의주문 제출
+            <ThreeDIcon kind="passkey" :size="30" />패스키로 모의주문 제출
           </button>
         </div>
       </template>

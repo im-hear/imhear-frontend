@@ -218,3 +218,82 @@ test('pagination keeps the same focused action through failure, retry and comple
   await top.press('Enter')
   await expect(page.locator('.document-list a').first()).toBeFocused()
 })
+
+test('home shows matched headlines, preserves symbol across links and separates provider errors', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 850 })
+  await page.route('**/api/v1/news?**', (route) => {
+    const url = new URL(route.request().url())
+    const symbol = url.searchParams.get('symbol')!
+    const article = {
+      ...newsFixture('a', symbol),
+      title:
+        symbol === '005930' ? '삼성전자 실적 발표' : 'SK 하이닉스 신규 투자',
+    }
+    const unrelated = {
+      ...newsFixture('b', symbol),
+      title: '해외 증시 동향',
+      summary: '삼성전자',
+    }
+    return route.fulfill({
+      json: documentPage([unrelated, article], null, symbol),
+    })
+  })
+  await page.route('**/api/v1/disclosures?**', (route) => {
+    const symbol = new URL(route.request().url()).searchParams.get('symbol')
+    return symbol === '005930'
+      ? route.fulfill({ status: 503, json: { code: 'DOCUMENTS_UNAVAILABLE' } })
+      : route.fulfill({
+          json: documentPage(
+            [{ ...disclosureFixture(), symbol, companyName: 'SK하이닉스' }],
+            null,
+            symbol!,
+          ),
+        })
+  })
+  await page.goto('/home')
+  const panel = page.locator('.news-panel')
+  await expect(
+    panel.getByText('삼성전자 실적 발표', { exact: false }),
+  ).toBeVisible()
+  await expect(panel).not.toContainText('해외 증시 동향')
+  await expect(panel.getByRole('status')).toContainText('불러오지 못했어요')
+  await panel.getByRole('button', { name: 'SK하이닉스', exact: true }).click()
+  await expect(panel).toContainText('SK 하이닉스 신규 투자')
+  await expect(panel).not.toContainText('삼성전자 실적 발표')
+  await expect(panel.getByRole('link', { name: /분기보고서/ })).toHaveAttribute(
+    'rel',
+    'noopener noreferrer',
+  )
+  await expect(
+    panel.getByRole('button', { name: 'SK하이닉스 뉴스 최신 제목 듣기' }),
+  ).toBeVisible()
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true)
+  await panel.getByRole('link', { name: '공시 더 보기' }).click()
+  await expect(page).toHaveURL(/news\?symbol=000660&type=disclosures$/)
+  await expect(page.locator('.document-feed')).toContainText('분기보고서')
+})
+
+test('retired story links lead to live company news and both document buttons use 3D icons', async ({
+  page,
+}) => {
+  await page.route('**/api/v1/news?**', (r) =>
+    r.fulfill({ json: documentPage([newsFixture()]) }),
+  )
+  await page.route('**/api/v1/disclosures?**', (r) =>
+    r.fulfill({ json: documentPage([disclosureFixture()]) }),
+  )
+  await page.goto('/news/retired')
+  await expect(page).toHaveURL(/\/news$/)
+  const tabs = page.getByRole('group', { name: '자료 종류' })
+  await expect(tabs.getByRole('button')).toHaveCount(2)
+  await expect(tabs.locator('.three-d--news')).toBeVisible()
+  await expect(tabs.locator('.three-d--disclosure')).toBeVisible()
+  await tabs.getByRole('button', { name: '공시' }).click()
+  await expect(page.locator('.document-feed')).toContainText('분기보고서')
+})

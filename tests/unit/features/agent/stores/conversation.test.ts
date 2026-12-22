@@ -31,6 +31,48 @@ afterEach(() => {
   vi.useRealTimers()
 })
 describe('agent financial query', () => {
+  it.each([
+    ['삼성전자 뉴스 살펴보기', '005930', 'news'],
+    ['카카오의 공시 알려줘', '035720', 'disclosures'],
+    ['naver 뉴스', '035420', 'news'],
+    ['001234 공시', '001234', 'disclosures'],
+    ['삼성전자 005930 뉴스', '005930', 'news'],
+  ])(
+    'links %s to the requested document feed',
+    async (question, symbol, type) => {
+      const chat = createConversation()
+      await chat.send(question)
+      const message = chat.messages.value[0]!
+      expect(message.link?.to).toBe(`/news?symbol=${symbol}&type=${type}`)
+      expect(message.tools[0]?.state).toBe('linked')
+      expect(getQuote).not.toHaveBeenCalled()
+    },
+  )
+  it('offers both feeds without starting an order for combined requests', async () => {
+    const chat = createConversation()
+    await chat.send('삼성전자 매수 관련 뉴스와 공시')
+    const message = chat.messages.value[0]!
+    expect(message.link?.to).toBe('/news?symbol=005930&type=news')
+    expect(message.disclosureLink?.to).toBe(
+      '/news?symbol=005930&type=disclosures',
+    )
+    expect(getQuote).not.toHaveBeenCalled()
+  })
+  it.each([
+    '뉴스 살펴보기',
+    '삼성전자와 SK하이닉스 공시',
+    '삼성전자 000660 뉴스',
+    '카카오뱅크 뉴스',
+    '삼성전자우 공시',
+  ])('asks for a single symbol for %s', async (question) => {
+    const chat = createConversation()
+    await chat.send(question)
+    const message = chat.messages.value[0]!
+    expect(message.link).toBeUndefined()
+    expect(message.tools[0]?.state).toBe('clarify')
+    expect(message.answer).toContain('6자리')
+    expect(getQuote).not.toHaveBeenCalled()
+  })
   it('answers with the Spring snapshot, preserving unavailable execution time', async () => {
     vi.mocked(getQuote).mockResolvedValue(quote)
     const chat = createConversation()

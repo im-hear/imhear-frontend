@@ -461,6 +461,11 @@ async function prepareSubmission(
   await create.click()
   const submit = page.getByRole('button', { name: '패스키로 모의주문 제출' })
   await expect(submit).toBeDisabled()
+  await expect(submit.locator('.three-d--passkey')).toHaveAttribute(
+    'aria-hidden',
+    'true',
+  )
+  await expect(page.locator('#send-warning .three-d--passkey')).toBeVisible()
   await page.getByRole('checkbox', { name: '주문 조건을 확인했어요' }).check()
   await expect(submit).toBeEnabled()
   expect(writes).toEqual([])

@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import AppIcon from './AppIcon.vue'
+import ThreeDIcon from '@/components/common/ThreeDIcon.vue'
 defineProps<{
   title: string
   icon?:
+    | 'passkey'
     | 'ShieldCheck'
     | 'CircleHelp'
     | 'CircleAlert'
@@ -17,9 +19,9 @@ defineProps<{
 <template>
   <div class="guide-note">
     <div class="guide-title">
-      <AppIcon :name="icon ?? 'CircleHelp'" :size="26" /><strong>{{
-        title
-      }}</strong>
+      <ThreeDIcon v-if="icon === 'passkey'" kind="passkey" :size="28" />
+      <AppIcon v-else :name="icon ?? 'CircleHelp'" :size="26" />
+      <strong>{{ title }}</strong>
     </div>
     <div><slot /></div>
   </div>

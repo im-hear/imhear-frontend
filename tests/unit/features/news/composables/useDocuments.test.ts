@@ -135,6 +135,7 @@ it('retries only the interrupted next-page request after reconnecting', async ()
     '005930',
     'one',
     expect.any(AbortSignal),
+    20,
   )
   expect(state.items.value).toHaveLength(2)
   scope.stop()
@@ -160,6 +161,7 @@ it('restarts invalid pagination from the first page without an automatic retry',
     '005930',
     null,
     expect.any(AbortSignal),
+    20,
   )
   expect(state.items.value[0]?.id).toBe(page('b').items[0]?.id)
   scope.stop()

@@ -144,6 +144,11 @@ test('password signup and optional passkey handle cancellation, password reset a
     page.getByRole('heading', { name: '가입이 완료됐어요' }),
   ).toBeVisible()
   await expect(page.getByLabel('복구 코드 8개')).toHaveCount(0)
+  await expect(
+    page
+      .getByRole('link', { name: /간편인증 설정/ })
+      .locator('.three-d--passkey'),
+  ).toBeVisible()
   await page.getByRole('link', { name: '시작하기', exact: true }).click()
   await expect(page).toHaveURL(/\/home$/)
   await page.goto('/profile')
@@ -185,6 +190,11 @@ test('password signup and optional passkey handle cancellation, password reset a
   await expect(
     page.getByRole('button', { name: '간편인증 등록', exact: true }),
   ).toBeVisible()
+  await expect(
+    page
+      .getByRole('button', { name: '간편인증 등록', exact: true })
+      .locator('.three-d--passkey'),
+  ).toBeVisible()
   const cdp = await context.newCDPSession(page)
   let authenticatorId = await virtualDevice(cdp)
   await page.evaluate(() => {
@@ -221,6 +231,16 @@ test('password signup and optional passkey handle cancellation, password reset a
     ).status(),
   ).toBe(401)
   await page.getByText('기기를 잃었을 때 대비하기', { exact: false }).click()
+  await expect(
+    page
+      .getByRole('heading', { name: '간편인증', exact: true })
+      .locator('.three-d--passkey'),
+  ).toBeVisible()
+  await expect(
+    page
+      .getByRole('button', { name: '복구 코드 새로 발급', exact: true })
+      .locator('.three-d--passkey'),
+  ).toBeVisible()
   const renewed = page.waitForResponse((r) =>
     r.url().endsWith('/api/v1/members/security/recovery-codes/confirm'),
   )
@@ -286,6 +306,11 @@ test('password signup and optional passkey handle cancellation, password reset a
   ).toBeVisible()
   await confirmEmail(page, request, email, '간편인증 복구를 위한 이메일 확인')
   await page.getByLabel('복구 코드', { exact: true }).fill(codes[0]!)
+  await expect(
+    page
+      .getByRole('button', { name: '새 패스키 등록하기', exact: true })
+      .locator('.three-d--passkey'),
+  ).toBeVisible()
   await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId })
   authenticatorId = await virtualDevice(cdp)
   const recovered = page.waitForResponse((r) =>

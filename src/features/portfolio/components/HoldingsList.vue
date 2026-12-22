@@ -57,11 +57,24 @@ function signed(value: string) {
           <dd>{{ formatDecimal(item.currentPrice) }}원</dd>
         </div>
       </dl>
+      <RouterLink
+        class="text-button holding-news"
+        :to="{ path: '/news', query: { symbol: item.symbol, type: 'news' } }"
+        :aria-label="item.name + ' 뉴스·공시 보기'"
+        >뉴스·공시 보기</RouterLink
+      >
     </li>
   </ul>
 </template>
 
 <style scoped>
+.holding-news {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  margin-top: 8px;
+  color: var(--focus);
+}
 .empty-holdings {
   text-align: center;
   padding: 2rem 0;

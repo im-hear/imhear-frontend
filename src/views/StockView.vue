@@ -33,6 +33,7 @@ import {
 } from '@/features/stock/utils/quote'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import PriceChart from '@/features/stock/components/PriceChart.vue'
+import DocumentTabs from '@/features/news/components/DocumentTabs.vue'
 import DocumentFeed from '@/features/news/components/DocumentFeed.vue'
 import type { DocumentKind } from '@/features/news/api/documents.api'
 const { preferences, updatePreferences } = usePreferencesStore()
@@ -498,20 +499,7 @@ function refreshQuote() {
         </div>
       </dl>
       <div v-else>
-        <div class="filter-tabs" role="group" aria-label="자료 종류">
-          <button
-            :aria-pressed="documentKind === 'news'"
-            @click="documentKind = 'news'"
-          >
-            뉴스
-          </button>
-          <button
-            :aria-pressed="documentKind === 'disclosures'"
-            @click="documentKind = 'disclosures'"
-          >
-            공시
-          </button>
-        </div>
+        <DocumentTabs :kind="documentKind" @select="documentKind = $event" />
         <DocumentFeed :symbol="symbol" :kind="documentKind" />
       </div>
     </section>

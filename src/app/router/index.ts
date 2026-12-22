@@ -56,9 +56,7 @@ export const routes = [
   },
   {
     path: '/news/:id',
-    name: 'article',
-    component: () => import('@/views/NewsView.vue'),
-    meta: { title: '투자 이야기' },
+    redirect: '/news',
   },
   {
     path: '/notifications',

@@ -74,7 +74,7 @@ async function login(device = false) {
       aria-describedby="passkey-hint"
       @click="login(true)"
     >
-      <AppIcon name="ShieldCheck" />패스키로 로그인
+      <ThreeDIcon kind="passkey" :size="32" />패스키로 로그인
     </button>
     <p id="passkey-hint" class="auth-device-hint">
       등록한 기기의 얼굴·지문·PIN·패턴으로 인증해요.
@@ -126,7 +126,8 @@ async function login(device = false) {
       </button>
     </form>
     <RouterLink to="/recover/passkey" class="text-button full-width"
-      ><AppIcon name="ShieldCheck" />복구 코드로 패스키 재설정</RouterLink
+      ><ThreeDIcon kind="passkey" :size="26" />복구 코드로 패스키
+      재설정</RouterLink
     >
     <RouterLink to="/signup" class="text-button full-width"
       ><AppIcon name="Mail" />이메일로 회원가입</RouterLink
