@@ -389,16 +389,18 @@ function refreshQuote() {
         <GuideNote v-else title="차트 기준">
           {{
             period === '1주'
-              ? '마지막 시세 기준 최근 7일 · 60분 간격'
+              ? '마지막 시세 기준 최근 7일 · 5분 간격'
               : '마지막 시세 기준 최근 24시간 · 1분 간격'
           }}
           · 수집된 구간만 표시해요.
           <span
             v-if="
-              chart?.source === 'kiwoom-ticks' &&
-              chart.bars.some(
-                (bar) => 'source' in bar && bar.source === 'kiwoom-rest-minute',
-              )
+              chart?.source === 'kiwoom-mixed' ||
+              (chart?.source === 'kiwoom-ticks' &&
+                chart.bars.some(
+                  (bar) =>
+                    'source' in bar && bar.source === 'kiwoom-rest-minute',
+                ))
             "
             >누락된 구간은 키움에서 조회한 1분봉으로 채웠어요.</span
           >
