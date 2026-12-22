@@ -38,6 +38,13 @@ export async function getIndices(signal: AbortSignal) {
   )
 }
 const amount = /^(0|[1-9]\d{0,19})$/
+function rankingStatus(
+  value: unknown,
+): 'fresh' | 'stale' | 'future' | 'unknown' {
+  if (value === 'fresh' || value === 'stale' || value === 'future') return value
+  // Older deployments omit status. Never assume an unverified quote is fresh.
+  return 'unknown'
+}
 export async function getRanking(signal: AbortSignal) {
   const response = record(await request('/api/v1/market/ranking', { signal }))
   return rows(
@@ -46,6 +53,7 @@ export async function getRanking(signal: AbortSignal) {
     'symbol',
   ).map(({ row, key, asOf, rate }) => ({
     symbol: key,
+    status: rankingStatus(row.status),
     asOf,
     rate,
     price: decimal(row.price, /^[1-9]\d{0,11}$/),
