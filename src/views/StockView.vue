@@ -384,7 +384,16 @@ function refreshQuote() {
               : '마지막 시세 기준 최근 24시간 · 1분 간격'
           }}
           · 수집된 구간만 표시해요.
-          <span v-if="chart?.source.endsWith('-rest-minute')"
+          <span
+            v-if="
+              chart?.source === 'kiwoom-ticks' &&
+              chart.bars.some(
+                (bar) => 'source' in bar && bar.source === 'kiwoom-rest-minute',
+              )
+            "
+            >누락된 구간은 키움에서 조회한 1분봉으로 채웠어요.</span
+          >
+          <span v-else-if="chart?.source.endsWith('-rest-minute')"
             >분봉과 현재가의 기준 시각이 다를 수 있어요.</span
           >
         </GuideNote>
