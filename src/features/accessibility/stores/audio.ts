@@ -177,7 +177,7 @@ function startSpeech(
     try {
       const utterance = new SpeechSynthesisUtterance(text)
       utterance.lang = 'ko-KR'
-      utterance.rate = 0.95
+      utterance.rate = 1.2
       utterance.onend = () => {
         if (finished || !active()) return
         finished = true

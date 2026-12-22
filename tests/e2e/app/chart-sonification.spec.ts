@@ -74,6 +74,7 @@ test('description is optional and cancels tones before speaking', async ({
     .getByRole('button', { name: '구간 소리 듣기', exact: true })
     .click()
   await expect(region).toContainText('가격 흐름 재생 중')
+  await region.locator('summary').click()
   await region
     .getByRole('button', { name: '구간 설명 읽기', exact: true })
     .click()

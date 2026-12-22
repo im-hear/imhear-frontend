@@ -168,10 +168,65 @@ test('renders three months of observations at double text size', async ({
     'bars, click to second frame (ms)',
     elapsed,
   )
-  await expect(page.locator('.history svg rect')).toHaveCount(bars.length)
+  await expect(page.locator('.history .candle-up rect')).toHaveCount(52)
+  const scroll = page.locator('.history .scroll')
+  await expect
+    .poll(() => scroll.evaluate((el) => el.scrollLeft))
+    .toBeGreaterThan(0)
+  await scroll.evaluate((el) => (el.scrollLeft = 0))
+  await expect(page.locator('.history .window')).toContainText('1–52')
   expect(
     await page
       .locator('.history')
       .evaluate((el) => el.scrollWidth <= el.clientWidth),
   ).toBe(true)
+})
+
+test('period speech follows navigation only while reading', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.assign(window, {
+      SpeechSynthesisUtterance: class {
+        constructor(public text: string) {}
+      },
+    })
+    Object.defineProperty(window, 'speechSynthesis', {
+      value: {
+        speak(u: { text: string }) {
+          document.body.dataset.spoken = u.text
+        },
+        cancel() {
+          delete document.body.dataset.spoken
+        },
+      },
+    })
+  })
+  await page.route('**/api/v1/charts/**', (r) =>
+    r.fulfill({ json: { ...data, interval: 'DAY', bars: records.DAY } }),
+  )
+  await page.goto('/stocks/005930')
+  const click = (name: string) =>
+    page.getByRole('button', { name, exact: true }).click()
+  const body = page.locator('body')
+  await click('3개월')
+  await click('선택 봉 읽기')
+  await expect(body).toHaveAttribute(
+    'data-spoken',
+    '2026년 12월 10일, 시가 칠만 원.',
+  )
+  await click('이전 봉')
+  await expect(body).toHaveAttribute('data-spoken', /9일, 시가/)
+  await click('상세 읽기')
+  await click('다음 봉')
+  await expect(body).toHaveAttribute(
+    'data-spoken',
+    /10일, 시가.*고가.*저가.*종가/,
+  )
+  await page
+    .locator('.history')
+    .getByRole('button', { name: '소리 중지' })
+    .click()
+  await click('이전 봉')
+  await expect(body).not.toHaveAttribute('data-spoken', /시가/)
 })

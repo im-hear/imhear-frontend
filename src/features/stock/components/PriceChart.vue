@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CandleWindow from './CandleWindow.vue'
 import { chartScale } from '../utils/chartScale'
 import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import type { Candle, Stock } from '@/features/stock/types/stock.types'
@@ -27,10 +28,12 @@ const props = withDefaults(
     sample?: boolean
     intervalMinutes?: number
     notice?: string
+    trend?: string
     unavailable?: boolean
   }>(),
-  { sample: true, intervalMinutes: 1, notice: '' },
+  { sample: true, intervalMinutes: 1, notice: '', trend: '' },
 )
+const emit = defineEmits<{ readTrend: [] }>()
 const selected = ref(props.candles.length - 1)
 const table = ref(false)
 const view = ref<'line' | 'candles'>('line')
@@ -107,7 +110,7 @@ function readSelected(mode: 'brief' | 'detail' = 'brief') {
       candle: { ...c },
       sample: props.sample,
       intervalMinutes: props.intervalMinutes,
-      notice: props.notice,
+      notice: '',
       now: Date.now(),
     },
     mode,
@@ -166,7 +169,6 @@ watch(
   },
 )
 watch(
-  // 현재가 지연 안내는 다음 읽기에 반영하고 진행 중인 봉 낭독은 유지한다.
   () => [props.intervalMinutes, props.sample],
   () => {
     completedContext = undefined
@@ -220,8 +222,16 @@ watch(
         visualRequested ? '차트 그림 숨기기' : '차트 그림 보기'
       }}
     </button>
+    <CandleWindow
+      v-if="visualVisible && view === 'candles'"
+      :bars="candles"
+      :selected="selected"
+      :label="stock.name"
+      :date-at="(i) => candleTime(candles[i]!.time)"
+      @choose="choose"
+    />
     <div
-      v-if="visualVisible"
+      v-else-if="visualVisible"
       class="chart-frame"
       :style="{
         '--series':
@@ -256,43 +266,21 @@ watch(
             class="chart-grid"
           />
         </g>
-        <template v-if="view === 'line'">
-          <template v-for="segment in segments" :key="segment.first">
-            <polygon
-              :points="`${segment.first},214 ${segment.points} ${segment.last},214`"
-              class="chart-area"
-            />
-            <circle
-              v-if="segment.single !== null"
-              class="chart-single"
-              :cx="segment.first"
-              :cy="segment.single"
-              r="2"
-              fill="var(--series)"
-            />
-            <polyline v-else :points="segment.points" class="chart-line" />
-          </template>
+        <template v-for="segment in segments" :key="segment.first">
+          <polygon
+            :points="`${segment.first},214 ${segment.points} ${segment.last},214`"
+            class="chart-area"
+          />
+          <circle
+            v-if="segment.single !== null"
+            class="chart-single"
+            :cx="segment.first"
+            :cy="segment.single"
+            r="2"
+            fill="var(--series)"
+          />
+          <polyline v-else :points="segment.points" class="chart-line" />
         </template>
-        <g v-else>
-          <g
-            v-for="(candle, index) in candles"
-            :key="candle.time"
-            :class="candle.close >= candle.open ? 'candle-up' : 'candle-down'"
-          >
-            <line
-              :x1="x(index)"
-              :x2="x(index)"
-              :y1="y(candle.high)"
-              :y2="y(candle.low)"
-            />
-            <rect
-              :x="x(index) - scale.width / 2"
-              :y="Math.min(y(candle.open), y(candle.close))"
-              :width="scale.width"
-              :height="Math.max(2, Math.abs(y(candle.open) - y(candle.close)))"
-            />
-          </g>
-        </g>
         <line
           :x1="x(selected)"
           :x2="x(selected)"
@@ -321,9 +309,11 @@ watch(
         }}</span>
       </div>
     </div>
-    <p v-if="visualVisible && scale.breaks.size" class="section-caption">
-      시간 간격은 줄여 표시해요. 선이 끊긴 구간은 경향 읽기에서 확인할 수
-      있어요.
+    <p
+      v-if="visualVisible && view === 'line' && scale.breaks.size"
+      class="section-caption"
+    >
+      휴장이나 시세가 없는 구간은 선으로 잇지 않아요.
     </p>
     <ChartSonification
       :candles="candles"
@@ -331,6 +321,8 @@ watch(
       :sample="sample"
       :notice="notice"
       :unavailable="unavailable"
+      :trend="trend"
+      @read-trend="emit('readTrend')"
       @position="selected = $event"
     />
     <label class="chart-range-label"
@@ -506,11 +498,6 @@ watch(
 .chart-frame .chart-dot {
   fill: var(--series);
 }
-.chart-frame .candle-up,
-.chart-frame .candle-down {
-  stroke-width: 0.7;
-}
-
 .price-chart > .chart-controls {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }

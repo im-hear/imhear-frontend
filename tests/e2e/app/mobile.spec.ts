@@ -155,7 +155,7 @@ test('a fresh quote links to the selected side without copying prices', async ({
 test('delayed prices do not allow an order entry', async ({ page }) => {
   await page.goto('/stocks/005930?state=stale')
   await expect(
-    page.getByRole('heading', { name: '시세 업데이트가 지연되고 있어요' }),
+    page.getByTestId('quote-source-time').getByText(/마지막 체결/),
   ).toBeVisible()
   await expect(
     page.getByRole('button', { name: '모의 매수', exact: true }),

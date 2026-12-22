@@ -46,7 +46,7 @@ test('mobile detail and speech use the same API snapshot, not the catalogue pric
     '2026년 12월 1일 10:30 KST',
   )
   await expect(
-    page.getByRole('heading', { name: '시세 업데이트가 지연되고 있어요' }),
+    page.getByTestId('quote-source-time').getByText(/마지막 체결/),
   ).toBeVisible()
   await page.getByRole('button', { name: '현재가 읽기', exact: true }).click()
   await expect

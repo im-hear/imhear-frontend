@@ -40,7 +40,7 @@ test.beforeEach(async ({ page }) => {
   })
 })
 
-test('quote aging preserves detail speech and updates the next reading', async ({
+test('quote aging preserves detail speech without adding a delay notice', async ({
   page,
 }) => {
   await page.clock.install({ time: new Date(quoteFixture().asOf) })
@@ -52,11 +52,11 @@ test('quote aging preserves detail speech and updates the next reading', async (
   expect(original).not.toContain('수신 지연')
   await page.clock.fastForward(32000)
   await expect(
-    page.getByRole('heading', { name: '시세 업데이트가 지연되고 있어요' }),
+    page.getByTestId('quote-source-time').getByText(/마지막 체결/),
   ).toBeVisible()
   expect(await currentSpeech(page)).toBe(original)
   await detail.click()
-  expect(await currentSpeech(page)).toContain('수신 지연')
+  expect(await currentSpeech(page)).not.toContain('수신 지연')
 })
 
 test('voice focus preserves chart reading until explicit stop', async ({

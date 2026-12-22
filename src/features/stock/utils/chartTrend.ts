@@ -10,7 +10,7 @@ const day = new Intl.DateTimeFormat('ko-KR', {
   day: 'numeric',
 })
 
-function changeRate(first: string, delta: bigint) {
+export function changeRate(first: string, delta: bigint) {
   const base = BigInt(first)
   const sign = delta < 0n ? '-' : delta > 0n ? '+' : ''
   const cents = ((delta < 0 ? -delta : delta) * 10000n + base / 2n) / base
