@@ -27,6 +27,29 @@ describe('agent order handoff', () => {
     expect(order?.params.get('quantity')).toBe('2')
   })
 
+  it('preserves an explicit natural-language buy alias and spoken quantity', () => {
+    const order = orderHandoff('삼전 모의로 두 주 담고 싶어')
+    expect(order?.side).toBe('buy')
+    expect(order?.params.get('quantity')).toBe('2')
+    expect(order?.params.get('orderType')).toBeNull()
+    expect(order?.params.get('limitPrice')).toBeNull()
+    expect(orderHandoff('삼성전자 매수 화면 좀 열어 줄래')?.side).toBe('buy')
+    expect(orderHandoff('삼성전자 세 주 팔고 싶어요')?.side).toBe('sell')
+  })
+
+  it('never fills a quantity from ambiguous or approximate speech', () => {
+    expect(orderHandoff('삼성전자 한 주 또는 두 주 매수')).toBeUndefined()
+    expect(
+      orderHandoff('삼성전자 두 주 정도 매수')?.params.get('quantity'),
+    ).toBeNull()
+    expect(
+      orderHandoff('삼성전자 백두 주 매수')?.params.get('quantity'),
+    ).toBeNull()
+    expect(
+      orderHandoff('삼성전자 두 주 담고 싶고 세 주 팔고 싶어'),
+    ).toBeUndefined()
+  })
+
   it.each([
     ['삼성전자 모의 매수', null],
     ['삼성전자 2주 모의 매수', '2'],

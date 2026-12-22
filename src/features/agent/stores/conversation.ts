@@ -9,6 +9,7 @@ import { marketQuoteNarration } from '@/features/stock/utils/quote'
 import { getQuote, MarketApiError } from '@/features/stock/api/market.api'
 import type { askAgent } from '../api/questions'
 import { orderHandoff } from '../utils/orderHandoff'
+import { documentLink, navigationLink } from '../utils/navigation'
 export type Tool = {
   title: string
   state: 'running' | 'done' | 'unavailable' | 'stopped' | 'linked' | 'clarify'
@@ -141,7 +142,8 @@ export function createConversation(
     })
     const target = messages.value.at(-1)!
     const tool = target.tools[0]!
-    const ask = !document && (trade || !trend) ? gateway() : undefined
+    const chartNavigation = /차트(?:화면)?(?:를|을)?(?:열|보여|이동)/.test(compact)
+    const ask = document || trade || !trend || chartNavigation ? gateway() : undefined
     if (ask) {
       if (question.length > 500) {
         tool.state = 'clarify'
@@ -159,7 +161,21 @@ export function createConversation(
         target.answer = result.answer || '추가로 확인할 내용을 알려주세요.'
         tool.state = result.intent ? 'done' : 'clarify'
         tool.detail = 'Spring 에이전트 응답'
-        if (result.symbol && result.intent) {
+        if (result.intent === 'NAVIGATE') {
+          target.link = navigationLink(result.destination, result.symbol)
+          tool.title = '화면 이동 안내'
+          tool.state = target.link ? 'linked' : 'clarify'
+          if (!target.link) target.answer = '어느 화면을 열까요?'
+        } else if (result.intent === 'NEWS') {
+          const documentSymbol = result.symbol ?? symbol
+          target.link = documentLink(
+            !news && disclosures ? 'DISCLOSURES' : 'NEWS',
+            documentSymbol,
+          )
+          if (news && disclosures)
+            target.disclosureLink = documentLink('DISCLOSURES', documentSymbol)
+          tool.state = 'linked'
+        } else if (result.symbol && result.intent) {
           const handoff =
             result.intent === 'ORDER_DRAFT' && orderHandoff(question)
           if (handoff) {

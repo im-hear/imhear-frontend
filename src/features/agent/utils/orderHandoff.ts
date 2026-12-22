@@ -1,4 +1,16 @@
 const positive = /^[1-9]\d{0,11}$/
+const spokenQuantities = new Map([
+  ['한', '1'],
+  ['두', '2'],
+  ['세', '3'],
+  ['네', '4'],
+  ['다섯', '5'],
+  ['여섯', '6'],
+  ['일곱', '7'],
+  ['여덟', '8'],
+  ['아홉', '9'],
+  ['열', '10'],
+])
 
 export function orderHandoff(query: string) {
   const text = query.normalize('NFKC')
@@ -8,15 +20,15 @@ export function orderHandoff(query: string) {
     )
   )
     return
-  const buy = /매수|구매/.test(text)
-  const sell = /매도/.test(text)
+  const buy = /매수|구매|(?:^|[\s\p{P}])(?:담|사)고\s*싶/u.test(text)
+  const sell = /매도|(?:^|[\s\p{P}])팔고\s*싶/u.test(text)
   const market = /시장가/.test(text)
   const limit = /지정가/.test(text)
   if (buy === sell || (market && limit)) return
 
   const quantities = [
     ...text.matchAll(
-      /(?<![\d.,+-])([\d,]+)\s*주(?=(?:를|을|로|와|과|또는|씩)?(?:[^\p{L}\p{N}]|$))/gu,
+      /(?:(?<![\d.,+-])([\d,]+)|(?<![\p{L}\p{N}])(한|두|세|네|다섯|여섯|일곱|여덟|아홉|열))\s*주(?=(?:를|을|로|와|과|또는)?(?:[^\p{L}\p{N}]|$))/gu,
     ),
   ]
   const prices = [
@@ -33,7 +45,15 @@ export function orderHandoff(query: string) {
     return
   const side: 'sell' | 'buy' = sell ? 'sell' : 'buy'
   const params = new URLSearchParams({ side, handoff: '1' })
-  const quantity = quantities[0] ? parse(quantities[0][1]!) : undefined
+  const quantityText = quantities[0]?.[1] ?? quantities[0]?.[2]
+  const adjacentNumbers =
+    /(?:한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s+(?:한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*주/
+  const quantity =
+    quantityText &&
+    !/(?:정도|쯤|가량|최소|최대|이상|이하|미만|초과|[~–])/u.test(text) &&
+    !adjacentNumbers.test(text)
+      ? (spokenQuantities.get(quantityText) ?? parse(quantityText))
+      : undefined
   const price = prices[0] && limit ? parse(prices[0][1]!) : undefined
   const unit = prices[0]?.[2]
   const won = price

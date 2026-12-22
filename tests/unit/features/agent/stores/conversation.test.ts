@@ -140,8 +140,50 @@ describe('agent financial query', () => {
       '/order/005930?side=buy&handoff=1',
     )
     expect(getQuote).not.toHaveBeenCalled()
-    await chat.send('삼성전자 공시')
+  })
+  it.each([
+    [
+      '내 관심종목 알림 화면 열어줘',
+      'NOTIFICATIONS',
+      undefined,
+      '/notifications',
+    ],
+    ['삼성전자 차트 보여줘', 'STOCK', '005930', '/stocks/005930'],
+    ['공시 화면 열어줘', 'DISCLOSURES', undefined, '/news?type=disclosures'],
+    ['페이지 열어줘', 'https://example.test', undefined, undefined],
+    ['페이지 열어줘', '__proto__', undefined, undefined],
+    ['종목 상세 열어줘', 'STOCK', undefined, undefined],
+  ])(
+    'maps the gateway action for %s only to a known route',
+    async (query, destination, symbol, to) => {
+      const ask = vi.fn(async () => ({
+        symbol,
+        intent: 'NAVIGATE',
+        destination,
+        answer: '',
+      }))
+      const chat = createConversation(() => ask)
+      await chat.send(query)
+      expect(ask).toHaveBeenCalledWith(query, expect.any(AbortSignal))
+      expect(chat.messages.value[0]?.link?.to).toBe(to)
+      expect(getQuote).not.toHaveBeenCalled()
+    },
+  )
+  it('lets authenticated document questions reach Spring and links both company feeds for NEWS', async () => {
+    const ask = vi.fn(async () => ({
+      symbol: '005930',
+      intent: 'NEWS',
+      answer: '최근 공시를 확인해 주세요.',
+    }))
+    const chat = createConversation(() => ask)
+    await chat.send('삼성전자 뉴스와 공시 알려줘')
     expect(ask).toHaveBeenCalledTimes(1)
-    expect(chat.messages.value[1]?.link?.to).toContain('/news')
+    expect(chat.messages.value[0]?.link?.to).toBe(
+      '/news?type=news&symbol=005930',
+    )
+    expect(chat.messages.value[0]?.disclosureLink?.to).toBe(
+      '/news?type=disclosures&symbol=005930',
+    )
+    expect(getQuote).not.toHaveBeenCalled()
   })
 })

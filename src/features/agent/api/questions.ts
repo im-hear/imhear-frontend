@@ -37,6 +37,9 @@ export async function askAgent(
         ? route.symbol
         : undefined,
     intent: typeof route.intent === 'string' ? route.intent : undefined,
+    ...(typeof route.destination === 'string'
+      ? { destination: route.destination }
+      : {}),
     answer:
       typeof message === 'string'
         ? message
