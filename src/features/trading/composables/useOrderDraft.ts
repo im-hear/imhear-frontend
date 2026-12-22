@@ -31,7 +31,9 @@ export function useOrderDraft(
 ) {
   const auth = useAuthSession()
   const side = ref(initialSide),
-    orderType = ref<OrderTerms['orderType']>(initial?.orderType ?? 'LIMIT')
+    orderType = ref<OrderTerms['orderType'] | undefined>(
+      initial ? initial.orderType : 'LIMIT',
+    )
   const price = ref(initial?.limitPrice ?? ''),
     quantity = ref(initial?.quantity ?? '1')
   const capacity = shallowRef<OrderCapacity>(),
@@ -40,19 +42,25 @@ export function useOrderDraft(
     busy = ref(false),
     error = ref('')
   let pending: AbortController | undefined, timer: number | undefined
-  const terms = computed<OrderTerms>(() => ({
-    symbol,
-    side: side.value,
-    orderType: orderType.value,
-    limitPrice: orderType.value === 'LIMIT' ? price.value : null,
-  }))
+  const terms = computed<OrderTerms | undefined>(() =>
+    orderType.value
+      ? {
+          symbol,
+          side: side.value,
+          orderType: orderType.value,
+          limitPrice: orderType.value === 'LIMIT' ? price.value : null,
+        }
+      : undefined,
+  )
   const validPrice = computed(
-    () => orderType.value === 'MARKET' || positive(price.value),
+    () =>
+      orderType.value === 'MARKET' ||
+      (orderType.value === 'LIMIT' && positive(price.value)),
   )
   const validQuantity = computed(() => positive(quantity.value))
   const slot = computed(() => {
     const memberId = auth.state.member?.id
-    return memberId && validPrice.value && validQuantity.value
+    return memberId && terms.value && validPrice.value && validQuantity.value
       ? draftRecoverySlot(memberId, accountId, terms.value, quantity.value)
       : undefined
   })
@@ -131,10 +139,12 @@ export function useOrderDraft(
           throw new AppError('INVALID_RESPONSE')
         showDraft(result)
       } else if (action === 'capacity') {
+        if (!terms.value) return
         capacity.value = undefined
         const result = await getCapacity(auth, accountId, terms.value, signal)
         if (!signal.aborted) capacity.value = result
       } else if (action === 'create') {
+        if (!terms.value) return
         const target = slot.value
         if (!target) throw new AppError('SESSION_CHANGED')
         const key = recoveryKey.value ?? crypto.randomUUID()

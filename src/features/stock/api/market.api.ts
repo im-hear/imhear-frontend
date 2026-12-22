@@ -39,8 +39,13 @@ export type MarketBar = {
   volume: number
   revision: string
   observedMinutes: number
+  gapBefore?: 'none' | 'closed' | 'unknown'
   source:
-    'kis-ticks' | 'kis-rest-minute' | 'kiwoom-ticks' | 'kiwoom-rest-minute'
+    | 'kis-ticks'
+    | 'kis-rest-minute'
+    | 'kiwoom-ticks'
+    | 'kiwoom-rest-minute'
+    | 'kiwoom-mixed'
   status: 'provisional'
   coverage: 'unknown'
 }
@@ -52,7 +57,11 @@ export type MarketBars = {
   end: string
   intervalMinutes: number
   source:
-    'kis-ticks' | 'kis-rest-minute' | 'kiwoom-ticks' | 'kiwoom-rest-minute'
+    | 'kis-ticks'
+    | 'kis-rest-minute'
+    | 'kiwoom-ticks'
+    | 'kiwoom-rest-minute'
+    | 'kiwoom-mixed'
   coverage: 'unknown'
   sample: boolean
   bars: MarketBar[]
@@ -106,6 +115,7 @@ function common(value: unknown, symbol: string) {
       'kiwoom-ticks',
       'kiwoom-rest-price',
       'kiwoom-rest-minute',
+      'kiwoom-mixed',
     ].includes(String(n.source)) ||
     n.coverage !== 'unknown' ||
     typeof n.dataset !== 'string' ||
@@ -207,6 +217,7 @@ export async function getBars(
       'kis-rest-minute',
       'kiwoom-ticks',
       'kiwoom-rest-minute',
+      'kiwoom-mixed',
     ].includes(String(n.source)) ||
     !Array.isArray(n.bars) ||
     n.bars.length > 10080
@@ -230,7 +241,7 @@ export async function getBars(
       Number(b.low) > Math.min(Number(b.open), Number(b.close)) ||
       Number(b.high) < Math.max(Number(b.open), Number(b.close)) ||
       !Number.isSafeInteger(b.volume) ||
-      Number(b.volume) < (String(n.source).endsWith('-rest-minute') ? 0 : 1) ||
+      Number(b.volume) < (String(b.source).endsWith('-rest-minute') ? 0 : 1) ||
       !Number.isInteger(b.observedMinutes) ||
       Number(b.observedMinutes) < 1 ||
       Number(b.observedMinutes) > interval ||
@@ -242,7 +253,14 @@ export async function getBars(
           /^(0|[1-9]\d{0,18})$/.test(b.revision) &&
           BigInt(b.revision) <= 9223372036854775807n
         )) ||
-      b.source !== n.source ||
+      (n.source === 'kiwoom-mixed'
+        ? !['kiwoom-ticks', 'kiwoom-rest-minute', 'kiwoom-mixed'].includes(
+            String(b.source),
+          )
+        : b.source !== n.source) ||
+      (b.source === 'kiwoom-mixed' && Number(b.observedMinutes) < 2) ||
+      (b.gapBefore !== undefined &&
+        !['none', 'closed', 'unknown'].includes(String(b.gapBefore))) ||
       b.status !== 'provisional' ||
       b.coverage !== 'unknown'
     )

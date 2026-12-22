@@ -27,7 +27,7 @@ test('header profile opens a guest account page with working destinations', asyn
     ['내 자산', '/assets'],
     ['관심 종목', '/watchlist'],
     ['주문·체결 내역', '/orders'],
-    ['보기 설정', '/settings'],
+    ['설정', '/settings'],
     ['알림', '/notifications'],
   ]) {
     await main.getByRole('link', { name, exact: false }).click()
@@ -54,7 +54,7 @@ test('profile reflects independent viewing settings, reflows and passes theme ac
     await page.getByRole('button', { name: theme }).click()
     await page.goto('/profile')
     await expect(
-      page.getByRole('main').getByRole('link', { name: /보기 설정/ }),
+      page.getByRole('main').getByRole('link', { name: /설정/ }),
     ).toContainText('음성 모드 · 글자 200%')
     expect(
       (

@@ -16,7 +16,6 @@ import { stocks } from '@/features/stock/utils/stockCatalog'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import ThreeDIcon from '@/components/common/ThreeDIcon.vue'
 import VoiceDialog from '@/features/agent/components/VoiceDialog.vue'
-import BrandMark from '@/components/common/BrandMark.vue'
 import { createTripleTap } from '@/utils/tripleTap'
 import { usePreferencesStore } from '@/features/accessibility/stores/preferences'
 import { agentVoiceRequest } from '@/features/agent/composables/useAgentShortcut'
@@ -28,11 +27,21 @@ const auth = useAuthSession()
 const { messages, pending, send, stop, reset } = createConversation(
   () =>
     auth.state.status === 'authenticated'
-      ? (query, signal, symbol) => askAgent(auth, query, signal, symbol)
+      ? (query, signal, history, symbol) =>
+          askAgent(auth, query, signal, history, symbol)
       : undefined,
   auth,
 )
 const question = ref('')
+watch(
+  () => auth.state.member?.id,
+  (id, previous) => {
+    if (previous && previous !== id) {
+      reset()
+      question.value = ''
+    }
+  },
+)
 const preparingQuestion = ref(false)
 const voiceOpen = ref(
   props.floating ? props.startVoice === true : route.query.voice === '1',
@@ -174,8 +183,7 @@ onBeforeUnmount(() => {
         <h2 class="sr-only">질문과 답변</h2>
         <div class="user-message">{{ message.question }}</div>
         <div class="assistant-message">
-          <span class="assistant-label"><BrandMark :size="26" /></span>
-          <AgentResult :message="message" />
+          <AgentResult :message="message" @suggest="editQuestion" />
           <div v-if="message.answer" class="answer-controls">
             <button
               class="text-button"
@@ -304,7 +312,6 @@ onBeforeUnmount(() => {
 }
 .agent-page-header,
 .new-chat,
-.assistant-label,
 .answer-controls,
 .composer-actions,
 .suggestion-heading,
@@ -499,7 +506,7 @@ onBeforeUnmount(() => {
   scroll-padding-block: 12px;
 }
 .chat-turn + .chat-turn {
-  margin-top: 28px;
+  margin-top: 36px;
 }
 .user-message {
   border-radius: 20px 20px 5px 20px;
@@ -510,10 +517,6 @@ onBeforeUnmount(() => {
   max-width: 86%;
   white-space: pre-wrap;
   line-height: 1.55;
-}
-.assistant-label {
-  font-weight: 700;
-  margin: 0 0 10px;
 }
 .answer-controls {
   flex-wrap: wrap;

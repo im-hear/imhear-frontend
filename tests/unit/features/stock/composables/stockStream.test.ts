@@ -26,27 +26,28 @@ beforeEach(() => {
       requests.push(url)
       if (url.includes('/bars/')) {
         const u = new URL(url, 'http://local')
+        const interval = Number(u.searchParams.get('intervalMinutes'))
         return new Response(
           JSON.stringify({
             schemaVersion: 1,
             dataset: tick.dataset,
             symbol: u.pathname.split('/').at(-1),
-            source: 'kiwoom-ticks',
+            source: interval === 5 ? 'kiwoom-mixed' : 'kiwoom-ticks',
             coverage: 'unknown',
             sample: false,
             bars: seedBar
               ? [
                   {
                     start: tick.asOf,
-                    intervalSeconds: 60,
+                    intervalSeconds: interval * 60,
                     open: '70000',
                     high: '70000',
                     low: '70000',
                     close: '70000',
                     volume: 28,
-                    observedMinutes: 1,
+                    observedMinutes: interval === 5 ? 2 : 1,
                     revision: 'a'.repeat(64),
-                    source: tick.source,
+                    source: interval === 5 ? 'kiwoom-mixed' : tick.source,
                     status: 'provisional',
                     coverage: 'unknown',
                   },
@@ -556,4 +557,27 @@ it('keeps polling a silent connection after a fresh REST quote until SSE catches
   })
   await vi.advanceTimersByTimeAsync(5000)
   expect(calls).toBe(2)
+})
+
+it('uses a seven-day mixed five-minute series and updates one candle without adding volume', async () => {
+  seedBar = true
+  const { state } = await start()
+  state.period.value = '1주'
+  await vi.advanceTimersByTimeAsync(0)
+  const url = new URL(requests.at(-1)!, 'http://local')
+  expect(url.searchParams.get('intervalMinutes')).toBe('5')
+  expect(
+    Date.parse(url.searchParams.get('end')!) -
+      Date.parse(url.searchParams.get('start')!),
+  ).toBe(7 * 86400000)
+  last().message('snapshot', update(103, '73000'))
+  expect(state.chart.value?.bars).toHaveLength(1)
+  expect(state.chart.value?.bars[0]).toMatchObject({
+    close: '73000',
+    high: '73000',
+    volume: 28,
+  })
+  state.period.value = '1일'
+  await vi.advanceTimersByTimeAsync(0)
+  expect(state.chart.value?.intervalMinutes).toBe(1)
 })

@@ -1,11 +1,14 @@
 import { readNews } from './news'
 import type { AuthSession } from '@/features/auth/stores/session'
 import { AppError, record, request } from '@/lib/http'
+import { currentQuoteAnswer } from '../utils/currentQuoteAnswer'
+import type { HistoryEntry } from '../utils/history'
 
 export async function askAgent(
   auth: AuthSession,
   query: string,
   signal: AbortSignal,
+  history?: HistoryEntry[],
   symbol?: string,
 ) {
   const body = await auth.writePrivate((token, csrf) =>
@@ -18,7 +21,11 @@ export async function askAgent(
         'X-CSRF-TOKEN': csrf,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ query, symbol }),
+      body: JSON.stringify({
+        query,
+        symbol,
+        history: history?.length ? history : undefined,
+      }),
     }),
   )
   const result = record(body)
@@ -30,7 +37,8 @@ export async function askAgent(
     ? (record(decision.result)?.reasonSummary ??
       decision.message ??
       record(decision.error)?.detail)
-    : (record(market?.result)?.interpretation ??
+    : (currentQuoteAnswer(route, market) ??
+      record(market?.result)?.interpretation ??
       market?.message ??
       record(market?.error)?.detail)
   const news = ['NEWS', 'ANALYSIS', 'DECISION'].includes(String(route.intent))
@@ -51,6 +59,12 @@ export async function askAgent(
         ? route.symbol
         : undefined,
     intent: typeof route.intent === 'string' ? route.intent : undefined,
+    ...(typeof route.destination === 'string'
+      ? { destination: route.destination }
+      : {}),
+    ...(record(decision?.error) || record(market?.error)
+      ? { historyExcluded: true }
+      : {}),
     answer: [summary, news?.answer].filter(Boolean).join(' '),
   }
 }

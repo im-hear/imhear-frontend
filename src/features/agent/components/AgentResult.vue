@@ -8,11 +8,17 @@ import { findStock } from '@/features/stock/utils/stockCatalog'
 import { describeChange } from '@/features/stock/utils/quote'
 import { isRestQuote, providerName } from '@/features/stock/api/market.api'
 import { formatWon } from '@/utils/format'
+import { followUpSuggestions } from '../utils/suggestions'
 
 const props = defineProps<{ message: Message }>()
+const emit = defineEmits<{ suggest: [question: string] }>()
+const suggestions = computed(() => followUpSuggestions(props.message))
 const stock = computed(() => findStock(props.message.symbol ?? ''))
 const quote = computed(() => props.message.quote)
 const change = computed(() => quote.value && describeChange(quote.value))
+const destination = computed(() =>
+  props.message.link?.title ? props.message.link : undefined,
+)
 const links = computed(() =>
   [props.message.link, props.message.disclosureLink].filter(
     (link) => link !== undefined,
@@ -21,9 +27,10 @@ const links = computed(() =>
 const labels = {
   running: '조회 중',
   done: '조회 완료',
+  answered: '',
   linked: '바로가기',
   unavailable: '확인 필요',
-  clarify: '입력 필요',
+  clarify: '질문 확인',
   stopped: '중지됨',
 }
 const time = new Intl.DateTimeFormat('ko-KR', {
@@ -40,22 +47,39 @@ const time = new Intl.DateTimeFormat('ko-KR', {
 <template>
   <section v-for="tool in message.tools" :key="tool.title" class="tool-card">
     <div class="top">
-      <StockLogo v-if="stock" :stock="stock" :size="36" />
+      <ThreeDIcon
+        v-if="destination?.icon && 'kind' in destination.icon"
+        :kind="destination.icon.kind"
+        :size="36"
+      />
       <AppIcon
-        v-else
-        :name="message.symbol ? 'ChartNoAxesCombined' : 'CircleAlert'"
+        v-else-if="destination?.icon && 'name' in destination.icon"
+        :name="destination.icon.name"
+        :class="{ 'settings-icon': destination.icon.name === 'Settings' }"
         :size="22"
       />
+      <StockLogo v-else-if="stock" :stock="stock" :size="36" />
+      <AppIcon
+        v-else-if="message.symbol"
+        name="ChartNoAxesCombined"
+        :size="22"
+      />
+      <ThreeDIcon v-else kind="agent" :size="36" />
       <div class="identity">
         <strong>{{
-          stock?.name ??
-          (message.symbol ? '종목 ' + message.symbol : '종목을 확인해 주세요')
+          destination?.title ??
+          (tool.title === '화면 이동 안내'
+            ? tool.title
+            : (stock?.name ??
+              (message.symbol ? '종목 ' + message.symbol : '에이전트 안내')))
         }}</strong>
         <small v-if="stock"
-          >{{ stock.symbol }} · {{ stock.market.split(' · ')[0] }}</small
+          >{{ destination ? stock.name + ' · ' : '' }}{{ stock.symbol }} ·
+          {{ stock.market.split(' · ')[0] }}</small
         >
       </div>
       <span
+        v-if="tool.state !== 'answered'"
         class="tool-status"
         :role="tool.state === 'running' ? 'status' : undefined"
       >
@@ -125,20 +149,45 @@ const time = new Intl.DateTimeFormat('ko-KR', {
         class="result-link"
       >
         <ThreeDIcon
-          v-if="tool.state === 'linked'"
-          :kind="link.to.endsWith('disclosures') ? 'disclosure' : 'news'"
+          v-if="link.icon && 'kind' in link.icon"
+          :kind="link.icon.kind"
           :size="32"
         />
         <AppIcon
           v-else
-          :name="message.orderSide ? 'Wallet' : 'ChartNoAxesCombined'"
+          :name="
+            link.icon && 'name' in link.icon
+              ? link.icon.name
+              : message.orderSide
+                ? 'Wallet'
+                : 'ChartNoAxesCombined'
+          "
           :size="18"
+          :class="{
+            'settings-icon':
+              link.icon && 'name' in link.icon && link.icon.name === 'Settings',
+          }"
         />
         <span class="result-label">{{ link.label }}</span>
         <AppIcon name="ArrowUpRight" :size="17" />
       </RouterLink>
     </div>
   </section>
+  <div
+    v-if="suggestions.length"
+    class="follow-ups"
+    role="group"
+    aria-label="추천 키워드"
+  >
+    <button
+      v-for="suggestion in suggestions"
+      :key="suggestion.question"
+      type="button"
+      @click="emit('suggest', suggestion.question)"
+    >
+      {{ suggestion.label }}
+    </button>
+  </div>
 </template>
 <style scoped>
 .sources {
@@ -155,6 +204,10 @@ const time = new Intl.DateTimeFormat('ko-KR', {
   overflow-wrap: anywhere;
 }
 
+.settings-icon {
+  color: var(--muted);
+  flex-shrink: 0;
+}
 .tool-card {
   display: grid;
   gap: 14px;
@@ -247,5 +300,28 @@ small {
 }
 .result-link svg {
   flex: none;
+}
+.follow-ups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 34rem;
+  margin: 18px 0 10px;
+}
+.follow-ups button {
+  min-height: 48px;
+  min-width: min(5.25rem, 100%);
+  max-width: 100%;
+  padding: 8px 13px;
+  border: 1px solid var(--control-line);
+  border-radius: 24px;
+  color: var(--focus);
+  background: var(--surface);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.follow-ups button:hover {
+  background: var(--blue-soft);
+  border-color: var(--focus);
 }
 </style>

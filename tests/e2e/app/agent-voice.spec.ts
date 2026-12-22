@@ -92,6 +92,67 @@ async function speech(
   )
 }
 
+test('recommended keywords fill the composer accessibly without sending a question', async ({
+  page,
+}) => {
+  await mockRecognition(page)
+  await page.goto('/agent')
+  const input = page.getByRole('textbox', {
+    name: '투자 에이전트에게 질문하기',
+  })
+  await input.fill('삼성전자 현재가')
+  await page.getByRole('button', { name: '질문 보내기' }).click()
+  const suggestions = page.getByRole('group', { name: '추천 키워드' })
+  await expect(suggestions).not.toContainText('추천 키워드')
+  const chip = suggestions.getByRole('button', { name: '뉴스·공시' })
+  await chip.focus()
+  await page.keyboard.press('Enter')
+  await expect(input).toBeFocused()
+  await expect(input).toHaveValue('삼성전자 뉴스와 공시 알려줘')
+  await expect(page.locator('.user-message')).toHaveCount(1)
+})
+
+test('recommended keywords retain spacing and touch targets in a narrow enlarged view', async ({
+  page,
+}) => {
+  await mockRecognition(page)
+  await page.route('**/api/v1/auth/csrf', (route) =>
+    route.fulfill({ json: { headerName: 'X-CSRF-TOKEN', token: 'test-csrf' } }),
+  )
+  await page.route('**/api/v1/auth/refresh', (route) =>
+    route.fulfill({ status: 401, json: { code: 'UNAUTHORIZED' } }),
+  )
+  await page.setViewportSize({ width: 320, height: 760 })
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'imhear.preferences.v1',
+      JSON.stringify({
+        mode: 'large',
+        theme: 'dark',
+        fontScale: 2,
+        autoHelp: false,
+      }),
+    ),
+  )
+  await page.goto('/agent')
+  await page
+    .getByRole('textbox', { name: '투자 에이전트에게 질문하기' })
+    .fill('삼성전자 현재가')
+  await page.getByRole('button', { name: '질문 보내기' }).click()
+  const suggestions = page.getByRole('group', { name: '추천 키워드' })
+  await expect(suggestions).toBeVisible()
+  const bounds = (await suggestions.boundingBox())!
+  const card = (await page.locator('.tool-card').boundingBox())!
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(320)
+  expect(bounds.y - card.y - card.height).toBeGreaterThanOrEqual(16)
+  for (const chip of await suggestions.getByRole('button').all()) {
+    const target = (await chip.boundingBox())!
+    expect(target.width).toBeGreaterThanOrEqual(48)
+    expect(target.height).toBeGreaterThanOrEqual(48)
+    expect(target.x + target.width).toBeLessThanOrEqual(bounds.x + bounds.width)
+  }
+})
+
 test('spoken words appear live and a final result populates the composer and searches without an end event', async ({
   page,
 }) => {
@@ -113,7 +174,7 @@ test('spoken words appear live and a final result populates the composer and sea
         (window as unknown as { __voiceStats: { stopCalls: number } })
           .__voiceStats.stopCalls,
     ),
-  ).toBe(1)
+  ).toBe(0)
   await speech(page, { text: '삼성전자 현재가 알려줘' })
   await expect(dialog).toHaveCount(0)
   await expect(page.locator('.user-message')).toHaveText(
@@ -158,6 +219,28 @@ test('floating agent activation immediately listens and submits the final speech
   await expect(page.locator('.user-message')).toHaveCount(1)
   await expect(page.locator('.user-message')).toHaveText(
     '삼성전자 현재가 알려줘',
+  )
+})
+
+test('a pause and a finalized fragment do not submit before the next phrase', async ({
+  page,
+}) => {
+  await mockRecognition(page)
+  await page.goto('/agent?voice=1')
+  await expect(page.getByRole('dialog')).toContainText('듣고 있어요')
+  await page.clock.install()
+  await speech(page, { text: '삼성전자' })
+  await speech(page, { speechEnd: true })
+  await page.clock.fastForward(850)
+  await expect(page.locator('.user-message')).toHaveCount(0)
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await speech(page, { text: '삼성전자 2주를 모의 매수', interim: true })
+  await page.clock.fastForward(1200)
+  await expect(page.locator('.user-message')).toHaveCount(0)
+  await speech(page, { text: '삼성전자 2주를 모의 매수' })
+  await page.clock.fastForward(1801)
+  await expect(page.locator('.user-message')).toHaveText(
+    '삼성전자 2주를 모의 매수',
   )
 })
 

@@ -287,6 +287,29 @@ test('limit buy blocks excess quantity and handles an expired draft without send
   expect(unexpected).toEqual([])
 })
 
+test('partial agent handoff leaves quantity and price type for explicit entry', async ({
+  page,
+}) => {
+  const { keys, unexpected } = await openOrder(page, 'BUY')
+  for (const [query, quantity] of [
+    ['', ''],
+    ['&quantity=2', '2'],
+  ]) {
+    await page.goto('/order/005930?side=buy&handoff=1' + query)
+    await expect(page.getByRole('radio', { name: '매수' })).toBeChecked()
+    await expect(page.getByRole('radio', { name: '지정가' })).not.toBeChecked()
+    await expect(page.getByRole('radio', { name: '시장가' })).not.toBeChecked()
+    await expect(page.getByRole('textbox', { name: '주문 수량' })).toHaveValue(
+      quantity!,
+    )
+    await expect(
+      page.getByRole('button', { name: '초안 만들기' }),
+    ).toBeDisabled()
+  }
+  expect(keys).toEqual([])
+  expect(unexpected).toEqual([])
+})
+
 test('editing the price clears the limit and a rejected submission requires a new lookup', async ({
   page,
 }) => {

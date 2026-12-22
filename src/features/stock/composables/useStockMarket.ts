@@ -109,11 +109,12 @@ export function useStockMarket(
       ageQuote(next, Date.now())?.status !== 'fresh'
     )
       return
-    const step = period.value === '1주' ? 3600000 : 60000
+    const step = period.value === '1주' ? 300000 : 60000
     const bucket = Math.floor(Date.parse(next.asOf) / step) * step
     const current = chart.value
     if (
-      current?.source === 'kiwoom-ticks' &&
+      (current?.source === 'kiwoom-ticks' ||
+        current?.source === 'kiwoom-mixed') &&
       current.intervalMinutes * 60000 === step
     ) {
       const bar = current.bars.at(-1)
@@ -213,7 +214,7 @@ export function useStockMarket(
     chartLoading.value = true
     chartError.value = ''
     try {
-      const interval = range === '1주' ? 60 : 1,
+      const interval = range === '1주' ? 5 : 1,
         step = interval * 60000
       const end = new Date(Math.floor(Date.parse(anchor) / step) * step + step)
       const start = new Date(

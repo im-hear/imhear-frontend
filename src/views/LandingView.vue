@@ -45,7 +45,7 @@ const { updatePreferences } = usePreferencesStore()
         </RouterLink>
       </div>
       <p class="landing-setting-note">
-        <AppIcon name="SlidersHorizontal" />보기 설정에서 언제든 바꿀 수 있어요.
+        <AppIcon name="SlidersHorizontal" />설정에서 언제든 바꿀 수 있어요.
       </p>
       <div class="landing-secondary-actions">
         <OperationHelpButton /><RouterLink
