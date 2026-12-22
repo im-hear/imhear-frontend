@@ -9,6 +9,7 @@ import {
   stopAudio,
   speak,
 } from '@/features/accessibility/stores/audio'
+import { changeRate } from '../utils/chartTrend'
 import { formatWon } from '@/utils/format'
 import { speechDateTime } from '@/utils/spoken'
 const props = defineProps<{
@@ -16,9 +17,25 @@ const props = defineProps<{
   intervalMinutes: number
   sample: boolean
   notice?: string
+  trend?: string
   unavailable?: boolean
 }>()
-const emit = defineEmits<{ position: [index: number] }>()
+const emit = defineEmits<{ position: [index: number]; readTrend: [] }>()
+const move = computed(() => {
+  const first = props.candles[0],
+    last = props.candles.at(-1)
+  if (!first || !last || first === last || !first.open || props.unavailable)
+    return null
+  const delta = last.close - first.open
+  const direction = delta > 0 ? '상승' : delta < 0 ? '하락' : '보합'
+  return {
+    delta,
+    label:
+      delta === 0
+        ? direction
+        : `${direction} ${formatWon(String(Math.abs(delta)))} (${changeRate(String(first.open), BigInt(delta))})`,
+  }
+})
 const active = ref(false),
   played = ref(false),
   position = ref(-1)
@@ -88,44 +105,56 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <section class="range-player" aria-label="구간 소리 재생">
-    <h3><AppIcon name="AudioLines" />가격 흐름 듣기</h3>
+    <div class="flow-head">
+      <h3><AppIcon name="AudioLines" />가격 흐름</h3>
+      <strong
+        v-if="move"
+        :class="{ 'price-up': move.delta > 0, 'price-down': move.delta < 0 }"
+        >{{ move.label }}</strong
+      >
+    </div>
     <p v-if="reason" role="status">{{ reason }}</p>
-    <template v-else>
-      <p class="range-summary">{{ plan.summary }}</p>
-      <p id="range-playback-guide">
-        <strong>음향 약 {{ plan.duration.toFixed(1) }}초</strong> · 버튼을
-        누르면 바로 소리로 재생해요. 재생 중 차트는 고정되고 상단 현재가는 계속
-        갱신돼요.
-      </p>
-    </template>
+    <p v-else id="range-playback-guide" class="section-caption">
+      첫 시가 대비 · {{ intervalMinutes }}분봉 {{ candles.length }}개 · 소리
+      {{ Number(plan.duration.toFixed(1)) }}초
+    </p>
     <div class="chart-controls">
       <button
+        v-if="trend"
         class="button button-secondary"
-        :disabled="!!reason || active"
-        :aria-describedby="reason ? undefined : 'range-playback-guide'"
-        @click="play"
+        :disabled="unavailable"
+        @click="emit('readTrend')"
       >
-        <AppIcon name="AudioLines" />{{
-          played ? '다시 듣기' : '구간 소리 듣기'
-        }}
+        <AppIcon name="Volume2" />경향 읽기
       </button>
       <button
         class="button button-secondary"
-        :disabled="!active"
-        @click="stopAudio"
+        :disabled="!active && !!reason"
+        :aria-describedby="
+          reason || active ? undefined : 'range-playback-guide'
+        "
+        @click="active ? stopAudio() : play()"
       >
-        <AppIcon name="Square" />구간 소리 중지
+        <AppIcon :name="active ? 'Square' : 'AudioLines'" />
+        {{
+          active ? '구간 소리 중지' : played ? '다시 듣기' : '구간 소리 듣기'
+        }}
       </button>
     </div>
-    <button class="text-button" :disabled="!!reason" @click="readDescription">
-      <AppIcon name="Volume2" />구간 설명 읽기
-    </button>
+    <details v-if="!unavailable && (trend || !reason)">
+      <summary>경향과 소리 설명</summary>
+      <p v-if="trend" class="trend-detail">{{ trend }}</p>
+      <template v-if="!reason">
+        <p class="range-summary">{{ plan.summary }}</p>
+        <p>재생 중 차트는 고정되고 상단 현재가는 계속 갱신돼요.</p>
+        <button class="text-button" @click="readDescription">
+          <AppIcon name="Volume2" />구간 설명 읽기
+        </button>
+      </template>
+    </details>
     <p role="status" aria-live="polite">{{ status }}</p>
     <p v-if="active && positionLabel" class="section-caption">
       재생 위치: {{ positionLabel }}
-    </p>
-    <p v-if="played && !active && !reason" class="section-caption">
-      다시 듣기는 현재 화면의 구간으로 새로 시작해요.
     </p>
   </section>
 </template>
@@ -133,9 +162,29 @@ onBeforeUnmount(() => {
 <style scoped>
 .range-player {
   background: var(--soft);
-  padding: 18px;
+  padding: 16px 18px 8px;
   border-radius: 12px;
   margin: 12px 0 18px;
+}
+.flow-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.flow-head strong {
+  font-variant-numeric: tabular-nums;
+}
+.flow-head h3 {
+  margin: 0;
+}
+.range-player summary {
+  cursor: pointer;
+  color: var(--muted);
+  padding: 11px 0;
+  min-height: 44px;
+  font-weight: 600;
 }
 .range-player p {
   margin: 8px 0;
@@ -153,7 +202,13 @@ onBeforeUnmount(() => {
   font-weight: 600;
 }
 .range-player .chart-controls {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  margin: 10px 0 0;
+  gap: 8px;
+}
+.range-player .chart-controls .button {
+  padding-inline: 4px;
+  gap: 4px;
 }
 .range-player .text-button {
   width: 100%;

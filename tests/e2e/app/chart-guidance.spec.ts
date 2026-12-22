@@ -67,10 +67,10 @@ test('trend speech matches the visible observed interval and states history limi
     route.fulfill({ json: barsFixture(new URL(route.request().url())) }),
   )
   await page.goto('/stocks/005930')
-  const summary = page
-    .getByRole('heading', { name: '수집 구간 경향' })
-    .locator('..')
-    .locator('p')
+  const region = page.getByRole('region', { name: '구간 소리 재생' })
+  const summary = region.locator('.trend-detail')
+  await expect(summary).toBeHidden()
+  await region.locator('summary').click()
   await expect(summary).toContainText('시가')
   await expect(summary).toContainText('1일 전체의 경향은 아니에요')
   await page.getByRole('button', { name: '경향 읽기', exact: true }).click()
@@ -80,7 +80,7 @@ test('trend speech matches the visible observed interval and states history limi
     ),
   ).toBe(await summary.textContent())
   await page.getByRole('button', { name: '3개월', exact: true }).click()
-  await expect(summary).toContainText(
+  await expect(page.locator('#trend-title + p')).toContainText(
     '차트 조회에 실패해 경향을 확인할 수 없어요',
   )
 })

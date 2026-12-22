@@ -1,7 +1,14 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import ChartSoundToggle from './ChartSoundToggle.vue'
+import CandleWindow from './CandleWindow.vue'
+import { speechDateTime, spokenNumber } from '@/utils/spoken'
+import { computed, ref, onBeforeUnmount } from 'vue'
 import { usePreferencesStore } from '@/features/accessibility/stores/preferences'
-import { speak, stopAudio } from '@/features/accessibility/stores/audio'
+import {
+  playTone,
+  speak,
+  stopAudio,
+} from '@/features/accessibility/stores/audio'
 import { formatWon } from '@/utils/format'
 import {
   intervals,
@@ -31,61 +38,56 @@ const movement = computed(() => {
   const diff = Number(bar.value.close) - Number(bar.value.open)
   return diff === 0 ? '보합' : diff > 0 ? '상승' : '하락'
 })
-const plot = computed(() => {
-  const low = Math.min(...bars.value.map((b) => Number(b.low)))
-  const high = Math.max(...bars.value.map((b) => Number(b.high)))
-  const y = (price: string) =>
-    high === low ? 100 : 185 - (170 * (Number(price) - low)) / (high - low)
-  const start = Date.parse(props.data.start)
-  const span = Date.parse(props.data.end) - start + 86400000
-  // 날짜가 없는 구간은 간격을 남긴다. 주·월봉은 조회 범위 안의 중점에 배치한다.
-  const points = bars.value.map((b) => {
-    const from = Date.parse(b.startDate),
-      to = Date.parse(b.endDate) + 86400000
-    return {
-      x: 12 + (496 * ((from + to) / 2 - start)) / span,
-      w: Math.max(2, Math.min(36, (340 * (to - from)) / span)),
-      top: y(b.high),
-      bottom: y(b.low),
-      open: y(b.open),
-      close: y(b.close),
-    }
-  })
-  return { low, high, points }
-})
-function select(i: number) {
+let reading: { detail: boolean; active: () => boolean } | undefined
+function select(i: number, resume = false) {
   const next = bars.value[i]
   if (!next || selected.value === next.startDate) return
+  const change = Number(next.close) - Number(bar.value.close)
+  const previous = resume && reading?.active() ? reading : undefined
   stopAudio()
   selected.value = next.startDate
+  if (previous) read(previous.detail)
+  else if (preferences.sound) void playTone(change)
 }
-function point(event: PointerEvent) {
-  const bounds = (event.currentTarget as SVGSVGElement).getBoundingClientRect()
-  const x = (520 * (event.clientX - bounds.left)) / bounds.width
-  const points = plot.value.points
-  select(
-    points.reduce(
-      (best, p, i) =>
-        Math.abs(p.x - x) < Math.abs(points[best]!.x - x) ? i : best,
-      0,
-    ),
-  )
-}
-function read() {
+function read(detail = false) {
   const b = bar.value
-  speak(
-    `${props.name} ${label.value} ${periodLabel(b)}. ${observation(b)}. 잠정 집계. ${movement.value}. 시가 ${formatWon(b.open)}, 종가 ${formatWon(b.close)}, 고가 ${formatWon(b.high)}, 저가 ${formatWon(b.low)}, 거래량 ${b.volume.toLocaleString('ko-KR')}주.`,
-    {
-      title: '선택 봉 읽기',
-      message: '선택한 기간의 가격과 거래량을 읽고 있어요.',
-    },
-  )
+  const date = (value: string) => speechDateTime(value + 'T00:00:00+09:00').day
+  const period =
+    b.startDate === b.endDate
+      ? date(b.startDate)
+      : date(b.startDate) + '부터 ' + date(b.endDate) + '까지'
+  const price = (value: string) => spokenNumber(Number(value)) + ' 원'
+  const brief = period + ', 시가 ' + price(b.open) + '.'
+  const text = detail
+    ? brief +
+      ' 고가 ' +
+      price(b.high) +
+      ', 저가 ' +
+      price(b.low) +
+      ', 잠정 종가 ' +
+      price(b.close) +
+      '. 거래량 ' +
+      spokenNumber(b.volume) +
+      ' 주.'
+    : brief
+  reading = {
+    detail,
+    active: speak(text, {
+      title: detail ? '상세 읽기' : '선택 봉 읽기',
+      message: detail
+        ? '선택한 봉의 가격과 거래량을 읽고 있어요.'
+        : '선택한 기간과 시가를 읽고 있어요.',
+    }),
+  }
 }
+onBeforeUnmount(() => {
+  if (reading?.active()) stopAudio()
+})
 </script>
 
 <template>
   <div class="price-chart history">
-    <p class="section-caption" v-if="preferences.mode === 'voice'">
+    <p v-if="preferences.mode === 'voice'" class="section-caption">
       {{ data.start }} ~ {{ data.end }} 조회 · 한국 시간 기준
     </p>
     <button
@@ -97,70 +99,13 @@ function read() {
       {{ visible ? '차트 그림 숨기기' : '차트 그림 보기' }}
     </button>
     <template v-if="preferences.mode !== 'voice' || visible">
-      <div class="chart-time-labels">
-        <span>최고 {{ formatWon(String(plot.high)) }}</span
-        ><span>최저 {{ formatWon(String(plot.low)) }}</span>
-      </div>
-      <svg
-        class="chart-svg"
-        viewBox="0 0 520 200"
-        preserveAspectRatio="none"
-        role="img"
-        :aria-label="
-          name +
-          ' ' +
-          label +
-          ' 가격 차트. 아래에서 봉별 가격과 거래량을 확인할 수 있어요.'
-        "
-        @pointerdown="point"
-      >
-        <line
-          v-for="y in [15, 57, 100, 143, 185]"
-          :key="y"
-          x1="0"
-          x2="520"
-          :y1="y"
-          :y2="y"
-          class="chart-grid"
-        />
-        <g v-for="(p, i) in plot.points" :key="bars[i]!.startDate">
-          <line
-            v-if="i === index"
-            :x1="p.x"
-            :x2="p.x"
-            y1="0"
-            y2="200"
-            class="chart-selection"
-          />
-          <g
-            :class="
-              p.open === p.close
-                ? 'flat'
-                : p.open > p.close
-                  ? 'candle-up'
-                  : 'candle-down'
-            "
-          >
-            <line :x1="p.x" :x2="p.x" :y1="p.top" :y2="p.bottom" />
-            <rect
-              :x="p.x - p.w / 2"
-              :width="p.w"
-              :y="Math.min(p.open, p.close)"
-              :height="Math.max(1, Math.abs(p.close - p.open))"
-            />
-          </g>
-          <circle
-            v-if="i === index"
-            :cx="p.x"
-            :cy="p.close"
-            r="6"
-            class="chart-dot"
-          />
-        </g>
-      </svg>
-      <div class="chart-time-labels">
-        <span>{{ data.start }}</span><span>{{ data.end }}</span>
-      </div>
+      <CandleWindow
+        :bars="bars"
+        :selected="index"
+        :label="name + ' ' + label"
+        :date-at="(i) => periodLabel(bars[i]!)"
+        @choose="select"
+      />
     </template>
     <label class="chart-range-label"
       >선택 봉 탐색 ({{ index + 1 }} / {{ bars.length }})
@@ -171,7 +116,7 @@ function read() {
         :disabled="bars.length === 1"
         :value="index"
         aria-label="선택 봉 탐색"
-        :aria-valuetext="periodLabel(bar) + ' 종가 ' + formatWon(bar.close)"
+        :aria-valuetext="periodLabel(bar) + ' 시가 ' + formatWon(bar.open)"
         @input="select(Number(($event.target as HTMLInputElement).value))"
       />
     </label>
@@ -193,26 +138,30 @@ function read() {
       <button
         class="button button-secondary"
         :disabled="index === 0"
-        @click="select(index - 1)"
+        @click="select(index - 1, true)"
       >
         이전 봉
       </button>
       <button
         class="button button-secondary"
         :disabled="index === bars.length - 1"
-        @click="select(index + 1)"
+        @click="select(index + 1, true)"
       >
         다음 봉
       </button>
-      <button class="button button-secondary" @click="read">
+      <button class="button button-secondary" @click="read()">
         선택 봉 읽기
       </button>
+      <button class="button button-secondary" @click="read(true)">
+        상세 읽기
+      </button>
+      <ChartSoundToggle />
       <button class="button button-secondary" @click="stopAudio">
         소리 중지
       </button>
     </div>
     <p class="section-caption">
-      구간 음향 재생은 1일 차트의 1분봉에서 이용할 수 있어요.
+      이전 선택보다 종가가 오르면 높은 소리, 내리면 낮은 소리가 나요.
     </p>
     <button
       class="disclosure-button"
@@ -266,13 +215,6 @@ function read() {
 .history {
   min-width: 0;
   overflow-wrap: anywhere;
-}
-.flat {
-  stroke: var(--ink);
-  fill: var(--ink);
-}
-.chart-svg {
-  cursor: crosshair;
 }
 .quote-grid {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr));
