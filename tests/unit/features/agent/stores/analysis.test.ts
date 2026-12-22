@@ -16,13 +16,13 @@ const response = {
   sourceRef: 'live-paper:005930:DAY:2026-11-10:2026-12-09',
   asOf: '2026-12-09T12:00:00Z',
 }
-function setup() {
+function setup(ask = vi.fn()) {
   const auth = createAuthSession()
   vi.spyOn(auth, 'restore').mockResolvedValue()
   vi.spyOn(auth, 'writePrivate').mockImplementation((callback) =>
     callback('test', 'csrf', () => {}),
   )
-  return createConversation(auth)
+  return createConversation(() => ask, auth)
 }
 beforeEach(() => vi.resetAllMocks())
 describe('시장 분석 대화', () => {
@@ -34,8 +34,11 @@ describe('시장 분석 대화', () => {
     '삼성전자 고점 대비 얼마야?',
   ])('%s', async (query) => {
     vi.mocked(request).mockResolvedValue(response)
-    const chat = setup()
+    const ask = vi.fn()
+    const chat = setup(ask)
     await chat.send(query, '005930')
+    expect(ask).not.toHaveBeenCalled()
+    expect(request).toHaveBeenCalledTimes(1)
     expect(request).toHaveBeenCalledWith(
       '/api/v1/agent/market/analysis',
       expect.objectContaining({

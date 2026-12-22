@@ -38,6 +38,36 @@ async function speechFixture(page: Page) {
   })
 }
 
+test('icon actions expose their names visually and through focus speech', async ({
+  page,
+}) => {
+  await speechFixture(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  const cases = [
+    ['/home', '투자 에이전트'],
+    ['/login', '비밀번호 보기'],
+    ['/news', '새로고침'],
+  ] as const
+  for (const [path, name] of cases) {
+    await page.goto(path)
+    const action = page.getByRole('button', { name, exact: true })
+    await action.focus()
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Tab')
+    await expect(action).toBeFocused()
+    await expect(page.locator('.focus-action-hint')).toHaveText(name)
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          (
+            window as Window & { __pageSpeech: { spoken: string[] } }
+          ).__pageSpeech.spoken.at(-1),
+        ),
+      )
+      .toContain(name)
+  }
+})
+
 test('Tab reads the market summary once and arrow navigation reaches the indices', async ({
   page,
 }) => {

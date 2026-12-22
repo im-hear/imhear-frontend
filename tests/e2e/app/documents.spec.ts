@@ -16,6 +16,27 @@ test.beforeEach(async ({ page }) => {
       ),
   )
 })
+test('keyboard focus shows the refresh button name and Escape dismisses it', async ({
+  page,
+}) => {
+  await page.route('**/api/v1/news?**', (route) =>
+    route.fulfill({ json: documentPage([newsFixture()]) }),
+  )
+  await page.goto('/news?symbol=005930&type=news')
+  const refresh = page.getByRole('button', { name: '새로고침', exact: true })
+  await expect(refresh).toBeVisible()
+  await refresh.focus()
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Tab')
+  await expect(refresh).toBeFocused()
+  const hint = page.locator('.focus-action-hint')
+  await expect(hint).toHaveText('새로고침')
+  await expect(hint).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(hint).toHaveCount(0)
+  await expect(refresh).toBeFocused()
+})
+
 test('news shows source passage, safe original links, and date-only disclosures', async ({
   page,
 }) => {

@@ -7,6 +7,7 @@ import { ref } from 'vue'
 import { stocks } from '@/features/stock/utils/stockCatalog'
 import { marketQuoteNarration } from '@/features/stock/utils/quote'
 import { getQuote, MarketApiError } from '@/features/stock/api/market.api'
+import type { askAgent } from '../api/questions'
 export type Tool = {
   title: string
   state: 'running' | 'done' | 'unavailable' | 'stopped' | 'linked' | 'clarify'
@@ -36,7 +37,12 @@ function mentionsCompany(question: string, name: string) {
   )
 }
 
-export function createConversation(auth?: AuthSession) {
+type Ask = (query: string, signal: AbortSignal) => ReturnType<typeof askAgent>
+
+export function createConversation(
+  gateway: () => Ask | undefined = () => undefined,
+  auth?: AuthSession,
+) {
   const messages = ref<Message[]>([])
   const pending = ref(false)
   let controller: AbortController | undefined
@@ -134,6 +140,51 @@ export function createConversation(auth?: AuthSession) {
     })
     const target = messages.value.at(-1)!
     const tool = target.tools[0]!
+    const ask = !document && (trade || !trend) ? gateway() : undefined
+    if (ask) {
+      if (question.length > 500) {
+        tool.state = 'clarify'
+        tool.detail = '질문 길이 확인'
+        target.answer = '질문을 500자 이내로 줄여 주세요.'
+        return
+      }
+      pending.value = true
+      const request = new AbortController()
+      controller = request
+      try {
+        const result = await ask(question, request.signal)
+        if (current !== generation) return
+        target.symbol = result.symbol
+        target.answer = result.answer || '추가로 확인할 내용을 알려주세요.'
+        tool.state = result.intent ? 'done' : 'clarify'
+        tool.detail = 'Spring 에이전트 응답'
+        if (result.symbol && result.intent) {
+          const buy = /매수|구매/.test(question)
+          const sell = /매도/.test(question)
+          if (result.intent === 'ORDER_DRAFT' && buy !== sell) {
+            target.orderSide = sell ? 'sell' : 'buy'
+            target.link = {
+              label: '모의주문 조건 확인',
+              to: `/order/${result.symbol}?side=${target.orderSide}`,
+            }
+          } else {
+            target.link = {
+              label: '종목 상세 보기',
+              to: `/stocks/${result.symbol}`,
+            }
+          }
+        }
+      } catch {
+        if (current !== generation) return
+        tool.state = 'unavailable'
+        tool.detail = '분석 요청 실패'
+        target.answer =
+          '에이전트 응답을 불러오지 못했어요. 잠시 후 다시 질문해 주세요.'
+      } finally {
+        if (current === generation) pending.value = false
+      }
+      return
+    }
     if (!symbol) {
       tool.state = document ? 'clarify' : 'unavailable'
       tool.detail = '조회할 종목 확인 필요'
