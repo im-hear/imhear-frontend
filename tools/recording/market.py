@@ -45,6 +45,16 @@ async def listing():
     return list(catalog.values())
 
 
+@app.get("/api/v1/market/stocks")
+async def search(query: str = "", page: int = 0, size: int = 20):
+    if page < 0 or size < 1 or size > 50 or len(query) > 80:
+        raise HTTPException(400)
+    term = query.strip().casefold()
+    rows = [item for item in catalog.values() if term in item["name"].casefold() or term in item["symbol"].casefold()]
+    rows.sort(key=lambda item: item["symbol"])
+    return {"items": rows[page * size : (page + 1) * size], "total": len(rows), "page": page, "size": size}
+
+
 async def read(symbol, kind, ttl):
     if symbol not in catalog:
         raise HTTPException(404)
