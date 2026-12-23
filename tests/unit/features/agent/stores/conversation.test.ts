@@ -200,6 +200,30 @@ describe('agent financial query', () => {
     )
     expect(getQuote).not.toHaveBeenCalled()
   })
+  it('keeps both news and disclosure links for a combined evidence answer', async () => {
+    const ask = vi.fn(async () => ({
+      symbol: '086280',
+      intent: 'NEWS',
+      answer: '관련 뉴스와 공시 근거를 확인했어요.',
+      citations: [
+        {
+          label: '전자공시 DART · 2026-12-22',
+          url: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261222000001',
+        },
+      ],
+    }))
+    const chat = createConversation(() => ask)
+    await chat.send('086280 뉴스와 공시 알려줘')
+    const message = chat.messages.value[0]!
+    expect(ask).toHaveBeenCalledWith(
+      '086280 뉴스와 공시 알려줘',
+      expect.any(AbortSignal),
+    )
+    expect(message.link?.to).toBe('/news?symbol=086280&type=news')
+    expect(message.disclosureLink?.to).toBe(
+      '/news?symbol=086280&type=disclosures',
+    )
+  })
   it.each([
     '뉴스 살펴보기',
     '삼성전자와 SK하이닉스 공시',

@@ -92,10 +92,31 @@ async function speech(
   )
 }
 
-test('recommended keywords fill the composer accessibly without sending a question', async ({
+test('recommended keywords submit their question directly from the conversation', async ({
   page,
 }) => {
   await mockRecognition(page)
+  await page.route('**/api/v1/quotes/005930', (route) =>
+    route.fulfill({
+      json: {
+        schemaVersion: 1,
+        dataset: 'live-paper',
+        symbol: '005930',
+        price: '190900',
+        currency: 'KRW',
+        asOf: null,
+        receivedAt: '2026-12-06T08:00:00Z',
+        eventId: 'a'.repeat(64),
+        source: 'kis-rest-price',
+        status: 'unverified',
+        coverage: 'unknown',
+        sample: false,
+        maxAgeSeconds: 30,
+        policyVersion: 'provisional-v1',
+        previousClose: null,
+      },
+    }),
+  )
   await page.goto('/agent')
   const input = page.getByRole('textbox', {
     name: '투자 에이전트에게 질문하기',
@@ -105,11 +126,15 @@ test('recommended keywords fill the composer accessibly without sending a questi
   const suggestions = page.getByRole('group', { name: '추천 키워드' })
   await expect(suggestions).not.toContainText('추천 키워드')
   const chip = suggestions.getByRole('button', { name: '뉴스·공시' })
-  await chip.focus()
-  await page.keyboard.press('Enter')
-  await expect(input).toBeFocused()
-  await expect(input).toHaveValue('삼성전자 뉴스와 공시 알려줘')
-  await expect(page.locator('.user-message')).toHaveCount(1)
+  await chip.click()
+  await expect(input).toHaveValue('')
+  await expect(page.locator('.user-message')).toHaveCount(2)
+  await expect(page.locator('.user-message').last()).toContainText(
+    '삼성전자 뉴스와 공시 알려줘',
+  )
+  await expect(
+    page.getByRole('link', { name: '삼성전자 공시 보기' }),
+  ).toHaveAttribute('href', '/news?symbol=005930&type=disclosures')
 })
 
 test('recommended keywords retain spacing and touch targets in a narrow enlarged view', async ({

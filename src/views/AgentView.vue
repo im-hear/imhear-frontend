@@ -183,7 +183,7 @@ onBeforeUnmount(() => {
         <h2 class="sr-only">질문과 답변</h2>
         <div class="user-message">{{ message.question }}</div>
         <div class="assistant-message">
-          <AgentResult :message="message" @suggest="editQuestion" />
+          <AgentResult :message="message" @suggest="submit" />
           <div v-if="message.answer" class="answer-controls">
             <button
               class="text-button"
