@@ -5,7 +5,7 @@ import GuideNote from '@/components/ui/GuideNote.vue'
 import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { isRestQuote, providerName } from '@/features/stock/api/market.api'
 import { useRoute } from 'vue-router'
-import { findStock } from '@/features/stock/utils/stockCatalog'
+import { validListing, findStock } from '@/features/stock/utils/stockCatalog'
 import StockLogo from '@/features/stock/components/StockLogo.vue'
 import { formatWon, formatTime } from '@/utils/format'
 import { useWatchlistStore } from '@/features/watchlist/stores/watchlist'
@@ -138,6 +138,7 @@ const candles = computed(
   () =>
     chart.value?.bars.map((b) => ({
       time: b.start,
+      gapBefore: 'gapBefore' in b ? b.gapBefore : undefined,
       status: b.status,
       open: Number(b.open),
       high: Number(b.high),
@@ -202,7 +203,7 @@ function refreshQuote() {
 </script>
 
 <template>
-  <div v-if="/^\d{6}$/.test(symbol)" class="page stock-page page-enter">
+  <div v-if="validListing(symbol)" class="page stock-page page-enter">
     <RouterLink to="/search" class="back-link"
       ><AppIcon name="ArrowLeft" :size="20" />종목 목록</RouterLink
     >
@@ -259,16 +260,17 @@ function refreshQuote() {
           </p>
         </template>
         <p v-else class="section-caption">{{ change?.spoken }}</p>
-        <p class="section-caption" data-testid="quote-source-time">
+        <p class="section-caption quote-stamp" data-testid="quote-source-time">
           {{
             quote.sample
               ? '예시 데이터'
-              : isRestQuote(quote)
-                ? `${providerName(quote.source)} 현재가 조회 · 조회 시각`
-                : `${providerName(quote.source)} 수집 시세`
+              : providerName(quote.source) +
+                (isRestQuote(quote) ? ' 현재가 조회' : ' 수집 시세')
           }}
-          · {{ date }}
-          {{ formatTime(quote.asOf ?? quote.receivedAt) }}
+          <time :datetime="quote.asOf ?? quote.receivedAt">
+            {{ quote.asOf ? '마지막 체결' : '마지막 조회' }} {{ date }}
+            {{ formatTime(quote.asOf ?? quote.receivedAt) }}
+          </time>
         </p>
       </template>
       <p v-else class="quote-loading" :class="{ 'loading-status': loading }">
@@ -276,6 +278,31 @@ function refreshQuote() {
           loading ? '시세를 확인하고 있어요…' : '확인할 수 있는 시세가 없어요'
         }}
       </p>
+      <h2
+        v-if="
+          error ||
+          quote?.status === 'future' ||
+          quote?.sample ||
+          quote?.status === 'unverified'
+        "
+        class="section-caption"
+        aria-live="polite"
+      >
+        {{ statusLabel }}
+      </h2>
+      <span
+        v-else-if="quote?.status === 'stale'"
+        class="sr-only"
+        role="status"
+        >{{ statusLabel }}</span
+      >
+      <span
+        v-if="connection !== 'idle'"
+        class="sr-only"
+        data-testid="quote-connection"
+        role="status"
+        >{{ connectionLabel }}</span
+      >
       <div class="quote-actions" role="group" aria-label="현재가와 소리 조작">
         <button
           class="button button-secondary"
@@ -300,22 +327,6 @@ function refreshQuote() {
             refreshing ? '확인 중' : '시세 다시 확인'
           }}
         </button>
-      </div>
-    </section>
-    <section
-      v-if="connection !== 'idle'"
-      class="status-notice"
-      aria-label="시세 연결 상태"
-    >
-      <RefreshIcon />
-      <div>
-        <p role="status" data-testid="quote-connection">
-          {{ connectionLabel }}
-        </p>
-        <p>
-          연결 상태와 시세 기준 시각은 달라요. 아래 시세 상태를 함께
-          확인해주세요.
-        </p>
         <button
           v-if="connection === 'failed'"
           class="refresh-action"
@@ -323,25 +334,6 @@ function refreshQuote() {
         >
           <RefreshIcon />실시간 다시 연결
         </button>
-      </div>
-    </section>
-    <section
-      v-if="error || loading || quote?.status !== 'fresh'"
-      class="status-notice"
-    >
-      <AppIcon name="CircleAlert" />
-      <div>
-        <h2 aria-live="polite" aria-atomic="true">{{ statusLabel }}</h2>
-        <p v-if="quote?.sample">예시 시세예요.</p>
-        <p v-else-if="quote && isRestQuote(quote)">
-          조회한 시세예요. 체결 기준 시각이 없어 실시간 여부는 확인할 수 없어요.
-        </p>
-        <p v-else-if="quote">
-          마지막 확인 {{ date }}
-          {{ formatTime(quote.asOf ?? quote.receivedAt) }}. 화면의 가격 기준
-          시각을 확인해주세요.
-        </p>
-        <p v-else>시세를 불러오지 못했어요. 잠시 후 다시 확인해주세요.</p>
       </div>
     </section>
     <section class="panel chart-panel">
@@ -389,16 +381,18 @@ function refreshQuote() {
         <GuideNote v-else title="차트 기준">
           {{
             period === '1주'
-              ? '마지막 시세 기준 최근 7일 · 60분 간격'
+              ? '마지막 시세 기준 최근 7일 · 5분 간격'
               : '마지막 시세 기준 최근 24시간 · 1분 간격'
           }}
           · 수집된 구간만 표시해요.
           <span
             v-if="
-              chart?.source === 'kiwoom-ticks' &&
-              chart.bars.some(
-                (bar) => 'source' in bar && bar.source === 'kiwoom-rest-minute',
-              )
+              chart?.source === 'kiwoom-mixed' ||
+              (chart?.source === 'kiwoom-ticks' &&
+                chart.bars.some(
+                  (bar) =>
+                    'source' in bar && bar.source === 'kiwoom-rest-minute',
+                ))
             "
             >누락된 구간은 키움에서 조회한 1분봉으로 채웠어요.</span
           >
@@ -406,7 +400,11 @@ function refreshQuote() {
             >분봉과 현재가의 기준 시각이 다를 수 있어요.</span
           >
         </GuideNote>
-        <section class="status-notice" aria-labelledby="trend-title">
+        <section
+          v-if="period === '3개월'"
+          class="status-notice"
+          aria-labelledby="trend-title"
+        >
           <AppIcon name="ChartNoAxesCombined" />
           <div>
             <h2 id="trend-title">수집 구간 경향</h2>
@@ -440,7 +438,8 @@ function refreshQuote() {
           :stock="stock"
           :candles="candles"
           :sample="chart.sample"
-          :unavailable="chartLoading || !!chartError"
+          :unavailable="!!chartError"
+          :trend="trend"
           :notice="
             chartError ||
             (quote?.status === 'stale'
@@ -450,6 +449,7 @@ function refreshQuote() {
                 : '')
           "
           :interval-minutes="chart.intervalMinutes"
+          @read-trend="readTrend"
         />
         <div v-else class="empty-state" role="status">
           <AppIcon
@@ -568,6 +568,11 @@ function refreshQuote() {
 </template>
 
 <style scoped>
+.quote-stamp time {
+  display: block;
+  font-variant-numeric: tabular-nums;
+}
+
 .quote-actions {
   display: grid;
   gap: 10px;

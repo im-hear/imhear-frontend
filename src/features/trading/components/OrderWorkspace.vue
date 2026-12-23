@@ -13,7 +13,16 @@ import GuideNote from '@/components/ui/GuideNote.vue'
 import OrderTicket from './OrderTicket.vue'
 import OrderHistory from './OrderHistory.vue'
 
-defineProps<{ symbol?: string; initialSide?: 'BUY' | 'SELL' }>()
+defineProps<{
+  symbol?: string
+  initialSide?: 'BUY' | 'SELL'
+  resumeDraftId?: string
+  initialTerms?: {
+    quantity?: string
+    orderType?: 'MARKET' | 'LIMIT'
+    limitPrice?: string
+  }
+}>()
 const { accountId, state, pending, load } = useOrderAccount()
 const livePrice = ref<string>()
 const { submission, busy, error, submit, recheck, reset } = useOrderExecution(
@@ -110,8 +119,15 @@ const clock = new Intl.DateTimeFormat('ko-KR', {
         수량을 확인해 주세요.
       </p>
       <p v-else-if="receipt?.status === 'REJECTED'">{{ rejection }}</p>
+      <p v-else-if="receipt?.status === 'SUBMITTING'">
+        키움 모의투자의 접수 결과를 기다리고 있어요.
+      </p>
+      <p v-else>
+        키움 주문번호가 아직 확인되지 않았어요. 주문·체결 내역에서 확인해
+        주세요.
+      </p>
       <GuideNote
-        v-else
+        v-if="receipt?.status !== 'ACCEPTED' && receipt?.status !== 'REJECTED'"
         icon="CircleAlert"
         title="같은 주문을 다시 제출하지 마세요"
       >
@@ -175,6 +191,8 @@ const clock = new Intl.DateTimeFormat('ko-KR', {
         :account-id="accountId"
         :symbol="symbol"
         :initial-side="initialSide"
+        :resume-draft-id="resumeDraftId"
+        :initial-terms="initialTerms"
         :approving="busy"
         :approval-error="error"
         @submit="submit"

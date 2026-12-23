@@ -1,3 +1,4 @@
+import { validListing, onDemand } from '../utils/stockCatalog'
 import { usePeriodChart } from './usePeriodChart'
 import { computed, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
 import {
@@ -109,11 +110,12 @@ export function useStockMarket(
       ageQuote(next, Date.now())?.status !== 'fresh'
     )
       return
-    const step = period.value === '1주' ? 3600000 : 60000
+    const step = period.value === '1주' ? 300000 : 60000
     const bucket = Math.floor(Date.parse(next.asOf) / step) * step
     const current = chart.value
     if (
-      current?.source === 'kiwoom-ticks' &&
+      (current?.source === 'kiwoom-ticks' ||
+        current?.source === 'kiwoom-mixed') &&
       current.intervalMinutes * 60000 === step
     ) {
       const bar = current.bars.at(-1)
@@ -145,7 +147,11 @@ export function useStockMarket(
   function reconnect() {
     stopStream?.()
     stopStream = undefined
-    if (disposed || !latest?.source.startsWith('kiwoom-')) {
+    if (
+      disposed ||
+      onDemand(symbol.value) ||
+      !latest?.source.startsWith('kiwoom-')
+    ) {
       connection.value = 'idle'
       return
     }
@@ -213,7 +219,7 @@ export function useStockMarket(
     chartLoading.value = true
     chartError.value = ''
     try {
-      const interval = range === '1주' ? 60 : 1,
+      const interval = range === '1주' ? 5 : 1,
         step = interval * 60000
       const end = new Date(Math.floor(Date.parse(anchor) / step) * step + step)
       const start = new Date(
@@ -322,7 +328,7 @@ export function useStockMarket(
     refreshing.value = false
     chartLoading.value = false
     connection.value = 'idle'
-    if (/^\d{6}$/.test(symbol.value)) void refresh(true)
+    if (validListing(symbol.value)) void refresh(true)
     else {
       loading.value = false
       error.value = '종목 코드를 확인해주세요.'

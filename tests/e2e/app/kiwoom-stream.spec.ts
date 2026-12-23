@@ -124,7 +124,7 @@ test('recovers via a fresh snapshot and still shows stale source time', async ({
     '+11,000원 (+15.71%)',
   )
   await expect(
-    page.getByRole('heading', { name: '시세 업데이트가 지연되고 있어요' }),
+    page.getByTestId('quote-source-time').getByText(/마지막 체결/),
   ).toBeVisible()
   await page.setViewportSize({ width: 320, height: 844 })
   expect(

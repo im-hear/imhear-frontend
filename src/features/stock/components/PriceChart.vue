@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import CandleWindow from './CandleWindow.vue'
+import { chartScale } from '../utils/chartScale'
 import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import type { Candle, Stock } from '@/features/stock/types/stock.types'
 import { formatTime, formatWon } from '@/utils/format'
@@ -10,15 +12,14 @@ import {
   stopAudioWithFeedback,
   speechMode,
 } from '@/features/accessibility/stores/audio'
-import { useToastStore } from '@/stores/toast'
+import ChartSoundToggle from './ChartSoundToggle.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import ChartSonification from '@/features/stock/components/ChartSonification.vue'
 import {
   candleNarration,
   type NarrationContext,
 } from '@/features/stock/utils/candleNarration'
-const { preferences, updatePreferences } = usePreferencesStore()
-const { showToast } = useToastStore()
+const { preferences } = usePreferencesStore()
 const props = withDefaults(
   defineProps<{
     candles: Candle[]
@@ -26,10 +27,12 @@ const props = withDefaults(
     sample?: boolean
     intervalMinutes?: number
     notice?: string
+    trend?: string
     unavailable?: boolean
   }>(),
-  { sample: true, intervalMinutes: 1, notice: '' },
+  { sample: true, intervalMinutes: 1, notice: '', trend: '' },
 )
+const emit = defineEmits<{ readTrend: [] }>()
 const selected = ref(props.candles.length - 1)
 const table = ref(false)
 const view = ref<'line' | 'candles'>('line')
@@ -42,30 +45,20 @@ const max = computed(() => Math.max(...props.candles.map((c) => c.high)))
 const min = computed(() => Math.min(...props.candles.map((c) => c.low)))
 const y = (value: number) =>
   28 + ((max.value - value) / Math.max(1, max.value - min.value)) * 180
-const x = (index: number) => {
-  const first = Date.parse(props.candles[0]!.time)
-  const last = Date.parse(props.candles.at(-1)!.time)
-  return (
-    12 +
-    ((Date.parse(props.candles[index]!.time) - first) /
-      Math.max(1, last - first)) *
-      496
-  )
-}
+const scale = computed(() => chartScale(props.candles, props.intervalMinutes))
+const x = (index: number) => scale.value.positions[index]!
+const direction = computed(() =>
+  Math.sign((props.candles.at(-1)?.close ?? 0) - (props.candles[0]?.open ?? 0)),
+)
 const segments = computed(() => {
   const groups: number[][] = []
-  props.candles.forEach((c, index) => {
-    const previous = props.candles[index - 1]
-    if (
-      !previous ||
-      Date.parse(c.time) - Date.parse(previous.time) >
-        props.intervalMinutes * 60000
-    )
-      groups.push([])
+  props.candles.forEach((_, index) => {
+    if (!index || scale.value.breaks.has(index)) groups.push([])
     groups.at(-1)!.push(index)
   })
   return groups.map((indices) => ({
     first: x(indices[0]!),
+    single: indices.length === 1 ? y(props.candles[indices[0]!]!.close) : null,
     last: x(indices.at(-1)!),
     points: indices
       .map((i) => `${x(i)},${y(props.candles[i]!.close)}`)
@@ -116,7 +109,7 @@ function readSelected(mode: 'brief' | 'detail' = 'brief') {
       candle: { ...c },
       sample: props.sample,
       intervalMinutes: props.intervalMinutes,
-      notice: props.notice,
+      notice: '',
       now: Date.now(),
     },
     mode,
@@ -131,16 +124,6 @@ function readSelected(mode: 'brief' | 'detail' = 'brief') {
     },
   })
   selectedReading = { mode, active }
-}
-function toggleChartSound() {
-  stopAudio()
-  updatePreferences({ sound: !preferences.sound })
-  showToast(
-    preferences.sound
-      ? '차트 소리를 켰어요. 차트를 움직이면 가격 변화를 소리로 들을 수 있어요.'
-      : '차트 소리를 껐어요.',
-    { title: '차트 소리', icon: 'Volume2' },
-  )
 }
 function pointerSelect(event: PointerEvent) {
   const bounds =
@@ -175,7 +158,6 @@ watch(
   },
 )
 watch(
-  // 현재가 지연 안내는 다음 읽기에 반영하고 진행 중인 봉 낭독은 유지한다.
   () => [props.intervalMinutes, props.sample],
   () => {
     completedContext = undefined
@@ -229,7 +211,30 @@ watch(
         visualRequested ? '차트 그림 숨기기' : '차트 그림 보기'
       }}
     </button>
-    <div v-if="visualVisible" class="chart-frame">
+    <CandleWindow
+      v-if="visualVisible && view === 'candles'"
+      :bars="candles"
+      :selected="selected"
+      :label="stock.name"
+      :date-at="(i) => candleTime(candles[i]!.time)"
+      @choose="choose"
+    />
+    <div
+      v-else-if="visualVisible"
+      class="chart-frame"
+      :style="{
+        '--series':
+          direction > 0
+            ? 'var(--up)'
+            : direction < 0
+              ? 'var(--down)'
+              : 'var(--muted)',
+      }"
+    >
+      <div class="range-prices">
+        <span>최고 {{ formatWon(String(max)) }}</span>
+        <span>최저 {{ formatWon(String(min)) }}</span>
+      </div>
       <svg
         class="chart-svg"
         viewBox="0 0 520 250"
@@ -250,35 +255,21 @@ watch(
             class="chart-grid"
           />
         </g>
-        <template v-if="view === 'line'">
-          <template v-for="segment in segments" :key="segment.first">
-            <polygon
-              :points="`${segment.first},214 ${segment.points} ${segment.last},214`"
-              class="chart-area"
-            />
-            <polyline :points="segment.points" class="chart-line" />
-          </template>
+        <template v-for="segment in segments" :key="segment.first">
+          <polygon
+            :points="`${segment.first},214 ${segment.points} ${segment.last},214`"
+            class="chart-area"
+          />
+          <circle
+            v-if="segment.single !== null"
+            class="chart-single"
+            :cx="segment.first"
+            :cy="segment.single"
+            r="2"
+            fill="var(--series)"
+          />
+          <polyline v-else :points="segment.points" class="chart-line" />
         </template>
-        <g v-else>
-          <g
-            v-for="(candle, index) in candles"
-            :key="candle.time"
-            :class="candle.close >= candle.open ? 'candle-up' : 'candle-down'"
-          >
-            <line
-              :x1="x(index)"
-              :x2="x(index)"
-              :y1="y(candle.high)"
-              :y2="y(candle.low)"
-            />
-            <rect
-              :x="x(index) - 4"
-              :y="Math.min(y(candle.open), y(candle.close))"
-              width="8"
-              :height="Math.max(2, Math.abs(y(candle.open) - y(candle.close)))"
-            />
-          </g>
-        </g>
         <line
           :x1="x(selected)"
           :x2="x(selected)"
@@ -307,12 +298,20 @@ watch(
         }}</span>
       </div>
     </div>
+    <p
+      v-if="visualVisible && view === 'line' && scale.breaks.size"
+      class="section-caption"
+    >
+      휴장이나 시세가 없는 구간은 선으로 잇지 않아요.
+    </p>
     <ChartSonification
       :candles="candles"
       :interval-minutes="intervalMinutes"
       :sample="sample"
       :notice="notice"
       :unavailable="unavailable"
+      :trend="trend"
+      @read-trend="emit('readTrend')"
       @position="selected = $event"
     />
     <label class="chart-range-label"
@@ -385,16 +384,10 @@ watch(
       ><button class="button button-secondary" @click="readSelected('brief')">
         <AppIcon name="Volume2" />선택 시점 읽기</button
       ><button class="button button-secondary" @click="readSelected('detail')">
-        <AppIcon name="Volume2" />상세 읽기</button
-      ><button
-        class="button button-secondary"
-        :aria-pressed="preferences.sound"
-        @click="toggleChartSound"
-      >
-        <AppIcon name="Volume2" />{{
-          preferences.sound ? '차트 소리 끄기' : '차트 소리 켜기'
-        }}</button
-      ><button class="button button-secondary" @click="stopAudioWithFeedback">
+        <AppIcon name="Volume2" />상세 읽기
+      </button>
+      <ChartSoundToggle />
+      <button class="button button-secondary" @click="stopAudioWithFeedback">
         <AppIcon name="Square" />소리 중지
       </button>
     </div>
@@ -453,6 +446,41 @@ watch(
 </template>
 
 <style scoped>
+.chart-frame {
+  container-type: inline-size;
+}
+.chart-time-labels {
+  grid-column: 1/-1;
+}
+@container (max-width: 32rem) {
+  .chart-time-labels span:nth-child(2):not(:last-child) {
+    display: none;
+  }
+  .chart-time-labels {
+    font-size: 0.875rem;
+  }
+}
+
+.range-prices {
+  grid-column: 1/-1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.chart-frame .chart-svg .chart-line {
+  stroke: var(--series);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.chart-frame .chart-svg .chart-area {
+  fill: var(--series);
+  opacity: 0.09;
+}
+.chart-frame .chart-dot {
+  fill: var(--series);
+}
 .price-chart > .chart-controls {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }

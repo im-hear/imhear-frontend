@@ -62,6 +62,8 @@ async function openOrder(
   failFirst = false,
   fontScale = 1,
   streamUrl?: string,
+  handoff = false,
+  fromVoice = false,
 ) {
   const keys: string[] = []
   const unexpected: string[] = []
@@ -184,10 +186,65 @@ async function openOrder(
     unexpected.push(operation)
     return route.abort()
   })
-  await page.goto('/order/005930?side=' + side.toLowerCase())
-  if (side === 'BUY')
-    await page.getByRole('textbox', { name: '지정가' }).fill('70000')
-  else await page.getByRole('radio', { name: '시장가' }).check()
+  if (fromVoice) {
+    const text = '삼성전자 2주를 지정가 7만 원에 매수'
+    await page.addInitScript(() => {
+      class Recognition {
+        onresult?: (event: unknown) => void
+        start() {
+          window.addEventListener(
+            'order-voice',
+            (event) => {
+              this.onresult?.({
+                results: [
+                  {
+                    0: { transcript: (event as CustomEvent<string>).detail },
+                    isFinal: true,
+                    length: 1,
+                  },
+                ],
+              })
+            },
+            { once: true },
+          )
+        }
+        abort() {}
+        stop() {}
+      }
+      Object.assign(window, { SpeechRecognition: Recognition })
+    })
+    await page.route('**/api/v1/agent/questions', (route) => {
+      expect(route.request().postDataJSON()).toEqual({ query: text })
+      expect(route.request().headers().authorization).toBe(
+        'Bearer ' + session.accessToken,
+      )
+      return route.fulfill({
+        json: { route: { intent: 'ORDER_DRAFT', symbol: '005930' } },
+      })
+    })
+    await page.goto('/agent')
+    await page.getByRole('button', { name: '음성 대화' }).click()
+    await expect(page.getByRole('dialog')).toContainText('듣고 있어요')
+    await page.evaluate((detail) => {
+      window.dispatchEvent(new CustomEvent('order-voice', { detail }))
+    }, text)
+    await page.getByRole('link', { name: '모의주문 조건 확인' }).click()
+    await expect(page.getByRole('textbox', { name: '지정가' })).toHaveValue(
+      '70000',
+    )
+    await expect(page.getByRole('textbox', { name: '주문 수량' })).toHaveValue(
+      '2',
+    )
+  } else {
+    await page.goto(
+      '/order/005930?side=' +
+        side.toLowerCase() +
+        (handoff ? '&handoff=1&quantity=2&orderType=MARKET' : ''),
+    )
+    if (side === 'BUY')
+      await page.getByRole('textbox', { name: '지정가' }).fill('70000')
+    else await page.getByRole('radio', { name: '시장가' }).check()
+  }
   await page.getByRole('button', { name: '주문 가능 금액·수량 조회' }).click()
   await expect(page.locator('main')).toContainText('210,000')
   const quantity = page.getByRole('textbox', { name: '주문 수량' })
@@ -227,6 +284,29 @@ test('limit buy blocks excess quantity and handles an expired draft without send
     page.getByRole('button', { name: '초안 다시 확인' }),
   ).toHaveCount(0)
   expect(keys).toHaveLength(1)
+  expect(unexpected).toEqual([])
+})
+
+test('partial agent handoff leaves quantity and price type for explicit entry', async ({
+  page,
+}) => {
+  const { keys, unexpected } = await openOrder(page, 'BUY')
+  for (const [query, quantity] of [
+    ['', ''],
+    ['&quantity=2', '2'],
+  ]) {
+    await page.goto('/order/005930?side=buy&handoff=1' + query)
+    await expect(page.getByRole('radio', { name: '매수' })).toBeChecked()
+    await expect(page.getByRole('radio', { name: '지정가' })).not.toBeChecked()
+    await expect(page.getByRole('radio', { name: '시장가' })).not.toBeChecked()
+    await expect(page.getByRole('textbox', { name: '주문 수량' })).toHaveValue(
+      quantity!,
+    )
+    await expect(
+      page.getByRole('button', { name: '초안 만들기' }),
+    ).toBeDisabled()
+  }
+  expect(keys).toEqual([])
   expect(unexpected).toEqual([])
 })
 
@@ -303,7 +383,7 @@ test('a truncated successful response retains the original intent key', async ({
   await create.click()
   await expect(page.getByRole('alert')).toBeVisible()
   expect(keys).toHaveLength(1)
-  await create.click()
+  await page.getByRole('button', { name: '기존 초안 복구' }).click()
   await expect(page.getByRole('heading', { name: '주문 초안' })).toBeVisible()
   expect(keys).toEqual([keys[0], keys[0]])
 })
@@ -320,9 +400,43 @@ test('market sell omits limit price and reuses the intent key only on explicit r
   await create.click()
   await expect(page.getByRole('alert')).toBeVisible()
   expect(keys).toHaveLength(1)
-  await create.click()
+  await page.getByRole('button', { name: '기존 초안 복구' }).click()
   await expect(page.getByRole('heading', { name: '주문 초안' })).toBeVisible()
   expect(keys).toEqual([keys[0], keys[0]])
+  expect(unexpected).toEqual([])
+})
+
+test('recovers the same stored draft after reloading without another capacity lookup', async ({
+  page,
+}) => {
+  const { keys, unexpected, quantity, create } = await openOrder(
+    page,
+    'SELL',
+    false,
+    1,
+    undefined,
+    true,
+  )
+  const stored = new Map<string, string>()
+  await page.route('**/order-drafts', async (route) => {
+    const key = route.request().headers()['idempotency-key']!
+    if (stored.has(key)) return route.fallback()
+    stored.set(key, draftId)
+    keys.push(key)
+    await route.abort('connectionreset')
+  })
+  await expect(quantity).toHaveValue('2')
+  expect(keys).toHaveLength(0)
+  await create.click()
+  await expect(page.getByRole('alert')).toContainText('초안 생성 결과')
+  await page.reload()
+  await expect(page.getByRole('radio', { name: '시장가' })).toBeChecked()
+  await expect(quantity).toHaveValue('2')
+  await page.getByRole('button', { name: '기존 초안 복구' }).click()
+  await expect(page.getByRole('heading', { name: '주문 초안' })).toBeVisible()
+  expect(keys).toHaveLength(2)
+  expect(keys[0]).toBe(keys[1])
+  expect(stored.size).toBe(1)
   expect(unexpected).toEqual([])
 })
 
@@ -348,6 +462,7 @@ async function prepareSubmission(
     | 'rejected'
     | 'disabled'
     | 'busy',
+  fromVoice = false,
 ) {
   // Exercise the real browser adapter and serialization without touching a device.
   await page.addInitScript((cancel) => {
@@ -376,7 +491,15 @@ async function prepareSubmission(
       },
     })
   }, outcome === 'cancelled')
-  const { keys, quantity, create, unexpected } = await openOrder(page, 'BUY')
+  const { keys, quantity, create, unexpected } = await openOrder(
+    page,
+    'BUY',
+    false,
+    1,
+    undefined,
+    false,
+    fromVoice,
+  )
   const writes: string[] = []
   const attempts: string[] = []
   await page.route('**' + orderPath + '/**', async (route) => {
@@ -469,7 +592,7 @@ async function prepareSubmission(
       json: receipt(outcome),
     })
   })
-  await quantity.fill('2')
+  if (!fromVoice) await quantity.fill('2')
   await create.click()
   const submit = page.getByRole('button', { name: '패스키로 모의주문 제출' })
   await expect(submit).toBeDisabled()
@@ -484,6 +607,16 @@ async function prepareSubmission(
   await submit.click()
   return { submit, writes, attempts, unexpected }
 }
+
+test('voice order intent hands off terms and requires a passkey before receipt', async ({
+  page,
+}) => {
+  const { writes, unexpected } = await prepareSubmission(page, 'ACCEPTED', true)
+  await expect(page.getByRole('heading', { name: '주문 접수' })).toBeVisible()
+  await expect(page.locator('main')).toContainText('0012345')
+  expect(writes).toEqual(['/approval/options', '/execute'])
+  expect(unexpected).toEqual([])
+})
 
 test('explicit confirmation submits one signed request with a separate key and distinguishes receipt from fill', async ({
   page,

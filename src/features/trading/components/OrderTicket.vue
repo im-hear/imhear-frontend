@@ -3,7 +3,7 @@ import RefreshIcon from '@/components/ui/RefreshIcon.vue'
 import GuideNote from '@/components/ui/GuideNote.vue'
 import { findStock } from '@/features/stock/utils/stockCatalog'
 import { speak, stopAudio } from '@/features/accessibility/stores/audio'
-import { computed, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { formatDecimal as number } from '@/features/portfolio/utils/formatDecimal'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import ThreeDIcon from '@/components/common/ThreeDIcon.vue'
@@ -16,6 +16,12 @@ const props = defineProps<{
   initialSide: 'BUY' | 'SELL'
   approving: boolean
   approvalError: string
+  resumeDraftId?: string
+  initialTerms?: {
+    quantity?: string
+    orderType?: 'MARKET' | 'LIMIT'
+    limitPrice?: string
+  }
 }>()
 const emit = defineEmits<{
   submit: [draft: OrderDraft]
@@ -60,13 +66,22 @@ const {
   validQuantity,
   exceeds,
   canCreate,
+  recovering,
   edit,
   lookup,
   create,
   check,
-} = useOrderDraft(props.accountId, props.symbol, props.initialSide, () =>
-  emit('accessLost'),
+  resume,
+} = useOrderDraft(
+  props.accountId,
+  props.symbol,
+  props.initialSide,
+  () => emit('accessLost'),
+  props.initialTerms,
 )
+onMounted(() => {
+  if (props.resumeDraftId) void resume(props.resumeDraftId)
+})
 const currentPrice = computed(() =>
   props.livePrice && /^[1-9]\d{0,11}$/.test(props.livePrice)
     ? props.livePrice
@@ -223,13 +238,16 @@ function readOrder() {
           :aria-invalid="!!price && !validPrice"
         />
       </div>
-      <GuideNote v-else title="시장가 주문 안내">
+      <GuideNote v-else-if="orderType === 'MARKET'" title="시장가 주문 안내">
         가격을 지정하지 않아요. 실제 체결 가격은 예상 금액을 계산할 때 쓴 가격과
         다를 수 있어요.
         <span v-if="side === 'BUY'"
           >매수 가능 수량은 당일 상한가를 기준으로 정해요.</span
         >
       </GuideNote>
+      <p v-else class="fine-print">
+        가격 유형을 선택해 주세요. 지정가를 선택하면 가격을 입력할 수 있어요.
+      </p>
       <p
         v-if="!validPrice && price"
         id="price-error"
@@ -340,7 +358,8 @@ function readOrder() {
         :disabled="!canCreate"
         @click="create"
       >
-        초안 만들기<AppIcon name="ArrowRight" />
+        {{ recovering ? '기존 초안 복구' : '초안 만들기'
+        }}<AppIcon name="ArrowRight" />
       </button>
     </template>
     <template v-else>

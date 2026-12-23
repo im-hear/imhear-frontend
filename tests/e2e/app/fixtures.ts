@@ -2,6 +2,7 @@ import { test as base, expect } from '@playwright/test'
 import {
   findStock,
   sampleCandles,
+  stocks,
 } from '../../../src/features/stock/utils/stockCatalog'
 
 export function quoteFixture(symbol = '005930', state = 'sample') {
@@ -64,6 +65,25 @@ export function barsFixture(url: URL, symbol = '005930', sample = true) {
 // Existing UI tests use explicit network fixtures, never production fallbacks.
 export const test = base.extend({
   page: async ({ page }, use) => {
+    await page.route('**/api/v1/market/stocks?*', async (route) => {
+      const params = new URL(route.request().url()).searchParams
+      const query = (params.get('query') ?? '')
+        .trim()
+        .toLocaleLowerCase('ko-KR')
+      const pageNumber = Number(params.get('page') ?? 0)
+      const size = Number(params.get('size') ?? 20)
+      const matches = stocks.filter((stock) =>
+        `${stock.name} ${stock.symbol}`
+          .toLocaleLowerCase('ko-KR')
+          .includes(query),
+      )
+      await route.fulfill({
+        json: {
+          items: matches.slice(pageNumber * size, (pageNumber + 1) * size),
+          total: matches.length,
+        },
+      })
+    })
     await page.route('**/api/v1/quotes/*', async (route) => {
       const state = new URL(page.url()).searchParams.get('state') || 'sample'
       if (state === 'loading') return

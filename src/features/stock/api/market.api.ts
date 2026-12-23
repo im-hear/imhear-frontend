@@ -8,6 +8,9 @@ import {
   type PeriodChart,
 } from '../utils/periodChart'
 import { validateChange, type QuoteChange } from '../utils/quoteChange'
+import { onDemand, validListing } from '../utils/stockCatalog'
+const endpoint = (symbol: string) =>
+  onDemand(symbol) ? '/api/capture' : '/api/v1'
 import { requestResponse } from '@/lib/http'
 
 export type MarketQuote = QuoteChange & {
@@ -39,8 +42,13 @@ export type MarketBar = {
   volume: number
   revision: string
   observedMinutes: number
+  gapBefore?: 'none' | 'closed' | 'unknown'
   source:
-    'kis-ticks' | 'kis-rest-minute' | 'kiwoom-ticks' | 'kiwoom-rest-minute'
+    | 'kis-ticks'
+    | 'kis-rest-minute'
+    | 'kiwoom-ticks'
+    | 'kiwoom-rest-minute'
+    | 'kiwoom-mixed'
   status: 'provisional'
   coverage: 'unknown'
 }
@@ -52,7 +60,11 @@ export type MarketBars = {
   end: string
   intervalMinutes: number
   source:
-    'kis-ticks' | 'kis-rest-minute' | 'kiwoom-ticks' | 'kiwoom-rest-minute'
+    | 'kis-ticks'
+    | 'kis-rest-minute'
+    | 'kiwoom-ticks'
+    | 'kiwoom-rest-minute'
+    | 'kiwoom-mixed'
   coverage: 'unknown'
   sample: boolean
   bars: MarketBar[]
@@ -106,6 +118,7 @@ function common(value: unknown, symbol: string) {
       'kiwoom-ticks',
       'kiwoom-rest-price',
       'kiwoom-rest-minute',
+      'kiwoom-mixed',
     ].includes(String(n.source)) ||
     n.coverage !== 'unknown' ||
     typeof n.dataset !== 'string' ||
@@ -146,9 +159,9 @@ async function readQuote(
   path: '' | '/snapshot',
   signal?: AbortSignal,
 ): Promise<MarketQuote> {
-  if (!/^\d{6}$/.test(symbol)) throw new MarketApiError('INVALID_SYMBOL')
+  if (!validListing(symbol)) throw new MarketApiError('INVALID_SYMBOL')
   const n = common(
-    await read(`/api/v1/quotes/${symbol}${path}`, signal),
+    await read(`${endpoint(symbol)}/quotes/${symbol}${path}`, signal),
     symbol,
   )
   const validSourceTime = ['kis-rest-price', 'kiwoom-rest-price'].includes(
@@ -185,7 +198,7 @@ export async function getBars(
   interval: number,
   signal?: AbortSignal,
 ): Promise<MarketBars> {
-  if (!/^\d{6}$/.test(symbol) || !time(start) || !time(end))
+  if (!validListing(symbol) || !time(start) || !time(end))
     throw new MarketApiError('INVALID_MARKET_QUERY')
   const params = new URLSearchParams({
     start,
@@ -193,7 +206,7 @@ export async function getBars(
     intervalMinutes: String(interval),
   })
   const n = common(
-    await read(`/api/v1/bars/${symbol}?${params}`, signal),
+    await read(`${endpoint(symbol)}/bars/${symbol}?${params}`, signal),
     symbol,
   )
   if (
@@ -207,6 +220,7 @@ export async function getBars(
       'kis-rest-minute',
       'kiwoom-ticks',
       'kiwoom-rest-minute',
+      'kiwoom-mixed',
     ].includes(String(n.source)) ||
     !Array.isArray(n.bars) ||
     n.bars.length > 10080
@@ -230,7 +244,7 @@ export async function getBars(
       Number(b.low) > Math.min(Number(b.open), Number(b.close)) ||
       Number(b.high) < Math.max(Number(b.open), Number(b.close)) ||
       !Number.isSafeInteger(b.volume) ||
-      Number(b.volume) < (String(n.source).endsWith('-rest-minute') ? 0 : 1) ||
+      Number(b.volume) < (String(b.source).endsWith('-rest-minute') ? 0 : 1) ||
       !Number.isInteger(b.observedMinutes) ||
       Number(b.observedMinutes) < 1 ||
       Number(b.observedMinutes) > interval ||
@@ -242,7 +256,14 @@ export async function getBars(
           /^(0|[1-9]\d{0,18})$/.test(b.revision) &&
           BigInt(b.revision) <= 9223372036854775807n
         )) ||
-      b.source !== n.source ||
+      (n.source === 'kiwoom-mixed'
+        ? !['kiwoom-ticks', 'kiwoom-rest-minute', 'kiwoom-mixed'].includes(
+            String(b.source),
+          )
+        : b.source !== n.source) ||
+      (b.source === 'kiwoom-mixed' && Number(b.observedMinutes) < 2) ||
+      (b.gapBefore !== undefined &&
+        !['none', 'closed', 'unknown'].includes(String(b.gapBefore))) ||
       b.status !== 'provisional' ||
       b.coverage !== 'unknown'
     )
@@ -303,7 +324,7 @@ export async function getPeriodChart(
 ): Promise<PeriodChart> {
   const { start, end } = range
   if (
-    !/^\d{6}$/.test(symbol) ||
+    !validListing(symbol) ||
     !Object.hasOwn(intervals, interval) ||
     !validDay(start) ||
     !validDay(end) ||
@@ -314,7 +335,8 @@ export async function getPeriodChart(
   if (!/^live-kiwoom-(paper|real)$/.test(dataset))
     throw new MarketApiError('CHART_SOURCE_DISABLED')
   const response = await requestResponse(
-    '/api/v1/charts/' +
+    endpoint(symbol) +
+      '/charts/' +
       symbol +
       '?' +
       new URLSearchParams({ interval, start, end }),

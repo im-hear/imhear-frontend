@@ -81,12 +81,64 @@ export const stocks: Stock[] = [
   },
 ]
 
-export function findStock(symbol: string): Stock | undefined {
+export type Listing = Pick<
+  Stock,
+  'symbol' | 'name' | 'market' | 'initial' | 'color'
+>
+const extra = new Map<string, Listing>()
+export function registerListings(rows: Listing[]) {
+  for (const row of rows) {
+    if (
+      /^[A-Z0-9]{6}$/.test(row.symbol) &&
+      row.name &&
+      ['코스피', '코스닥'].includes(row.market)
+    ) {
+      extra.set(row.symbol, {
+        ...row,
+        initial: row.initial || row.name.slice(0, 2),
+        color: row.color || '#23567C',
+      })
+    }
+  }
+}
+export const onDemand = (symbol: string) => extra.has(symbol)
+export const validListing = (symbol: string) =>
+  /^\d{6}$/.test(symbol) || onDemand(symbol)
+export async function loadListings() {
+  if (!import.meta.env.DEV || import.meta.env.MODE !== 'recording') return
+  const response = await fetch('/api/capture/catalog', {
+    signal: AbortSignal.timeout(6000),
+  })
+  if (!response.ok) throw new Error('종목 목록 조회 실패')
+  const rows: unknown = await response.json()
+  if (!Array.isArray(rows)) throw new Error('종목 목록 형식 오류')
+  for (const row of rows) {
+    if (
+      typeof row?.symbol !== 'string' ||
+      !/^[A-Z0-9]{6}$/.test(row.symbol) ||
+      typeof row.name !== 'string' ||
+      !row.name ||
+      !['코스피', '코스닥'].includes(row.market) ||
+      stocks.some((s) => s.symbol === row.symbol)
+    )
+      continue
+    extra.set(row.symbol, {
+      symbol: row.symbol,
+      name: row.name,
+      market: row.market,
+      initial: row.name.slice(0, 2),
+      color: '#23567C',
+    })
+  }
+}
+export function findStock(symbol: string): Listing | undefined {
+  if (extra.has(symbol)) return extra.get(symbol)
+
   return stocks.find((stock) => stock.symbol === symbol)
 }
-export function searchStocks(query: string): Stock[] {
+export function searchStocks(query: string): Listing[] {
   const normalized = query.trim().toLocaleLowerCase('ko-KR')
-  return stocks.filter((stock) =>
+  return [...stocks, ...extra.values()].filter((stock) =>
     `${stock.name} ${stock.symbol}`
       .toLocaleLowerCase('ko-KR')
       .includes(normalized),

@@ -32,7 +32,7 @@ if (
 
 const proof = readEmailProof(window.location, window.history)
 // 이메일 fragment를 제거한 다음 Router가 최초 주소를 읽게 한다.
-void import('@/app/router/index').then(({ router }) => {
+void import('@/app/router/index').then(async ({ router }) => {
   const pinia = createPinia()
   const app = createApp(App).use(pinia)
   const session = createAuthSession(pinia)

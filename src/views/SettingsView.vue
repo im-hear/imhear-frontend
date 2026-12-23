@@ -22,7 +22,7 @@ function changeTheme(theme: (typeof themes)[number]) {
   if (preferences.theme === theme.value) return
   updatePreferences({ theme: theme.value })
   showToast(`${theme.label} 화면으로 변경했어요.`, {
-    title: '보기 설정',
+    title: '설정',
     icon: 'Settings',
   })
 }
@@ -45,8 +45,9 @@ const themes = [
 </script>
 <template>
   <div class="page settings-page page-enter">
-    <div class="page-heading">
-      <h1>보기 설정</h1>
+    <div class="page-heading settings-heading">
+      <AppIcon name="Settings" :size="28" class="settings-icon" />
+      <h1>설정</h1>
     </div>
     <section class="panel">
       <h2>이용 모드</h2>
@@ -239,6 +240,19 @@ const themes = [
   </div>
 </template>
 <style scoped>
+.settings-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.settings-icon {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.settings-heading h1 {
+  margin: 0;
+}
 .setting-row {
   flex-wrap: wrap;
   gap: 12px;

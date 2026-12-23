@@ -10,6 +10,19 @@ const day = new Intl.DateTimeFormat('ko-KR', {
   day: 'numeric',
 })
 
+export function changeRate(first: string, delta: bigint) {
+  const base = BigInt(first)
+  const sign = delta < 0n ? '-' : delta > 0n ? '+' : ''
+  const cents = ((delta < 0 ? -delta : delta) * 10000n + base / 2n) / base
+  return (
+    sign +
+    (cents / 100n).toString() +
+    '.' +
+    String(cents % 100n).padStart(2, '0') +
+    '%'
+  )
+}
+
 export function chartTrend(
   data: ChartBars | null,
   name: string,
@@ -26,13 +39,25 @@ export function chartTrend(
     day.format(new Date(value)) +
     (data.source === 'kiwoom-rest-daily' ? '' : ' ' + formatTime(value))
   const direction = difference > 0 ? '상승' : difference < 0 ? '하락' : '보합'
-  const gaps = data.bars.some(
-    (bar, index) =>
-      index > 0 &&
-      Date.parse(bar.start) - Date.parse(data.bars[index - 1]!.start) >
-        data.intervalMinutes * 60000,
-  )
-  return `${name}. ${data.sample ? '검증용 예시 데이터. ' : ''}수집 구간 ${dateTime(first.start)}부터 ${dateTime(last.start)} 시작 봉까지. 첫 봉 시가 ${formatWon(first.open)}, 마지막 봉 종가 ${formatWon(last.close)}. ${direction} ${formatWon((difference < 0 ? -difference : difference).toString())}. ${data.bars.length}개 봉의 잠정 집계이며 완전한 이력은 미확인이에요. ${period} 전체의 경향은 아니에요.${gaps ? ' 봉 사이 시간 간격이 있어요. 미수집과 휴장 여부는 구분되지 않아요.' : ''}`
+  const closed = data.bars.filter(
+    (b) => 'gapBefore' in b && b.gapBefore === 'closed',
+  ).length
+  const gaps = data.bars.some((bar, i) => {
+    if (!i) return false
+    if ('gapBefore' in bar && bar.gapBefore === 'closed') return false
+    return (
+      ('gapBefore' in bar && bar.gapBefore === 'unknown') ||
+      Date.parse(bar.start) - Date.parse(data.bars[i - 1]!.start) >
+        data.intervalMinutes * 60000
+    )
+  })
+  const high = Math.max(...data.bars.map((b) => Number(b.high)))
+  const low = Math.min(...data.bars.map((b) => Number(b.low)))
+  const extremes =
+    Number.isFinite(high) && Number.isFinite(low)
+      ? ` 최고 ${formatWon(String(high))}, 최저 ${formatWon(String(low))}.`
+      : ''
+  return `${name}. ${data.sample ? '검증용 예시 데이터. ' : ''}수집 구간 ${dateTime(first.start)}부터 ${dateTime(last.start)} 시작 봉까지. 첫 봉 시가 ${formatWon(first.open)}, 마지막 봉 종가 ${formatWon(last.close)}. ${direction} ${formatWon((difference < 0 ? -difference : difference).toString())} (${changeRate(first.open, difference)}).${extremes} ${data.bars.length}개 봉의 잠정 집계이며 완전한 이력은 미확인이에요. ${period} 전체의 경향은 아니에요.${closed ? ' 거래일 사이 휴장 구간 ' + closed + '곳.' : ''}${gaps ? ' 봉 사이 시간 간격이 있어요. 미수집 또는 거래가 없는 구간일 수 있어요.' : ''}`
 }
 
 export function livePriceChange(
@@ -76,6 +101,6 @@ export function historyTrend(data: PeriodChart | null, name: string) {
         (delta > 0n ? ' 상승했어요.' : ' 하락했어요.')
   return (
     span +
-    ` 첫 시가 ${formatWon(first.open)}에서 마지막 종가 ${formatWon(last.close)}로 ${move} 잠정 집계이며 전체 이력은 확인되지 않았어요.`
+    ` 첫 시가 ${formatWon(first.open)}에서 마지막 종가 ${formatWon(last.close)}로 ${move} 변동률 ${changeRate(first.open, delta)}. 최고 ${formatWon(String(Math.max(...data.bars.map((b) => Number(b.high)))))}, 최저 ${formatWon(String(Math.min(...data.bars.map((b) => Number(b.low)))))}. 잠정 집계이며 전체 이력은 확인되지 않았어요.`
   )
 }

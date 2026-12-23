@@ -22,7 +22,11 @@ it('keeps missing minutes as time gaps rather than a continuous synthetic line',
   app.use(createPinia())
   app.mount(host)
   try {
-    expect(host.querySelectorAll('.chart-line')).toHaveLength(2)
+    expect(host.querySelectorAll('.chart-line')).toHaveLength(1)
+    expect(host.querySelectorAll('.chart-single')).toHaveLength(1)
+    expect(
+      host.querySelector('.chart-line')?.getAttribute('points')?.split(' '),
+    ).toHaveLength(2)
     expect(host.querySelector('.chart-time-labels')?.textContent).toContain(
       '12. 3.',
     )

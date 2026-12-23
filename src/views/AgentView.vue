@@ -2,6 +2,8 @@
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { createConversation } from '@/features/agent/stores/conversation'
+import { askAgent } from '@/features/agent/api/questions'
+import { useAuthSession } from '@/features/auth/stores/session'
 import {
   speak,
   stopAudio,
@@ -14,7 +16,6 @@ import { stocks } from '@/features/stock/utils/stockCatalog'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import ThreeDIcon from '@/components/common/ThreeDIcon.vue'
 import VoiceDialog from '@/features/agent/components/VoiceDialog.vue'
-import BrandMark from '@/components/common/BrandMark.vue'
 import { createTripleTap } from '@/utils/tripleTap'
 import { usePreferencesStore } from '@/features/accessibility/stores/preferences'
 import { agentVoiceRequest } from '@/features/agent/composables/useAgentShortcut'
@@ -22,8 +23,26 @@ const { preferences } = usePreferencesStore()
 const props = defineProps<{ floating?: boolean; startVoice?: boolean }>()
 const emit = defineEmits<{ dismiss: [] }>()
 const route = useRoute()
-const { messages, pending, send, stop, reset } = createConversation()
+const auth = useAuthSession()
+const { messages, pending, send, stop, reset } = createConversation(
+  () =>
+    auth.state.status === 'authenticated'
+      ? (query, signal, history, symbol) =>
+          askAgent(auth, query, signal, history, symbol)
+      : undefined,
+  auth,
+)
 const question = ref('')
+watch(
+  () => auth.state.member?.id,
+  (id, previous) => {
+    if (previous && previous !== id) {
+      reset()
+      question.value = ''
+    }
+  },
+)
+const preparingQuestion = ref(false)
 const voiceOpen = ref(
   props.floating ? props.startVoice === true : route.query.voice === '1',
 )
@@ -42,6 +61,21 @@ const thread = ref<HTMLElement>()
 const selected = ref(stocks[0]!)
 const suggested = [
   { kind: 'chart', title: '현재가', prompt: '현재가 알려줘' },
+  {
+    kind: 'chart',
+    title: '한 달 분석',
+    prompt: '최근 한 달 동안 주가 흐름은 어때?',
+  },
+  {
+    kind: 'chart',
+    title: '3개월 분석',
+    prompt: '최근 3개월 주가 흐름을 분석해 줘',
+  },
+  {
+    kind: 'news',
+    title: '뉴스·공시 요약',
+    prompt: '최근 뉴스와 공시 요약해 줘',
+  },
   { kind: 'news', title: '기업 뉴스', prompt: '뉴스 살펴보기' },
   { kind: 'disclosure', title: '전자공시', prompt: '공시 확인하기' },
   { kind: 'wallet', title: '모의주문 초안', prompt: '모의 매수하기' },
@@ -59,8 +93,17 @@ async function editQuestion(value: string) {
   input.value?.focus()
 }
 async function submit(text = question.value) {
-  if (!text.trim() || pending.value) return
-  send(text)
+  if (!text.trim() || pending.value || preparingQuestion.value) return
+  preparingQuestion.value = true
+  try {
+    // Direct navigation can mount the composer before the stored session is restored.
+    await auth.restore()
+  } catch {
+    // The conversation retains its public read-only flow if restoration is unavailable.
+  } finally {
+    preparingQuestion.value = false
+  }
+  void send(text, selected.value.symbol)
   question.value = ''
   await nextTick()
   thread.value?.lastElementChild?.scrollIntoView({
@@ -140,16 +183,18 @@ onBeforeUnmount(() => {
         <h2 class="sr-only">질문과 답변</h2>
         <div class="user-message">{{ message.question }}</div>
         <div class="assistant-message">
-          <span class="assistant-label"><BrandMark :size="26" /></span>
-          <AgentResult :message="message" />
+          <AgentResult :message="message" @suggest="submit" />
           <div v-if="message.answer" class="answer-controls">
             <button
               class="text-button"
               @click="
-                speak(message.answer, {
-                  title: '답변 읽기',
-                  message: '투자 에이전트의 답변을 읽고 있어요.',
-                })
+                speak(
+                  [message.answer, message.evidence].filter(Boolean).join(' '),
+                  {
+                    title: '답변 읽기',
+                    message: '투자 에이전트의 답변을 읽고 있어요.',
+                  },
+                )
               "
             >
               <AppIcon name="Volume2" :size="18" />답변 듣기</button
@@ -226,7 +271,7 @@ onBeforeUnmount(() => {
       <div class="suggested-prompts">
         <button
           v-for="item in suggested"
-          :key="item.kind"
+          :key="item.prompt"
           @click="submit(selected.name + ' ' + item.prompt)"
         >
           <ThreeDIcon :kind="item.kind" :size="46" />
@@ -267,7 +312,6 @@ onBeforeUnmount(() => {
 }
 .agent-page-header,
 .new-chat,
-.assistant-label,
 .answer-controls,
 .composer-actions,
 .suggestion-heading,
@@ -462,7 +506,7 @@ onBeforeUnmount(() => {
   scroll-padding-block: 12px;
 }
 .chat-turn + .chat-turn {
-  margin-top: 28px;
+  margin-top: 36px;
 }
 .user-message {
   border-radius: 20px 20px 5px 20px;
@@ -473,10 +517,6 @@ onBeforeUnmount(() => {
   max-width: 86%;
   white-space: pre-wrap;
   line-height: 1.55;
-}
-.assistant-label {
-  font-weight: 700;
-  margin: 0 0 10px;
 }
 .answer-controls {
   flex-wrap: wrap;

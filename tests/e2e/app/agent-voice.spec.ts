@@ -92,6 +92,92 @@ async function speech(
   )
 }
 
+test('recommended keywords submit their question directly from the conversation', async ({
+  page,
+}) => {
+  await mockRecognition(page)
+  await page.route('**/api/v1/quotes/005930', (route) =>
+    route.fulfill({
+      json: {
+        schemaVersion: 1,
+        dataset: 'live-paper',
+        symbol: '005930',
+        price: '190900',
+        currency: 'KRW',
+        asOf: null,
+        receivedAt: '2026-12-06T08:00:00Z',
+        eventId: 'a'.repeat(64),
+        source: 'kis-rest-price',
+        status: 'unverified',
+        coverage: 'unknown',
+        sample: false,
+        maxAgeSeconds: 30,
+        policyVersion: 'provisional-v1',
+        previousClose: null,
+      },
+    }),
+  )
+  await page.goto('/agent')
+  const input = page.getByRole('textbox', {
+    name: '투자 에이전트에게 질문하기',
+  })
+  await input.fill('삼성전자 현재가')
+  await page.getByRole('button', { name: '질문 보내기' }).click()
+  const suggestions = page.getByRole('group', { name: '추천 키워드' })
+  await expect(suggestions).not.toContainText('추천 키워드')
+  const chip = suggestions.getByRole('button', { name: '뉴스·공시' })
+  await chip.click()
+  await expect(input).toHaveValue('')
+  await expect(page.locator('.user-message')).toHaveCount(2)
+  await expect(page.locator('.user-message').last()).toContainText(
+    '삼성전자 뉴스와 공시 알려줘',
+  )
+  await expect(
+    page.getByRole('link', { name: '삼성전자 공시 보기' }),
+  ).toHaveAttribute('href', '/news?symbol=005930&type=disclosures')
+})
+
+test('recommended keywords retain spacing and touch targets in a narrow enlarged view', async ({
+  page,
+}) => {
+  await mockRecognition(page)
+  await page.route('**/api/v1/auth/csrf', (route) =>
+    route.fulfill({ json: { headerName: 'X-CSRF-TOKEN', token: 'test-csrf' } }),
+  )
+  await page.route('**/api/v1/auth/refresh', (route) =>
+    route.fulfill({ status: 401, json: { code: 'UNAUTHORIZED' } }),
+  )
+  await page.setViewportSize({ width: 320, height: 760 })
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'imhear.preferences.v1',
+      JSON.stringify({
+        mode: 'large',
+        theme: 'dark',
+        fontScale: 2,
+        autoHelp: false,
+      }),
+    ),
+  )
+  await page.goto('/agent')
+  await page
+    .getByRole('textbox', { name: '투자 에이전트에게 질문하기' })
+    .fill('삼성전자 현재가')
+  await page.getByRole('button', { name: '질문 보내기' }).click()
+  const suggestions = page.getByRole('group', { name: '추천 키워드' })
+  await expect(suggestions).toBeVisible()
+  const bounds = (await suggestions.boundingBox())!
+  const card = (await page.locator('.tool-card').boundingBox())!
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(320)
+  expect(bounds.y - card.y - card.height).toBeGreaterThanOrEqual(16)
+  for (const chip of await suggestions.getByRole('button').all()) {
+    const target = (await chip.boundingBox())!
+    expect(target.width).toBeGreaterThanOrEqual(48)
+    expect(target.height).toBeGreaterThanOrEqual(48)
+    expect(target.x + target.width).toBeLessThanOrEqual(bounds.x + bounds.width)
+  }
+})
+
 test('spoken words appear live and a final result populates the composer and searches without an end event', async ({
   page,
 }) => {
@@ -113,7 +199,7 @@ test('spoken words appear live and a final result populates the composer and sea
         (window as unknown as { __voiceStats: { stopCalls: number } })
           .__voiceStats.stopCalls,
     ),
-  ).toBe(1)
+  ).toBe(0)
   await speech(page, { text: '삼성전자 현재가 알려줘' })
   await expect(dialog).toHaveCount(0)
   await expect(page.locator('.user-message')).toHaveText(
@@ -158,6 +244,28 @@ test('floating agent activation immediately listens and submits the final speech
   await expect(page.locator('.user-message')).toHaveCount(1)
   await expect(page.locator('.user-message')).toHaveText(
     '삼성전자 현재가 알려줘',
+  )
+})
+
+test('a pause and a finalized fragment do not submit before the next phrase', async ({
+  page,
+}) => {
+  await mockRecognition(page)
+  await page.goto('/agent?voice=1')
+  await expect(page.getByRole('dialog')).toContainText('듣고 있어요')
+  await page.clock.install()
+  await speech(page, { text: '삼성전자' })
+  await speech(page, { speechEnd: true })
+  await page.clock.fastForward(850)
+  await expect(page.locator('.user-message')).toHaveCount(0)
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await speech(page, { text: '삼성전자 2주를 모의 매수', interim: true })
+  await page.clock.fastForward(1200)
+  await expect(page.locator('.user-message')).toHaveCount(0)
+  await speech(page, { text: '삼성전자 2주를 모의 매수' })
+  await page.clock.fastForward(1801)
+  await expect(page.locator('.user-message')).toHaveText(
+    '삼성전자 2주를 모의 매수',
   )
 })
 
@@ -352,4 +460,115 @@ test('cancelled recognition does not submit late results and manual input remain
   await expect(
     page.getByRole('link', { name: '주문 초안 살펴보기' }),
   ).toBeVisible()
+})
+
+test('a spoken month question requests authenticated analysis and exposes the answer for TTS', async ({
+  page,
+}) => {
+  await authenticatedSpeech(page)
+  const text = '최근 한 달 동안 주가 흐름은 어때?'
+  let calls = 0
+  await page.route('**/api/v1/agent/market/analysis', (route) => {
+    const req = route.request()
+    expect(req.postDataJSON()).toEqual({ symbol: '005930', query: text })
+    expect(req.headers().authorization).toBe('Bearer fixture.payload.signature')
+    expect(req.headers()['x-csrf-token']).toBe('mock-csrf')
+    calls++
+    return route.fulfill({
+      json: {
+        symbol: '005930',
+        status: 'SUCCESS',
+        answer: '최근 30일 종가 기준 2% 상승입니다.',
+        horizon: 'recent',
+        sourceRef: 'live-paper:005930:DAY:2026-11-10:2026-12-09',
+        asOf: '2026-12-09T12:00:00Z',
+      },
+    })
+  })
+  await page.goto('/agent?voice=1')
+  await expect(page.getByRole('dialog')).toContainText('듣고 있어요')
+  await speech(page, { text })
+  await expect(page.locator('.answer-text')).toContainText('최근 30일')
+  await expect(page.locator('.tool-card')).toContainText('일봉')
+  await expect(page.getByRole('button', { name: '답변 듣기' })).toBeVisible()
+  expect(calls).toBe(1)
+  await page.screenshot({
+    path: 'test-results/screenshots/agent-period.png',
+    fullPage: true,
+  })
+})
+
+async function authenticatedSpeech(page: Page) {
+  await mockRecognition(page)
+  await page.route('**/api/v1/auth/csrf', (route) =>
+    route.fulfill({ json: { headerName: 'X-CSRF-TOKEN', token: 'mock-csrf' } }),
+  )
+  await page.route('**/api/v1/auth/refresh', (route) =>
+    route.fulfill({
+      json: {
+        tokenType: 'Bearer',
+        accessToken: 'fixture.payload.signature',
+        expiresAt: '2099-01-01T00:00:00Z',
+        member: {
+          id: '10000000-0000-4000-8000-000000000001',
+          email: 'member@example.com',
+          displayName: '회원',
+          investmentProfileConsent: false,
+        },
+      },
+    }),
+  )
+}
+
+test('voice news summary uses selected symbol and exposes attributed links and speech', async ({
+  page,
+}) => {
+  await authenticatedSpeech(page)
+  const text = '최근 공시 요약해 줘'
+  const url = 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261222000001'
+  await page.route('**/api/v1/agent/questions', (route) => {
+    expect(route.request().postDataJSON()).toEqual({
+      query: text,
+      symbol: '005930',
+    })
+    return route.fulfill({
+      json: {
+        route: { intent: 'NEWS', symbol: '005930' },
+        news: {
+          symbol: '005930',
+          status: 'SUCCESS',
+          result: {
+            claims: [
+              {
+                claim: '배당 관련 언급이 있어요.',
+                evidence: [
+                  {
+                    documentId: 'dart:20261222000001',
+                    source: 'opendart',
+                    publishedDate: '2026-12-22',
+                    url,
+                  },
+                ],
+              },
+            ],
+            risks: [],
+            uncertainties: [],
+          },
+        },
+      },
+    })
+  })
+  await page.goto('/agent?voice=1')
+  await expect(page.getByRole('dialog')).toContainText('듣고 있어요')
+  await speech(page, { text })
+  await expect(page.locator('.answer-text')).toContainText('배당')
+  await expect(page.getByRole('link', { name: /DART/ })).toHaveAttribute(
+    'href',
+    url,
+  )
+  await expect(page.getByRole('button', { name: '답변 듣기' })).toBeVisible()
+  await page.screenshot({
+    path: 'test-results/screenshots/agent-news.png',
+    fullPage: true,
+  })
 })

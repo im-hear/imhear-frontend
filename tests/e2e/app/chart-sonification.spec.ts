@@ -29,7 +29,7 @@ test.beforeEach(async ({ page }) => {
     })
   })
 })
-test('plays real Web Audio immediately without TTS, stops/replays and limits unsupported intervals', async ({
+test('plays real Web Audio immediately without TTS, stops/replays and switches to weekly five-minute audio', async ({
   page,
 }) => {
   await page.goto('/stocks/005930')
@@ -51,10 +51,14 @@ test('plays real Web Audio immediately without TTS, stops/replays and limits uns
   await region.getByRole('button', { name: '다시 듣기', exact: true }).click()
   await expect(region).toContainText('가격 흐름 재생 중')
   await page.getByRole('button', { name: '1주', exact: true }).click()
-  await expect(region).toContainText('1분봉 차트에서만')
+  await expect(page.getByText(/최근 7일 · 5분 간격/)).toBeVisible()
   await expect(
     region.getByRole('button', { name: '구간 소리 듣기', exact: true }),
-  ).toBeDisabled()
+  ).toBeEnabled()
+  await region
+    .getByRole('button', { name: '구간 소리 듣기', exact: true })
+    .click()
+  await expect(region).toContainText('가격 흐름 재생 중')
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -70,6 +74,7 @@ test('description is optional and cancels tones before speaking', async ({
     .getByRole('button', { name: '구간 소리 듣기', exact: true })
     .click()
   await expect(region).toContainText('가격 흐름 재생 중')
+  await region.locator('summary').click()
   await region
     .getByRole('button', { name: '구간 설명 읽기', exact: true })
     .click()
