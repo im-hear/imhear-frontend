@@ -20,6 +20,7 @@ function clearQuery() {
 const watchlistStore = useWatchlistStore()
 const { watched } = storeToRefs(watchlistStore)
 const route = useRoute()
+const isWatchlist = computed(() => route.name === 'watchlist')
 const query = ref('')
 watch(
   () => route.name,
@@ -82,7 +83,6 @@ function movePage(offset: number) {
   searchInput.value?.focus()
   searchInput.value?.scrollIntoView({ block: 'center' })
 }
-const isWatchlist = computed(() => route.name === 'watchlist')
 const results = computed(() =>
   (isWatchlist.value ? searchStocks(query.value) : serverItems.value).filter(
     (stock) => !isWatchlist.value || watched.value.includes(stock.symbol),
