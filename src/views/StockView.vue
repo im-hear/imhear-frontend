@@ -5,7 +5,7 @@ import GuideNote from '@/components/ui/GuideNote.vue'
 import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { isRestQuote, providerName } from '@/features/stock/api/market.api'
 import { useRoute } from 'vue-router'
-import { findStock } from '@/features/stock/utils/stockCatalog'
+import { validListing, findStock } from '@/features/stock/utils/stockCatalog'
 import StockLogo from '@/features/stock/components/StockLogo.vue'
 import { formatWon, formatTime } from '@/utils/format'
 import { useWatchlistStore } from '@/features/watchlist/stores/watchlist'
@@ -203,7 +203,7 @@ function refreshQuote() {
 </script>
 
 <template>
-  <div v-if="/^\d{6}$/.test(symbol)" class="page stock-page page-enter">
+  <div v-if="validListing(symbol)" class="page stock-page page-enter">
     <RouterLink to="/search" class="back-link"
       ><AppIcon name="ArrowLeft" :size="20" />종목 목록</RouterLink
     >

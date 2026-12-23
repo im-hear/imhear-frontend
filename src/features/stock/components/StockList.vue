@@ -5,7 +5,7 @@ import {
   marketQuoteNarration,
   stockListNotice,
 } from '@/features/stock/utils/quote'
-import type { Stock } from '@/features/stock/types/stock.types'
+import { onDemand, type Listing as Stock } from '../utils/stockCatalog'
 import { formatWon } from '@/utils/format'
 import { usePreferencesStore } from '@/features/accessibility/stores/preferences'
 import { useWatchlistStore } from '@/features/watchlist/stores/watchlist'
@@ -22,17 +22,25 @@ const props = defineProps<{
   watchable?: boolean
 }>()
 const { quotes } = useMarketQuotes(
-  computed(() => props.items.map((item) => item.symbol)),
+  computed(() =>
+    props.items
+      .filter((item) => props.items.length === 1 || !onDemand(item.symbol))
+      .map((item) => item.symbol),
+  ),
 )
 const notices = computed(() =>
   Object.fromEntries(
     props.items.map(({ symbol }) => {
       const entry = quotes.value[symbol]
+      if (onDemand(symbol) && props.items.length > 1)
+        return [symbol, '상세에서 시세 조회']
       return [symbol, stockListNotice(entry?.quote ?? null, entry?.error)]
     }),
   ),
 )
 function narration(stock: Stock) {
+  if (onDemand(stock.symbol) && props.items.length > 1)
+    return stock.name + ' ' + stock.symbol + ' 상세에서 시세 조회'
   const entry = quotes.value[stock.symbol]
   return (
     marketQuoteNarration(entry?.quote ?? null, stock.name, entry?.error) +
@@ -55,7 +63,10 @@ function narration(stock: Stock) {
         <span class="stock-identity"
           ><strong>{{ stock.name }}</strong
           ><span
-            >{{ stock.symbol }} <span class="mobile-hide">· 코스피</span></span
+            >{{ stock.symbol }}
+            <span class="mobile-hide"
+              >· {{ stock.market.split(' · ')[0] }}</span
+            ></span
           ></span
         >
         <span class="stock-numbers">
