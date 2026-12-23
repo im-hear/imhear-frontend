@@ -1,5 +1,4 @@
-import { expect, test } from '@playwright/test'
-import { barsFixture, quoteFixture } from './fixtures'
+import { barsFixture, expect, quoteFixture, test } from './fixtures'
 
 test('list retry failure keeps the original sample disclosure and source time', async ({
   page,

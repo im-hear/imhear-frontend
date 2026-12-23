@@ -1753,9 +1753,7 @@ th:first-child {
   font-weight: 700;
   white-space: normal;
   box-shadow: 0 2px 0 var(--line);
-  transition:
-    transform 120ms,
-    background-color 120ms;
+  transition: transform 120ms;
 }
 .button.audio-stop-button:active {
   transform: scale(0.97);
