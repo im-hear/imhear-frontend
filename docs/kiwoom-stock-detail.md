@@ -54,6 +54,10 @@ FE는 기본 Vite `/api/` proxy로 BE 8080에 연결한다. 별도 주소는 서
 
 Docker nginx는 stream 경로를 일반 quotes 경로보다 먼저 매칭한다. buffering/cache/gzip을 끄고 read timeout 45초를 사용한다(BE 기본 heartbeat 15초). BE heartbeat를 바꾸면 함께 검토한다. Compose의 사용자 정의 네트워크와 단일 SSE gateway 라우팅을 사용한다. BE 이벤트 schema당 gateway 1개라는 제한은 변경하지 않았다.
 
+### 로컬 종목 검색 카탈로그
+
+Vite recording 모드의 8185 어댑터(`tools/recording/market.py`)는 `var/market-catalog.json`의 유효한 캐시를 먼저 제공한다. 캐시가 24시간보다 오래됐으면 기존 목록을 즉시 사용하고 키움 목록은 백그라운드에서 갱신한다. 캐시가 없는 첫 실행에서는 초기 목록 수집이 끝난 뒤 캐시를 저장한다. 이 파일은 Git에서 추적하지 않는다.
+
 ## 검증 기록 · 2026-12-10
 
 Node 26.13.1 / npm 11.20.0 / macOS arm64. 비밀 없는 합성 시세로 검증했다.
