@@ -25,6 +25,48 @@ it('keeps attributed links and rejects unrelated filings', () => {
   expect(() => parse(ref.url + '1')).toThrow()
   expect(() => parse('https://example.org')).toThrow()
 })
+it('accepts verified Korea Policy Briefing citations and rejects mismatched symbols', () => {
+  const policy = {
+    source: 'policy',
+    documentId: 'policy:202612230:086280',
+    license: 'KOGL-1 (대한민국 정책브리핑)',
+    publishedDate: '2026-12-22',
+    url: 'https://www.korea.kr/news/policyNewsView.do?newsId=202612230',
+  }
+  const result = readNews(
+    {
+      symbol: '086280',
+      status: 'SUCCESS',
+      result: {
+        claims: [{ claim: '관련 언급', evidence: [policy] }],
+        risks: [],
+        uncertainties: [],
+      },
+    },
+    '086280',
+  )
+  expect(result.citations[0]?.url).toBe(policy.url)
+  expect(result.citations[0]?.label).toContain('대한민국 정책브리핑')
+  expect(() =>
+    readNews(
+      {
+        symbol: '086280',
+        status: 'SUCCESS',
+        result: {
+          claims: [
+            {
+              claim: '관련 언급',
+              evidence: [{ ...policy, documentId: 'policy:202612230:005930' }],
+            },
+          ],
+          risks: [],
+          uncertainties: [],
+        },
+      },
+      '086280',
+    ),
+  ).toThrow()
+})
 it('separates empty results, failures and wrong symbols', () => {
   const reply = (status: string) =>
     readNews({ status, symbol: '005930' }, '005930')

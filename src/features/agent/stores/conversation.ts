@@ -256,15 +256,18 @@ export function createConversation(
           tool.detail = result.citations.length
             ? '뉴스·공시 분석 완료'
             : '문서 근거 확인 필요'
-          if (result.symbol)
+          const documentSymbol = result.symbol ?? symbol
+          if (documentSymbol) {
             target.link = {
-              label: '뉴스·공시 목록 보기',
-              to:
-                '/news?symbol=' +
-                result.symbol +
-                '&type=' +
-                (news ? 'news' : 'disclosures'),
+              label: `${stocks.find((item) => item.symbol === documentSymbol)?.name ?? `종목 ${documentSymbol}`} ${news ? '뉴스' : '공시'} 보기`,
+              to: `/news?symbol=${documentSymbol}&type=${news ? 'news' : 'disclosures'}`,
             }
+            if (news && disclosures)
+              target.disclosureLink = {
+                label: `${stocks.find((item) => item.symbol === documentSymbol)?.name ?? `종목 ${documentSymbol}`} 공시 보기`,
+                to: `/news?symbol=${documentSymbol}&type=disclosures`,
+              }
+          }
           return
         }
         if (result.intent === 'GUIDE') {
@@ -362,12 +365,9 @@ export function createConversation(
       }
       return
     }
-    if (
-      trend &&
-      (question.length > 500 || !stocks.some((item) => item.symbol === symbol))
-    ) {
+    if (trend && question.length > 500) {
       tool.state = 'clarify'
-      target.answer = '추천 종목 한 개를 선택하고 500자 이내로 질문해 주세요.'
+      target.answer = '질문을 500자 이내로 줄여 주세요.'
       return
     }
     pending.value = true

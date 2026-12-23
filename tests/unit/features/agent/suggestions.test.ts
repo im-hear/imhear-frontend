@@ -46,4 +46,18 @@ describe('agent follow-up keyword suggestions', () => {
       suggestions.every(({ question }) => !/매수|매도|제출/.test(question)),
     ).toBe(true)
   })
+  it('keeps an unlisted numeric symbol in market and document follow-up prompts', () => {
+    expect(followUpSuggestions({ ...answer, symbol: '086280' })).toContainEqual(
+      {
+        label: '한 달 흐름',
+        question: '086280 최근 한 달 흐름 알려줘',
+      },
+    )
+    expect(followUpSuggestions({ ...answer, symbol: '086280' })).toContainEqual(
+      {
+        label: '뉴스·공시',
+        question: '086280 뉴스와 공시 알려줘',
+      },
+    )
+  })
 })

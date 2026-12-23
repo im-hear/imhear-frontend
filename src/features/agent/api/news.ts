@@ -3,21 +3,32 @@ import { parseDocumentUrl } from '@/features/news/api/documents.api'
 
 export type Citation = { label: string; url: string }
 
-function citation(value: unknown): Citation {
+function citation(value: unknown, symbol: string): Citation {
   const ref = record(value)
   const url = parseDocumentUrl(ref?.url)
   const parsed = new URL(url)
   const dart = ref?.source === 'opendart'
+  const policyId =
+    typeof ref?.documentId === 'string'
+      ? /^policy:(\d{9}):(\d{6})$/.exec(ref.documentId)
+      : null
+  const policy = ref?.source === 'policy'
   const valid = dart
     ? typeof ref.documentId === 'string' &&
       /^dart:\d{14}$/.test(ref.documentId) &&
       url ===
         'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=' +
           ref.documentId.slice(5)
-    : ref?.source === 'wikinews' &&
-      ['en.wikinews.org', 'ko.wikinews.org'].includes(parsed.hostname) &&
-      parsed.pathname.startsWith('/wiki/') &&
-      ['CC-BY-2.5', 'CC-BY-4.0'].includes(String(ref.license))
+    : policy
+      ? !!policyId &&
+        policyId[2] === symbol &&
+        ref.license === 'KOGL-1 (대한민국 정책브리핑)' &&
+        url ===
+          'https://www.korea.kr/news/policyNewsView.do?newsId=' + policyId[1]
+      : ref?.source === 'wikinews' &&
+        ['en.wikinews.org', 'ko.wikinews.org'].includes(parsed.hostname) &&
+        parsed.pathname.startsWith('/wiki/') &&
+        ['CC-BY-2.5', 'CC-BY-4.0'].includes(String(ref.license))
   if (
     !valid ||
     parsed.protocol !== 'https:' ||
@@ -28,7 +39,9 @@ function citation(value: unknown): Citation {
     throw new AppError('INVALID_RESPONSE')
   const origin = dart
     ? '전자공시 DART'
-    : '위키뉴스 기여자 · ' + String(ref.license)
+    : policy
+      ? '대한민국 정책브리핑'
+      : '위키뉴스 기여자 · ' + String(ref.license)
   return { label: origin + ' · ' + ref.publishedDate, url }
 }
 
@@ -66,7 +79,7 @@ export function readNews(value: unknown, symbol: unknown) {
       claim.evidence.length !== 1
     )
       throw new AppError('INVALID_RESPONSE')
-    citations.push(citation(claim.evidence[0]))
+    citations.push(citation(claim.evidence[0], symbol))
     return claim.claim
   })
   for (const group of [result?.risks, result?.uncertainties]) {

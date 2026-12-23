@@ -53,6 +53,25 @@ describe('시장 분석 대화', () => {
     expect(chat.messages.value[0]?.answer).toContain(response.answer)
     expect(chat.messages.value[0]?.evidence).toContain('일봉')
   })
+  it('uses the six-digit symbol from a follow-up even when it is not in the UI fixture catalog', async () => {
+    vi.mocked(request).mockResolvedValue({
+      ...response,
+      symbol: '086280',
+      sourceRef: 'live-paper:086280:DAY:2026-11-10:2026-12-09',
+    })
+    const chat = setup()
+    await chat.send('086280 최근 한 달 흐름 알려줘')
+    expect(request).toHaveBeenCalledWith(
+      '/api/v1/agent/market/analysis',
+      expect.objectContaining({
+        body: JSON.stringify({
+          symbol: '086280',
+          query: '086280 최근 한 달 흐름 알려줘',
+        }),
+      }),
+    )
+    expect(chat.messages.value[0]?.answer).toContain(response.answer)
+  })
   it('rejects mismatched and ungrounded answers', () => {
     for (const changes of [
       { symbol: '000660' },
