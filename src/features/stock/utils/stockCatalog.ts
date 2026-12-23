@@ -86,6 +86,21 @@ export type Listing = Pick<
   'symbol' | 'name' | 'market' | 'initial' | 'color'
 >
 const extra = new Map<string, Listing>()
+export function registerListings(rows: Listing[]) {
+  for (const row of rows) {
+    if (
+      /^[A-Z0-9]{6}$/.test(row.symbol) &&
+      row.name &&
+      ['코스피', '코스닥'].includes(row.market)
+    ) {
+      extra.set(row.symbol, {
+        ...row,
+        initial: row.initial || row.name.slice(0, 2),
+        color: row.color || '#23567C',
+      })
+    }
+  }
+}
 export const onDemand = (symbol: string) => extra.has(symbol)
 export const validListing = (symbol: string) =>
   /^\d{6}$/.test(symbol) || onDemand(symbol)

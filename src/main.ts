@@ -33,12 +33,6 @@ if (
 const proof = readEmailProof(window.location, window.history)
 // 이메일 fragment를 제거한 다음 Router가 최초 주소를 읽게 한다.
 void import('@/app/router/index').then(async ({ router }) => {
-  if (import.meta.env.DEV && import.meta.env.MODE === 'recording') {
-    const { loadListings } = await import('@/features/stock/utils/stockCatalog')
-    await loadListings().catch(() =>
-      console.warn('키움 종목 목록을 불러오지 못했어요.'),
-    )
-  }
   const pinia = createPinia()
   const app = createApp(App).use(pinia)
   const session = createAuthSession(pinia)

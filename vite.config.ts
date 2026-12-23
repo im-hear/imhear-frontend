@@ -103,6 +103,10 @@ export default defineConfig(({ command, mode }) => {
                     target: 'http://127.0.0.1:8185',
                     changeOrigin: true,
                   },
+                  '/api/v1/market/stocks': {
+                    target: 'http://127.0.0.1:8185',
+                    changeOrigin: true,
+                  },
                 }
               : {}),
             '/api/': {

@@ -1,12 +1,17 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { searchStocks } from '@/features/stock/utils/stockCatalog'
+import {
+  registerListings,
+  searchStocks,
+} from '@/features/stock/utils/stockCatalog'
 import { useWatchlistStore } from '@/features/watchlist/stores/watchlist'
 import { storeToRefs } from 'pinia'
 import StockList from '@/features/stock/components/StockList.vue'
 import ThreeDIcon from '@/components/common/ThreeDIcon.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
+import { requestResponse } from '@/lib/http'
+import type { Listing } from '@/features/stock/utils/stockCatalog'
 const searchInput = ref<HTMLInputElement>()
 function clearQuery() {
   query.value = ''
@@ -24,6 +29,51 @@ watch(
 )
 const page = ref(0)
 const limit = 20
+const serverItems = ref<Listing[]>([])
+const serverTotal = ref(0)
+const serverError = ref('')
+const serverLoading = ref(false)
+let searchGeneration = 0
+watch(
+  [query, page, () => route.name],
+  async (_, __, cleanup) => {
+    if (isWatchlist.value) return
+    const generation = ++searchGeneration
+    const controller = new AbortController()
+    cleanup(() => controller.abort())
+    serverLoading.value = true
+    serverError.value = ''
+    try {
+      const params = new URLSearchParams({
+        query: query.value.trim(),
+        page: String(page.value),
+        size: String(limit),
+      })
+      const response = await requestResponse(
+        `/api/v1/market/stocks?${params}`,
+        { signal: controller.signal },
+      )
+      if (!response.ok) throw new Error('종목 목록 조회 실패')
+      const result = (await response.json()) as {
+        items: Listing[]
+        total: number
+      }
+      if (!Array.isArray(result.items) || !Number.isSafeInteger(result.total))
+        throw new Error('종목 목록 응답 오류')
+      if (generation === searchGeneration) {
+        registerListings(result.items)
+        serverItems.value = result.items
+        serverTotal.value = result.total
+      }
+    } catch {
+      if (generation === searchGeneration)
+        serverError.value = '종목 목록을 불러오지 못했어요.'
+    } finally {
+      if (generation === searchGeneration) serverLoading.value = false
+    }
+  },
+  { immediate: true },
+)
 watch([query, () => route.name], () => {
   page.value = 0
 })
@@ -34,7 +84,7 @@ function movePage(offset: number) {
 }
 const isWatchlist = computed(() => route.name === 'watchlist')
 const results = computed(() =>
-  searchStocks(query.value).filter(
+  (isWatchlist.value ? searchStocks(query.value) : serverItems.value).filter(
     (stock) => !isWatchlist.value || watched.value.includes(stock.symbol),
   ),
 )
@@ -81,31 +131,49 @@ const results = computed(() =>
             >{{
               query ? '검색 결과' : isWatchlist ? '관심 종목' : '국내 주식'
             }} </span
-          >{{ results.length }}개</span
+          >{{ isWatchlist ? results.length : serverTotal }}개</span
         >
       </div>
       <StockList
-        :items="results.slice(page * limit, (page + 1) * limit)"
+        :items="
+          isWatchlist
+            ? results.slice(page * limit, (page + 1) * limit)
+            : results
+        "
         watchable
       />
+      <p v-if="!isWatchlist && serverLoading" role="status">
+        종목을 불러오는 중이에요.
+      </p>
+      <p v-if="!isWatchlist && serverError" role="alert">{{ serverError }}</p>
       <nav
-        v-if="results.length > limit"
+        v-if="(isWatchlist ? results.length : serverTotal) > limit"
         class="listing-pages"
         aria-label="검색 결과 페이지"
       >
         <button type="button" :disabled="page === 0" @click="movePage(-1)">
           이전
         </button>
-        <span>{{ page + 1 }} / {{ Math.ceil(results.length / limit) }}</span>
+        <span
+          >{{ page + 1 }} /
+          {{
+            Math.ceil((isWatchlist ? results.length : serverTotal) / limit)
+          }}</span
+        >
         <button
           type="button"
-          :disabled="(page + 1) * limit >= results.length"
+          :disabled="
+            (page + 1) * limit >= (isWatchlist ? results.length : serverTotal)
+          "
           @click="movePage(1)"
         >
           다음
         </button>
       </nav>
-      <div v-if="!results.length" class="empty-state">
+      <div
+        v-if="!results.length && !serverLoading && !serverError"
+        class="empty-state"
+      >
         <ThreeDIcon kind="wallet" :size="112" />
         <h2>{{ query ? '찾는 종목이 없어요' : '관심 종목을 담아보세요' }}</h2>
         <p>
