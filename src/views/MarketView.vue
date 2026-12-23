@@ -22,6 +22,16 @@ watch(
     query.value = ''
   },
 )
+const page = ref(0)
+const limit = 20
+watch([query, () => route.name], () => {
+  page.value = 0
+})
+function movePage(offset: number) {
+  page.value += offset
+  searchInput.value?.focus()
+  searchInput.value?.scrollIntoView({ block: 'center' })
+}
 const isWatchlist = computed(() => route.name === 'watchlist')
 const results = computed(() =>
   searchStocks(query.value).filter(
@@ -74,7 +84,27 @@ const results = computed(() =>
           >{{ results.length }}개</span
         >
       </div>
-      <StockList :items="results" watchable />
+      <StockList
+        :items="results.slice(page * limit, (page + 1) * limit)"
+        watchable
+      />
+      <nav
+        v-if="results.length > limit"
+        class="listing-pages"
+        aria-label="검색 결과 페이지"
+      >
+        <button type="button" :disabled="page === 0" @click="movePage(-1)">
+          이전
+        </button>
+        <span>{{ page + 1 }} / {{ Math.ceil(results.length / limit) }}</span>
+        <button
+          type="button"
+          :disabled="(page + 1) * limit >= results.length"
+          @click="movePage(1)"
+        >
+          다음
+        </button>
+      </nav>
       <div v-if="!results.length" class="empty-state">
         <ThreeDIcon kind="wallet" :size="112" />
         <h2>{{ query ? '찾는 종목이 없어요' : '관심 종목을 담아보세요' }}</h2>
@@ -102,5 +132,23 @@ const results = computed(() =>
 }
 .search-field button {
   flex-shrink: 0;
+}
+</style>
+
+<style scoped>
+.listing-pages {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem;
+}
+.listing-pages button {
+  min-height: 44px;
+  padding: 0 1rem;
+  font-weight: 700;
+  color: inherit;
+}
+.listing-pages button:disabled {
+  opacity: 0.45;
 }
 </style>

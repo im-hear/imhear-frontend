@@ -8,6 +8,9 @@ import {
   type PeriodChart,
 } from '../utils/periodChart'
 import { validateChange, type QuoteChange } from '../utils/quoteChange'
+import { onDemand, validListing } from '../utils/stockCatalog'
+const endpoint = (symbol: string) =>
+  onDemand(symbol) ? '/api/capture' : '/api/v1'
 import { requestResponse } from '@/lib/http'
 
 export type MarketQuote = QuoteChange & {
@@ -156,9 +159,9 @@ async function readQuote(
   path: '' | '/snapshot',
   signal?: AbortSignal,
 ): Promise<MarketQuote> {
-  if (!/^\d{6}$/.test(symbol)) throw new MarketApiError('INVALID_SYMBOL')
+  if (!validListing(symbol)) throw new MarketApiError('INVALID_SYMBOL')
   const n = common(
-    await read(`/api/v1/quotes/${symbol}${path}`, signal),
+    await read(`${endpoint(symbol)}/quotes/${symbol}${path}`, signal),
     symbol,
   )
   const validSourceTime = ['kis-rest-price', 'kiwoom-rest-price'].includes(
@@ -195,7 +198,7 @@ export async function getBars(
   interval: number,
   signal?: AbortSignal,
 ): Promise<MarketBars> {
-  if (!/^\d{6}$/.test(symbol) || !time(start) || !time(end))
+  if (!validListing(symbol) || !time(start) || !time(end))
     throw new MarketApiError('INVALID_MARKET_QUERY')
   const params = new URLSearchParams({
     start,
@@ -203,7 +206,7 @@ export async function getBars(
     intervalMinutes: String(interval),
   })
   const n = common(
-    await read(`/api/v1/bars/${symbol}?${params}`, signal),
+    await read(`${endpoint(symbol)}/bars/${symbol}?${params}`, signal),
     symbol,
   )
   if (
@@ -321,7 +324,7 @@ export async function getPeriodChart(
 ): Promise<PeriodChart> {
   const { start, end } = range
   if (
-    !/^\d{6}$/.test(symbol) ||
+    !validListing(symbol) ||
     !Object.hasOwn(intervals, interval) ||
     !validDay(start) ||
     !validDay(end) ||
@@ -332,7 +335,8 @@ export async function getPeriodChart(
   if (!/^live-kiwoom-(paper|real)$/.test(dataset))
     throw new MarketApiError('CHART_SOURCE_DISABLED')
   const response = await requestResponse(
-    '/api/v1/charts/' +
+    endpoint(symbol) +
+      '/charts/' +
       symbol +
       '?' +
       new URLSearchParams({ interval, start, end }),

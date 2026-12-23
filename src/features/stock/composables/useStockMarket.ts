@@ -1,3 +1,4 @@
+import { validListing, onDemand } from '../utils/stockCatalog'
 import { usePeriodChart } from './usePeriodChart'
 import { computed, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
 import {
@@ -146,7 +147,11 @@ export function useStockMarket(
   function reconnect() {
     stopStream?.()
     stopStream = undefined
-    if (disposed || !latest?.source.startsWith('kiwoom-')) {
+    if (
+      disposed ||
+      onDemand(symbol.value) ||
+      !latest?.source.startsWith('kiwoom-')
+    ) {
       connection.value = 'idle'
       return
     }
@@ -323,7 +328,7 @@ export function useStockMarket(
     refreshing.value = false
     chartLoading.value = false
     connection.value = 'idle'
-    if (/^\d{6}$/.test(symbol.value)) void refresh(true)
+    if (validListing(symbol.value)) void refresh(true)
     else {
       loading.value = false
       error.value = '종목 코드를 확인해주세요.'
